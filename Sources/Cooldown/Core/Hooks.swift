@@ -308,7 +308,7 @@ enum AgentHooks {
       case "$service" in anthropic) hosts="api.anthropic.com claude.ai";; openai) hosts="chatgpt.com api.openai.com";; google) hosts="cloudcode-pa.googleapis.com";; *) pass;; esac
       # Each address the agent talks to, IPv4 and IPv6 apart (per-site VPN rules may let one of
       # them out directly; a VPN that carries one family lets the other out), all at once.
-      verdict=unchecked
+      verdict=unchecked; known=""
       tmp=$(mktemp -d "${TMPDIR:-/tmp}/cooldown-guard.XXXXXX" 2>/dev/null)
       if [ -n "$tmp" ]; then
         n=0; jobs=""
@@ -334,8 +334,12 @@ enum AgentHooks {
           [ -n "$loc" ] || continue
           if grep -qw "$loc" "$dir/forbidden" 2>/dev/null; then verdict=block; break; fi
           if [ -n "$ip" ] && grep -qxF "$ip" "$dir/refused" 2>/dev/null; then verdict=block; break; fi
+          [ -n "$ip" ] && grep -qxF "$ip" "$dir/known" 2>/dev/null && known=1
           verdict=ok
         done
+        # New addresses hold work (when the person asked for that): none of the answers is one
+        # already allowed. An unfamiliar IPv6 beside a familiar IPv4 is the same VPN.
+        if [ "$verdict" = ok ] && [ -s "$dir/known" ] && [ -z "$known" ]; then verdict=new; fi
         rm -rf "$tmp"
       fi
       # Only a passing answer is kept: a slow round or a VPN that just came back must not hold the

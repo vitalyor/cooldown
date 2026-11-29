@@ -1533,5 +1533,17 @@
  "Не получилось: сообщение Claude Code выше. Можно запустить ещё раз кнопкой в Cooldown; это окно можно закрыть.": "Non è riuscito: il messaggio di Claude Code è qui sopra. Puoi riprovare con il pulsante in Cooldown; questa finestra si può chiudere.",
  "Нет сети": "Nessuna rete",
  "Нет сети — агенты подождут.": "Nessuna rete: gli agenti aspetteranno.",
- "Нет сети: агенты подождут": "Nessuna rete: gli agenti aspetteranno"
+ "Нет сети: агенты подождут": "Nessuna rete: gli agenti aspetteranno",
+ "%@: новый адрес %@ ждёт вашего ответа.": "%@: il nuovo indirizzo %@ attende la tua risposta.",
+ "Cooldown: маршрут к %@ идёт через новый адрес. Запрос не отправлен — разрешите адрес в Cooldown, если это ваш VPN.": "Cooldown: il percorso verso %@ passa per un indirizzo nuovo. La richiesta non è stata inviata: consenti l’indirizzo in Cooldown se è la tua VPN.",
+ "Если VPN вывел в сеть через адрес, которого Cooldown ещё не видел, работа встаёт на паузу, пока вы не ответите на карточке: это ваш VPN или нет. Выключено — работа идёт, а карточка просто спрашивает. Выключите, если VPN меняет адрес при каждом подключении.": "Se la VPN ti fa uscire da un indirizzo che Cooldown non ha mai visto, il lavoro va in pausa finché non rispondi sulla scheda: è la tua VPN o no. Spento: il lavoro continua e la scheda chiede soltanto. Spegnilo se la tua VPN cambia indirizzo a ogni connessione.",
+ "Новый адрес %@ %@ — это ваш VPN? Ответьте здесь.": "Nuovo indirizzo %@ %@: è la tua VPN? Rispondi qui.",
+ "Новый адрес выхода: ждёт вашего ответа": "Nuovo indirizzo di uscita: attende la tua risposta",
+ "Новый адрес — пауза до ответа": "Nuovo indirizzo: pausa fino alla risposta",
+ "Работа на паузе, пока вы не ответите ниже.": "Il lavoro è in pausa finché non rispondi qui sotto.",
+ "Работа на паузе, пока вы не ответите. Это ваш VPN?": "Il lavoro è in pausa finché non rispondi. È la tua VPN?",
+ "Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN.": "Il paese è consentito, ma l’indirizzo è nuovo. Il lavoro è in pausa finché non rispondi: memorizzalo se è la tua VPN.",
+ "новый адрес %@ — ждёт ответа": "nuovo indirizzo %@: attende risposta",
+ "Это ваш VPN?": "È la tua VPN?",
+ "ждёт ответа": "attende risposta"
 }

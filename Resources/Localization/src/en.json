@@ -1533,5 +1533,17 @@
  "Не получилось: сообщение Claude Code выше. Можно запустить ещё раз кнопкой в Cooldown; это окно можно закрыть.": "That didn't work: Claude Code's message is above. You can run it again with the button in Cooldown; this window can be closed.",
  "Нет сети": "No network",
  "Нет сети — агенты подождут.": "No network — the agents will wait.",
- "Нет сети: агенты подождут": "No network: the agents will wait"
+ "Нет сети: агенты подождут": "No network: the agents will wait",
+ "%@: новый адрес %@ ждёт вашего ответа.": "%@: new address %@ is waiting for your answer.",
+ "Cooldown: маршрут к %@ идёт через новый адрес. Запрос не отправлен — разрешите адрес в Cooldown, если это ваш VPN.": "Cooldown: the route to %@ goes through a new address. The request was not sent — allow the address in Cooldown if it's your VPN.",
+ "Если VPN вывел в сеть через адрес, которого Cooldown ещё не видел, работа встаёт на паузу, пока вы не ответите на карточке: это ваш VPN или нет. Выключено — работа идёт, а карточка просто спрашивает. Выключите, если VPN меняет адрес при каждом подключении.": "If the VPN takes you out through an address Cooldown hasn't seen before, work pauses until you answer on the card: is it your VPN or not. Off — work goes on and the card just asks. Turn it off if your VPN changes its address on every connection.",
+ "Новый адрес %@ %@ — это ваш VPN? Ответьте здесь.": "New address %@ %@ — is it your VPN? Answer here.",
+ "Новый адрес выхода: ждёт вашего ответа": "New exit address: waiting for your answer",
+ "Новый адрес — пауза до ответа": "New address — pause until answered",
+ "Работа на паузе, пока вы не ответите ниже.": "Work is paused until you answer below.",
+ "Работа на паузе, пока вы не ответите. Это ваш VPN?": "Work is paused until you answer. Is it your VPN?",
+ "Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN.": "The country is allowed, but the address is new. Work is paused until you answer: remember it if it's your VPN.",
+ "новый адрес %@ — ждёт ответа": "new address %@ — waiting for an answer",
+ "Это ваш VPN?": "Is it your VPN?",
+ "ждёт ответа": "waiting for answer"
 }

@@ -90,7 +90,7 @@ struct RouteScreen: View {
             if paused == nil, look != .off {
                 if look == .held {
                     if let exit = services.first(where: { self.look($0) == .held }).flatMap({ route.holdReason($0).exit }) {
-                        exitPlate(exit, held: true)
+                        exitPlate(exit, held: !route.answerOnly)
                     }
                 } else if exits.count == 1, let exit = exits.first {
                     exitPlate(exit, held: false)
@@ -140,6 +140,9 @@ struct RouteScreen: View {
         case .terminalOnly:
             return HeroState(symbol: "exclamationmark.shield.fill", color: Theme.amber, title: L("Терминал на паузе"),
                              detail: L("Приложения ходят через прокси и работают, а агенты в Терминале идут мимо VPN."))
+        case .held where route.answerOnly:
+            return HeroState(symbol: "exclamationmark.shield.fill", color: Theme.amber, title: L("Новый адрес выхода"),
+                             detail: L("Работа на паузе, пока вы не ответите ниже."))
         case .held where route.offlineOnly:
             // Offline every check fails: not a route past the VPN, and nothing can leave anyway.
             return HeroState(symbol: "wifi.slash", color: Theme.amber, title: L("Нет сети"),
@@ -196,7 +199,7 @@ struct RouteScreen: View {
                 Circle().fill(Theme.tint(for: service.provider)).frame(width: 8, height: 8)
                 Text(service.name).font(.system(size: 13.5, weight: .semibold))
                 Spacer(minLength: 0)
-                chip(look)
+                chip(look, asks: { if look == .held, case .newAddress = route.holdReason(service) { return true }; return false }())
             }
             if look != .off, let exit = reading?.exit {
                 exitLine(exit, service, prefix: app != nil ? L("Терминал:") : nil)
@@ -222,9 +225,10 @@ struct RouteScreen: View {
         .padding(.leading, 16)
     }
 
-    private func chip(_ look: RouteLook) -> some View {
+    private func chip(_ look: RouteLook, asks: Bool = false) -> some View {
         let (text, color): (String, Color) = {
             if paused != nil, look != .off { return (L("без проверки"), Theme.amber) }
+            if asks { return (L("ждёт ответа"), Theme.amber) }
             switch look {
             case .off: return (L("не защищён"), .secondary)
             case .waiting: return (L("проверяю…"), .secondary)
@@ -252,7 +256,7 @@ struct RouteScreen: View {
     private var newExitWell: some View {
         let key = route.pendingKey
         return Well(padding: 12) {
-            Label(L("Новый адрес выхода"), systemImage: "arrow.triangle.swap").font(.system(size: 14, weight: .semibold))
+            Label(Settings.guardHoldNew ? L("Это ваш VPN?") : L("Новый адрес выхода"), systemImage: "arrow.triangle.swap").font(.system(size: 14, weight: .semibold))
             ForEach(Array(Set(newExits.map(\.exit.ip))).sorted(), id: \.self) { ip in
                 let items = newExits.filter { $0.exit.ip == ip }
                 if let exit = items.first?.exit {
@@ -266,7 +270,8 @@ struct RouteScreen: View {
                     .font(.callout)
                 }
             }
-            Footnote(text: L("Работа не остановлена: страна разрешена. Запомните адрес, если это ваш VPN."))
+            Footnote(text: Settings.guardHoldNew ? L("Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN.")
+                                                 : L("Работа не остановлена: страна разрешена. Запомните адрес, если это ваш VPN."))
             HStack(spacing: 8) {
                 Button(L("Разрешить и запомнить")) { route.answerExit(.remember, key: key) }.buttonStyle(.glassProminent).tint(Theme.mint)
                 Button(L("Только сейчас")) { route.answerExit(.once, key: key) }.buttonStyle(.glass)
@@ -289,6 +294,7 @@ struct GuardButton: View {
             TimelineView(.periodic(from: .now, by: 5)) { context in
                 let paused = Settings.guardPaused(context.date)
                 let offline = route.offlineOnly
+                let asks = route.answerOnly
                 let look = route.overall
                 let exits = route.exits
                 Button { screen = .route } label: {
@@ -307,7 +313,7 @@ struct GuardButton: View {
                         } else {
                             Image(systemName: offline ? "wifi.slash" : symbol(look, paused: paused))
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(offline ? Theme.amber : color(look, paused: paused))
+                                .foregroundStyle(offline || asks ? Theme.amber : color(look, paused: paused))
                                 .symbolEffect(.pulse, options: .repeating, isActive: look == .held && !paused && !offline)
                         }
                     }
@@ -316,7 +322,7 @@ struct GuardButton: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: .circle)
-                .help(offline ? L("Нет сети: агенты подождут") : help(look, paused: paused, exits: exits))
+                .help(offline ? L("Нет сети: агенты подождут") : asks ? L("Новый адрес выхода: ждёт вашего ответа") : help(look, paused: paused, exits: exits))
                 .accessibilityLabel(L("Защита VPN"))
             }
         }
@@ -365,7 +371,7 @@ struct RouteBanner: View {
         let look = route.look(service)
         if Settings.guardEnabled, !Settings.guardPaused(Date()), look == .held || look == .terminalOnly {
             let reason = route.holdReason(service)
-            let held = look == .held && !route.offlineOnly
+            let held = look == .held && !route.offlineOnly && !route.answerOnly
             Button { screen = .route } label: {
                 HStack(spacing: 10) {
                     Image(systemName: look == .held && route.offlineOnly ? "wifi.slash" : "exclamationmark.shield.fill")
@@ -379,6 +385,7 @@ struct RouteBanner: View {
                             switch reason {
                             case .bypass(let exit): return L("Маршрут идёт через %@ %@ — мимо VPN.", exit.flag, exit.countryName)
                             case .refused(let exit): return L("Адрес %@ запрещён в настройках защиты.", exit.ip)
+                            case .newAddress(let exit): return L("Новый адрес %@ %@ — это ваш VPN? Ответьте здесь.", exit.flag, exit.ip)
                             case .unanswered: return route.isOnline ? L("Маршрут не удалось проверить.") : L("Нет сети — агенты подождут.")
                             }
                         }())

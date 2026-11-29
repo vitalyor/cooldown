@@ -450,13 +450,15 @@ private struct ToastView: View {
                                 .foregroundStyle(content.tint)
                         }
                         Spacer()
-                        Button(action: close) {
-                            Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
-                                .frame(width: 18, height: 18).contentShape(Rectangle())
+                        if content.closable {
+                            Button(action: close) {
+                                Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                                    .frame(width: 18, height: 18).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(L("Закрыть"))
+                            .accessibilityLabel(L("Закрыть"))
                         }
-                        .buttonStyle(.plain)
-                        .help(L("Закрыть"))
-                        .accessibilityLabel(L("Закрыть"))
                     }
                     Text(content.title).font(.system(size: 14, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                     if !content.body.isEmpty {
@@ -542,8 +544,8 @@ enum CardSamples {
                                 title: L("Маршрут к %@ сменился", "Claude" + L(" и ") + "Codex"),
                                 body: L("%@: %@ → %@, %@", "Claude", L("США-1"), "198.51.100.7", country) + "\n"
                                     + L("%@: %@ → %@, %@", "Codex", L("США-1"), "198.51.100.7", country) + "\n"
-                                    + L("Работа не остановлена. Разрешить этот адрес?"),
-                                actions: [.guardExit(.remember, "x"), .guardExit(.once, "x"), .guardExit(.refuse, "x")], life: .sticky)
+                                    + L("Работа на паузе, пока вы не ответите. Это ваш VPN?"),
+                                actions: [.guardExit(.remember, "x"), .guardExit(.once, "x"), .guardExit(.refuse, "x")], life: .sticky, closable: false)
         case "paused":
             return ToastContent(key: "route-paused", kind: .info, provider: nil, title: L("Защита VPN выключена"),
                                 // A fixed time: the picture must not tell when (and so where) it was made.

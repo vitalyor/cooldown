@@ -125,12 +125,16 @@ enum GuardTest {
         await guardian.round()
         expect(running(), "answers back: thawed")
 
-        // 7. The router moves to another US server: work goes on, a card asks; an old card's
-        //    answer changes nothing.
+        // 7. The router moves to another US server: a new address holds work until the person
+        //    answers (a question, not an alarm); an old card's answer changes nothing.
         answers[.anthropic] = direct(us2)
         await guardian.round()
-        expect(RouteGuard.allows(.claude), "new US exit: work not stopped")
+        expect(!RouteGuard.allows(.claude) && RouteGuard.allows(.codex), "new US exit: Claude held until answered, Codex goes on")
+        expect(hookState("anthropic") == "new" && hook("anthropic", "prompt").0 == 2, "new US exit: the hook holds the prompt")
+        expect(frozen(), "new US exit: Claude's app paused")
+        expect(guardian.shown["route-guard"] == nil, "new US exit: no alarm card, only the question")
         expect(guardian.pending["anthropic|\(us2.ip)"]?.exit == us2 && guardian.shown["route-exit"] != nil, "new US exit: card asks")
+        expect(guardian.shown["route-exit"]?.closable == false, "new US exit: the question cannot be closed without an answer")
         await guardian.round()
         expect(guardian.pending.count == 1, "new US exit: asked once, not every check")
         guardian.dismissForTest("route-exit")
@@ -138,14 +142,47 @@ enum GuardTest {
         expect(guardian.pending["anthropic|\(us2.ip)"] != nil && guardian.shown["route-exit"] != nil, "old card: still waiting, card back")
         let phoneIDs = guardian.shown["route-exit"]?.actions.compactMap(PhoneLink.actionID) ?? []
         expect(phoneIDs.allSatisfy { $0.hasSuffix(guardian.pendingKey) }, "phone: buttons carry the card's addresses")
+        // "Only now": work goes on at once, nothing remembered.
+        guardian.answerExit(.once, key: guardian.pendingKey)
+        await guardian.round()
+        expect(RouteGuard.allows(.claude) && running() && hook("anthropic", "prompt").0 == 0, "once: allowed and thawed")
+        expect(Settings.guardExits["anthropic"]?[us2.ip] == nil && guardian.pending.isEmpty, "once: not remembered, not asked again")
+        // Another new address: held again; refused, forgotten, then remembered.
+        let us3 = RouteExit(ip: "64.0.0.3", country: "US", colo: "ORD")
+        answers[.anthropic] = direct(us3)
+        await guardian.round()
+        expect(!RouteGuard.allows(.claude) && guardian.pending["anthropic|\(us3.ip)"] != nil, "second new exit: held and asked")
         guardian.answerExit(.refuse, key: guardian.pendingKey)
         await guardian.round()
         expect(!RouteGuard.allows(.claude) && hook("anthropic", "prompt").0 == 2, "refused exit: held")
-        guardian.forget(.anthropic, ip: us2.ip)
+        guardian.forget(.anthropic, ip: us3.ip)
         await guardian.round()
+        expect(!RouteGuard.allows(.claude) && guardian.pending["anthropic|\(us3.ip)"] != nil, "forgotten refusal: asked again, held meanwhile")
         guardian.answerExit(.remember, key: guardian.pendingKey)
         await guardian.round()
-        expect(RouteGuard.allows(.claude) && Settings.guardExits["anthropic"]?[us2.ip] != nil, "remembered exit: allowed and kept")
+        expect(RouteGuard.allows(.claude) && running() && Settings.guardExits["anthropic"]?[us3.ip] != nil, "remembered exit: allowed, thawed and kept")
+        // An address remembered for Claude is the same VPN for Codex: no question.
+        answers[.openai] = direct(us3)
+        await guardian.round()
+        expect(RouteGuard.allows(.codex) && guardian.pending.isEmpty && Settings.guardExits["openai"]?[us3.ip] != nil, "known for another agent: no hold, no question")
+        answers[.openai] = direct(us)
+        // With the setting off, a new address only asks (the way it was).
+        Settings.set(false, forKey: SettingsKey.guardHoldNew)
+        let us4 = RouteExit(ip: "64.0.0.4", country: "US", colo: "ORD")
+        answers[.anthropic] = direct(us4)
+        await guardian.round()
+        expect(RouteGuard.allows(.claude) && running() && guardian.pending["anthropic|\(us4.ip)"] != nil, "setting off: work goes on, a card asks")
+        expect(guardian.shown["route-exit"]?.closable == true, "setting off: the card can be closed (nothing is held)")
+        guardian.answerExit(.remember, key: guardian.pendingKey)
+        Settings.set(true, forKey: SettingsKey.guardHoldNew)
+        // us2 (allowed "only now" above) is one of the person's addresses for the steps below.
+        var exits = Settings.guardExits
+        exits["anthropic", default: [:]][us2.ip] = ""
+        Settings.guardExits = exits
+        guardian.writeHookFiles()
+        answers[.anthropic] = direct(us2)
+        await guardian.round()
+        expect(RouteGuard.allows(.claude) && guardian.pending.isEmpty, "us2 known for the steps below")
 
         // 8. A reading too old counts for nothing.
         if var old = RouteGuard.state.get(.openai) {
@@ -159,7 +196,15 @@ enum GuardTest {
         guardian.networkChanged()
         expect(!RouteGuard.allows(.claude), "network change: requests wait")
         expect(frozen() && guardian.shown["route-guard"] == nil, "network change: paused until checked, no card")
-        expect(hook("anthropic", "prompt").0 == 0, "network change: hook checks by itself (real route)")
+        // The real route: this Mac's own exit is not among the test's made-up addresses, so with new
+        // addresses holding work the hook says "new"; with the setting off it lets the prompt out.
+        let real = hook("anthropic", "prompt")
+        expect((real.0 == 2 && real.1.contains("Cooldown")) || real.0 == 0, "network change: hook checks by itself (real route): \(real.0)")
+        Settings.set(false, forKey: SettingsKey.guardHoldNew)
+        guardian.writeHookFiles()
+        expect(hook("anthropic", "prompt").0 == 0, "network change, new addresses not held: hook lets the real route out")
+        Settings.set(true, forKey: SettingsKey.guardHoldNew)
+        guardian.writeHookFiles()
         await guardian.round()
         expect(RouteGuard.allows(.claude) && running(), "network change: allowed and going on after the check")
 

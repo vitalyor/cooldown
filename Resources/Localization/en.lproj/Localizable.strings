@@ -87,6 +87,7 @@
 "%@: маршрут идёт через %@ — мимо VPN." = "%@: the route goes through %@ — bypassing the VPN.";
 "%@: маршрут не удаётся проверить." = "%@: the route can't be checked.";
 "%@: не удалось проверить маршрут." = "%@: couldn’t check the route.";
+"%@: новый адрес %@ ждёт вашего ответа." = "%@: new address %@ is waiting for your answer.";
 "%@: осталось %@" = "%@: %@ left";
 "%@: попытки закончились" = "%@: attempts used up";
 "%@: сегодня ушло %@ недели" = "%@: %@ of the week used today";
@@ -239,6 +240,7 @@
 "Cooldown скачает официальную программу OpenAI в вашу домашнюю папку. Пароль не понадобится." = "Cooldown will download OpenAI's official program into your home folder. No password needed.";
 "Cooldown уже отправляет сообщение в Claude. Дождитесь конца и повторите." = "Cooldown is already sending a message to Claude. Wait for it to finish and try again.";
 "Cooldown: %@ сейчас видит вас не через VPN. Запрос не отправлен — повторите, когда VPN заработает." = "Cooldown: %@ currently sees you outside the VPN. The request wasn’t sent — try again once the VPN is working.";
+"Cooldown: маршрут к %@ идёт через новый адрес. Запрос не отправлен — разрешите адрес в Cooldown, если это ваш VPN." = "Cooldown: the route to %@ goes through a new address. The request was not sent — allow the address in Cooldown if it's your VPN.";
 "Cooldown: не удалось проверить маршрут к %@. Запрос не отправлен — проверьте VPN и повторите." = "Cooldown: couldn’t check the route to %@. The request wasn’t sent — check your VPN and try again.";
 "Live Activity: пока агент работает — сколько он уже работает; ответы агентам и «Продолжить» — с кнопками; когда лимит кончился — отсчёт до сброса. Без лишних цифр." = "Live Activity: while an agent works, how long it has been at it; answers to agents and “Continue” with buttons; when a limit runs out, a countdown to the reset. No extra numbers.";
 "MCP-мост" = "MCP bridge";
@@ -453,6 +455,7 @@
 "Дошло до iPhone за %@ с." = "Reached the iPhone in %@ s.";
 "Его ни разу не запускали, и вместо лимитов он показывает свою первую настройку. Пройти её может только человек." = "It has never been started, so instead of the limits it shows its first-run setup. Only a person can go through it.";
 "Если Codex задал вопрос или ждёт разрешения, Cooldown не жмёт за вас. Появляется оранжевая точка в строке меню и уведомление: откройте задачу и решите сами." = "If Codex asked a question or is waiting for permission, Cooldown doesn't answer for you. An orange dot appears in the menu bar with a notification: open the task and decide yourself.";
+"Если VPN вывел в сеть через адрес, которого Cooldown ещё не видел, работа встаёт на паузу, пока вы не ответите на карточке: это ваш VPN или нет. Выключено — работа идёт, а карточка просто спрашивает. Выключите, если VPN меняет адрес при каждом подключении." = "If the VPN takes you out through an address Cooldown hasn't seen before, work pauses until you answer on the card: is it your VPN or not. Off — work goes on and the card just asks. Turn it off if your VPN changes its address on every connection.";
 "Если браузер показал код, вставьте его сюда:" = "If the browser showed a code, paste it here:";
 "Если в вашем темпе окно закончится до времени сброса." = "If at your pace the window runs out before the reset time.";
 "Если вы пользуетесь Claude Code, Codex или другим помощником, который умеет выполнять команды, скопируйте текст и вставьте ему. Он сделает всё сам и объяснит каждый шаг." = "If you use Claude Code, Codex or another assistant that can run commands, copy this text and paste it there. It will do everything and explain each step.";
@@ -797,7 +800,10 @@
 "Новые версии" = "New versions";
 "Новые версии с GitHub" = "New versions from GitHub";
 "Новые входные" = "Fresh input";
+"Новый адрес %@ %@ — это ваш VPN? Ответьте здесь." = "New address %@ %@ — is it your VPN? Answer here.";
 "Новый адрес выхода" = "New exit address";
+"Новый адрес выхода: ждёт вашего ответа" = "New exit address: waiting for your answer";
+"Новый адрес — пауза до ответа" = "New address — pause until answered";
 "Новый код" = "New Code";
 "Ночная смена? Не забудьте про воду и плечи." = "Night shift? Don't forget water and your shoulders.";
 "Ночью без карточек и баннеров; утром — сводка." = "No cards or banners at night; a summary in the morning.";
@@ -1093,6 +1099,8 @@
 "Пустой ответ." = "Empty answer.";
 "Пятичасовое окно начнётся с первым запросом." = "The five-hour window starts with your next request.";
 "Работа на паузе" = "Work is paused";
+"Работа на паузе, пока вы не ответите ниже." = "Work is paused until you answer below.";
+"Работа на паузе, пока вы не ответите. Это ваш VPN?" = "Work is paused until you answer. Is it your VPN?";
 "Работа не закончена, но новых шагов нет. Возможно, стоит заглянуть." = "The work isn't finished, but there are no new steps. Maybe worth a look.";
 "Работа не остановлена. Разрешить эти адреса?" = "Work hasn't stopped. Allow these addresses?";
 "Работа не остановлена. Разрешить этот адрес?" = "Work hasn’t been stopped. Allow this address?";
@@ -1201,6 +1209,7 @@
 "Статистика пересобрана." = "Statistics rebuilt.";
 "Статус неизвестен" = "Status unknown";
 "Стеклянные карточки с кнопками. Выключено — обычные баннеры macOS." = "Glass cards with buttons. Off — regular macOS banners.";
+"Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN." = "The country is allowed, but the address is new. Work is paused until you answer: remember it if it's your VPN.";
 "Строка меню" = "Menu Bar";
 "Строка статуса Claude Code" = "Claude Code status line";
 "Строка статуса Claude Code передаёт лимиты, пока работает Claude Code, без входа в аккаунт. Прежняя строка статуса продолжит работать." = "The Claude Code status line passes the limits on while Claude Code runs, without signing in. Your previous status line keeps working.";
@@ -1313,6 +1322,7 @@
 "Эта кнопка уже не актуальна." = "This button is no longer current.";
 "Эта сессия сейчас не работает и не остановлена лимитом, продолжать нечего." = "This session isn't running and wasn't stopped by the limit — nothing to continue.";
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "These conversations have no auto-continue. “Connect” — and if they hit the limit, Cooldown continues them after the reset.";
+"Это ваш VPN?" = "Is it your VPN?";
 "Это действие доступно только на Mac." = "This action is only available on the Mac.";
 "Это не QR-код Cooldown." = "This isn’t a Cooldown QR code.";
 "Это пример, ваш Mac не подключён" = "This is an example; your Mac is not connected";
@@ -1350,6 +1360,7 @@
 "ждут продолжения: %@" = "waiting to continue: %@";
 "ждёт вас" = "waiting for you";
 "ждёт одобрения" = "awaiting approval";
+"ждёт ответа" = "waiting for answer";
 "ждёт сброса" = "waiting for reset";
 "за 30 дней" = "in the last 30 days";
 "за 7 дней" = "in the last 7 days";
@@ -1392,6 +1403,7 @@
 "неделя" = "week";
 "неделя: %@%%" = "week: %@%%";
 "ни разу" = "never";
+"новый адрес %@ — ждёт ответа" = "new address %@ — waiting for an answer";
 "обновлено %@ назад" = "updated %@ ago";
 "обновлено только что" = "updated just now";
 "окно не начато" = "window not started";

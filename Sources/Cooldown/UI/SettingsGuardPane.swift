@@ -69,6 +69,13 @@ struct GuardPane: View {
                                  isOn: $freezeTerminal)
                         .onChange(of: freezeTerminal) { _, _ in RouteGuard.shared.enforce() }
                 }
+                OptionToggle(title: L("Новый адрес — пауза до ответа"),
+                             detail: L("Если VPN вывел в сеть через адрес, которого Cooldown ещё не видел, работа встаёт на паузу, пока вы не ответите на карточке: это ваш VPN или нет. Выключено — работа идёт, а карточка просто спрашивает. Выключите, если VPN меняет адрес при каждом подключении."),
+                             isOn: Binding(get: { Settings.guardHoldNew }, set: {
+                                 Settings.set($0, forKey: SettingsKey.guardHoldNew)
+                                 RouteGuard.shared.writeHookFiles()
+                                 Task { await RouteGuard.shared.round() }
+                             }))
                 OptionToggle(title: L("Напоминать о часовом поясе"),
                              detail: L("Карточка, если пояс Mac не подходит к стране VPN; на ней можно отложить напоминание на час или день. Выключено — только пометка здесь, в настройках."),
                              isOn: $timeZoneCard)
@@ -129,6 +136,8 @@ struct GuardPane: View {
                 Text(L("%@ — работа остановлена", reading.exit?.countryName ?? "")).foregroundStyle(Theme.signal)
             case .refused:
                 Text(L("адрес %@ запрещён", reading.exit?.ip ?? "")).foregroundStyle(Theme.signal)
+            case .unknown:
+                Text(L("новый адрес %@ — ждёт ответа", reading.exit?.ip ?? "")).foregroundStyle(Theme.amber)
             case .unchecked:
                 Text(L("не удалось проверить")).foregroundStyle(Theme.amber)
             }

@@ -95,6 +95,9 @@ struct ToastContent: Equatable {
     /// A question of several: which one this card shows (an answer from the phone names it, so a
     /// late press never lands on the next question).
     var step: Int? = nil
+    /// False for a question that holds work: closing it would leave the work held with nothing to
+    /// answer on, so only its own buttons take it away.
+    var closable = true
 
     /// The app the news is about: while it is in front, the person already sees what happened.
     var appBundleIDs: [String] {

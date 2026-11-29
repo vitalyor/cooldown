@@ -87,6 +87,7 @@
 "%@: маршрут идёт через %@ — мимо VPN." = "%@: Die Route geht über %@ – am VPN vorbei.";
 "%@: маршрут не удаётся проверить." = "%@: Die Route lässt sich nicht prüfen.";
 "%@: не удалось проверить маршрут." = "%@: Route konnte nicht geprüft werden.";
+"%@: новый адрес %@ ждёт вашего ответа." = "%@: Neue Adresse %@ wartet auf deine Antwort.";
 "%@: осталось %@" = "%@: %@ übrig";
 "%@: попытки закончились" = "%@: Versuche aufgebraucht";
 "%@: сегодня ушло %@ недели" = "%@: heute %@ der Woche verbraucht";
@@ -239,6 +240,7 @@
 "Cooldown скачает официальную программу OpenAI в вашу домашнюю папку. Пароль не понадобится." = "Cooldown lädt das offizielle Programm von OpenAI in deinen Benutzerordner. Kein Passwort nötig.";
 "Cooldown уже отправляет сообщение в Claude. Дождитесь конца и повторите." = "Cooldown sendet bereits eine Nachricht an Claude. Warte, bis der Vorgang abgeschlossen ist, und versuche es erneut.";
 "Cooldown: %@ сейчас видит вас не через VPN. Запрос не отправлен — повторите, когда VPN заработает." = "Cooldown: %@ sieht dich gerade nicht über das VPN. Die Anfrage wurde nicht gesendet – versuch es erneut, wenn das VPN läuft.";
+"Cooldown: маршрут к %@ идёт через новый адрес. Запрос не отправлен — разрешите адрес в Cooldown, если это ваш VPN." = "Cooldown: Die Route zu %@ geht über eine neue Adresse. Die Anfrage wurde nicht gesendet – erlaube die Adresse in Cooldown, wenn es dein VPN ist.";
 "Cooldown: не удалось проверить маршрут к %@. Запрос не отправлен — проверьте VPN и повторите." = "Cooldown: Die Route zu %@ konnte nicht geprüft werden. Die Anfrage wurde nicht gesendet – prüfe dein VPN und versuch es erneut.";
 "Live Activity: пока агент работает — сколько он уже работает; ответы агентам и «Продолжить» — с кнопками; когда лимит кончился — отсчёт до сброса. Без лишних цифр." = "Live-Aktivität: Während ein Agent arbeitet, wie lange schon; Antworten an Agenten und „Fortsetzen“ mit Tasten; ist ein Limit aufgebraucht, ein Countdown bis zum Zurücksetzen. Ohne überflüssige Zahlen.";
 "MCP-мост" = "MCP-Brücke";
@@ -453,6 +455,7 @@
 "Дошло до iPhone за %@ с." = "In %@ s auf dem iPhone angekommen.";
 "Его ни разу не запускали, и вместо лимитов он показывает свою первую настройку. Пройти её может только человек." = "Es wurde noch nie gestartet und zeigt statt der Limits seine Ersteinrichtung. Die kann nur ein Mensch durchlaufen.";
 "Если Codex задал вопрос или ждёт разрешения, Cooldown не жмёт за вас. Появляется оранжевая точка в строке меню и уведомление: откройте задачу и решите сами." = "Hat Codex eine Frage gestellt oder wartet auf eine Erlaubnis, entscheidet Cooldown nicht für dich. In der Menüleiste erscheint ein oranger Punkt mit einer Mitteilung: Öffne die Aufgabe und entscheide selbst.";
+"Если VPN вывел в сеть через адрес, которого Cooldown ещё не видел, работа встаёт на паузу, пока вы не ответите на карточке: это ваш VPN или нет. Выключено — работа идёт, а карточка просто спрашивает. Выключите, если VPN меняет адрес при каждом подключении." = "Wenn das VPN dich über eine Adresse ins Netz bringt, die Cooldown noch nicht kennt, pausiert die Arbeit, bis du auf der Karte antwortest: Ist es dein VPN oder nicht. Aus – die Arbeit läuft weiter und die Karte fragt nur. Schalte es aus, wenn dein VPN bei jeder Verbindung die Adresse wechselt.";
 "Если браузер показал код, вставьте его сюда:" = "Wenn der Browser einen Code zeigt, füge ihn hier ein:";
 "Если в вашем темпе окно закончится до времени сброса." = "Wenn das Fenster in deinem Tempo vor dem Zurücksetzen aufgebraucht ist.";
 "Если вы пользуетесь Claude Code, Codex или другим помощником, который умеет выполнять команды, скопируйте текст и вставьте ему. Он сделает всё сам и объяснит каждый шаг." = "Wenn du Claude Code, Codex oder einen anderen Assistenten nutzt, der Befehle ausführen kann, kopiere diesen Text und füge ihn dort ein. Er erledigt alles und erklärt jeden Schritt.";
@@ -797,7 +800,10 @@
 "Новые версии" = "Neue Versionen";
 "Новые версии с GitHub" = "Neue Versionen von GitHub";
 "Новые входные" = "Neue Eingabe";
+"Новый адрес %@ %@ — это ваш VPN? Ответьте здесь." = "Neue Adresse %@ %@ – ist es dein VPN? Antworte hier.";
 "Новый адрес выхода" = "Neue Ausgangsadresse";
+"Новый адрес выхода: ждёт вашего ответа" = "Neue Ausgangsadresse: wartet auf deine Antwort";
+"Новый адрес — пауза до ответа" = "Neue Adresse – Pause bis zur Antwort";
 "Новый код" = "Neuer Code";
 "Ночная смена? Не забудьте про воду и плечи." = "Nachtschicht? Denk an Wasser und deine Schultern.";
 "Ночью без карточек и баннеров; утром — сводка." = "Nachts keine Karten und Banner; morgens eine Zusammenfassung.";
@@ -1093,6 +1099,8 @@
 "Пустой ответ." = "Leere Antwort.";
 "Пятичасовое окно начнётся с первым запросом." = "Das Fünf-Stunden-Fenster beginnt mit der nächsten Anfrage.";
 "Работа на паузе" = "Arbeit pausiert";
+"Работа на паузе, пока вы не ответите ниже." = "Die Arbeit pausiert, bis du unten antwortest.";
+"Работа на паузе, пока вы не ответите. Это ваш VPN?" = "Die Arbeit pausiert, bis du antwortest. Ist es dein VPN?";
 "Работа не закончена, но новых шагов нет. Возможно, стоит заглянуть." = "Die Arbeit ist nicht fertig, aber es gibt keine neuen Schritte. Vielleicht lohnt ein Blick.";
 "Работа не остановлена. Разрешить эти адреса?" = "Die Arbeit läuft weiter. Diese Adressen erlauben?";
 "Работа не остановлена. Разрешить этот адрес?" = "Die Arbeit wurde nicht gestoppt. Diese Adresse erlauben?";
@@ -1201,6 +1209,7 @@
 "Статистика пересобрана." = "Statistik neu aufgebaut.";
 "Статус неизвестен" = "Status unbekannt";
 "Стеклянные карточки с кнопками. Выключено — обычные баннеры macOS." = "Glaskarten mit Tasten. Aus — normale macOS-Banner.";
+"Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN." = "Das Land ist erlaubt, aber die Adresse ist neu. Die Arbeit pausiert, bis du antwortest: Merke sie dir, wenn es dein VPN ist.";
 "Строка меню" = "Menüleiste";
 "Строка статуса Claude Code" = "Statuszeile von Claude Code";
 "Строка статуса Claude Code передаёт лимиты, пока работает Claude Code, без входа в аккаунт. Прежняя строка статуса продолжит работать." = "Die Statuszeile von Claude Code übermittelt die Limits, solange Claude Code läuft — ohne Anmeldung. Deine bisherige Statuszeile funktioniert weiter.";
@@ -1313,6 +1322,7 @@
 "Эта кнопка уже не актуальна." = "Diese Taste ist nicht mehr aktuell.";
 "Эта сессия сейчас не работает и не остановлена лимитом, продолжать нечего." = "Diese Sitzung läuft nicht und wurde nicht vom Limit gestoppt — nichts fortzusetzen.";
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "Diese Unterhaltungen haben kein Auto-Fortsetzen. „Verbinden“ — und stoßen sie ans Limit, setzt Cooldown sie nach dem Zurücksetzen fort.";
+"Это ваш VPN?" = "Ist es dein VPN?";
 "Это действие доступно только на Mac." = "Diese Aktion gibt es nur auf dem Mac.";
 "Это не QR-код Cooldown." = "Das ist kein Cooldown-QR-Code.";
 "Это пример, ваш Mac не подключён" = "Dies ist ein Beispiel, dein Mac ist nicht verbunden";
@@ -1350,6 +1360,7 @@
 "ждут продолжения: %@" = "warten auf Fortsetzung: %@";
 "ждёт вас" = "wartet auf dich";
 "ждёт одобрения" = "wartet auf Freigabe";
+"ждёт ответа" = "wartet auf Antwort";
 "ждёт сброса" = "wartet auf Reset";
 "за 30 дней" = "in den letzten 30 Tagen";
 "за 7 дней" = "in den letzten 7 Tagen";
@@ -1392,6 +1403,7 @@
 "неделя" = "Woche";
 "неделя: %@%%" = "Woche: %@%%";
 "ни разу" = "nie";
+"новый адрес %@ — ждёт ответа" = "neue Adresse %@ – wartet auf Antwort";
 "обновлено %@ назад" = "vor %@ aktualisiert";
 "обновлено только что" = "gerade aktualisiert";
 "окно не начато" = "Fenster nicht gestartet";

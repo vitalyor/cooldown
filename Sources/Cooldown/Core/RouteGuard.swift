@@ -161,6 +161,8 @@ enum RouteVerdict: String {
     case forbidden
     /// An address the person said no to.
     case refused
+    /// An address never seen before: held until the person says it is theirs (when they asked for that).
+    case unknown
     /// No answer: the route could not be checked.
     case unchecked
 
@@ -287,7 +289,7 @@ final class RouteGuard: ObservableObject {
     /// Apps fine through a proxy, the direct route wrong.
     private func cliOnly(_ service: GuardService) -> Bool {
         guard Self.live(Date()), let reading = readings[service], reading.proxied, reading.appVerdict == .ok else { return false }
-        return reading.verdict == .forbidden || reading.verdict == .refused
+        return [.forbidden, .refused, .unknown].contains(reading.verdict)
     }
 
     /// Whether the apps of `service` must be frozen: a finished check said so (not a guess
@@ -303,7 +305,7 @@ final class RouteGuard: ObservableObject {
     private func holds(_ verdict: RouteVerdict, _ reading: RouteReading) -> Bool {
         switch verdict {
         case .ok: return false
-        case .forbidden, .refused: return true
+        case .forbidden, .refused, .unknown: return true
         case .unchecked:
             if reading.at == .distantPast, let since = unsettledSince, Date().timeIntervalSince(since) > 60 { return true }
             if let since = settlingSince, Date().timeIntervalSince(since) < 15 { return false }
@@ -836,9 +838,15 @@ final class RouteGuard: ObservableObject {
     private func record(_ service: GuardService, _ trace: RouteTrace) {
         let forbidden = Settings.guardForbidden
         let refused = Set(Settings.guardRefused)
-        let verdict = RouteVerdict.judge(trace.direct, forbidden: forbidden, refused: refused)
+        var verdict = RouteVerdict.judge(trace.direct, forbidden: forbidden, refused: refused)
         let appExit = trace.proxied ? trace.viaProxy : trace.direct
-        let appVerdict = trace.proxied ? RouteVerdict.judge(trace.viaProxy, forbidden: forbidden, refused: refused) : verdict
+        var appVerdict = trace.proxied ? RouteVerdict.judge(trace.viaProxy, forbidden: forbidden, refused: refused) : verdict
+        // A new address (the usual path's answer, not a fallback while it timed out) holds until answered.
+        let bare = trace.primary == nil && trace.primaryProxy == nil
+        let primaryDirect = bare ? trace.direct : trace.primary
+        let primaryApp = trace.proxied ? (bare ? trace.viaProxy : trace.primaryProxy) : primaryDirect
+        if verdict == .ok, let exit = primaryDirect, isNew(service, exit) { verdict = .unknown }
+        if appVerdict == .ok, let exit = primaryApp, isNew(service, exit) { appVerdict = .unknown }
         let lost = verdict == .unchecked || appVerdict == .unchecked
         let misses = lost ? (readings[service]?.misses ?? 0) + 1 : 0
         // Another service seen from a new country: the VPN switched, so Google is due again now
@@ -870,12 +878,21 @@ final class RouteGuard: ObservableObject {
     private func noteExit(_ service: GuardService, _ exit: RouteExit) {
         var known = Settings.guardExits
         var mine = known[service.rawValue] ?? [:]
-        if mine.isEmpty {
+        // The first address is learned without a question; with new addresses holding work, only
+        // the very first of all (afterwards one agent's new address is asked about like any other).
+        if mine.isEmpty, !Settings.guardHoldNew || known.values.allSatisfy(\.isEmpty) {
             mine[exit.ip] = ""
             known[service.rawValue] = mine
             Settings.guardExits = known
         }
         let key = "\(service.rawValue)|\(exit.ip)"
+        if mine[exit.ip] == nil, known.values.contains(where: { $0[exit.ip] != nil }) {
+            // Already allowed for another agent: the same VPN, not a question.
+            mine[exit.ip] = ""
+            known[service.rawValue] = mine
+            Settings.guardExits = known
+            writeHookFiles()
+        }
         if mine[exit.ip] != nil || allowedNow.contains(key) {
             lastGood[service] = exit
             if pending.removeValue(forKey: key) != nil { showExitCard(notify: false) }
@@ -907,6 +924,16 @@ final class RouteGuard: ObservableObject {
         return names.compactMap { $0 }.first { !$0.isEmpty }
     }
 
+    /// An address none of the agents went out through before, while new ones are to hold work.
+    /// The very first one is learned, not asked about (nothing is known yet to compare with).
+    private func isNew(_ service: GuardService, _ exit: RouteExit) -> Bool {
+        guard Settings.guardHoldNew else { return false }
+        let known = Settings.guardExits
+        guard known.values.contains(where: { !$0.isEmpty }) else { return false }
+        if known.values.contains(where: { $0[exit.ip] != nil }) { return false }
+        return !allowedNow.contains("\(service.rawValue)|\(exit.ip)")
+    }
+
     /// What a card asking about exits is about: an answer applies only to exactly these.
     var pendingKey: String { pending.keys.sorted().joined(separator: ",") }
 
@@ -920,12 +947,15 @@ final class RouteGuard: ObservableObject {
             return L("%@: %@ → %@, %@", item.service.name, before, item.exit.ip, item.exit.countryName)
         }
         let key = pendingKey
-        let question = Set(items.map(\.exit.ip)).count == 1
-            ? L("Работа не остановлена. Разрешить этот адрес?") : L("Работа не остановлена. Разрешить эти адреса?")
-        let content = ToastContent(key: "route-exit", kind: .info, provider: services.count == 1 ? services[0].provider : nil,
+        let one = Set(items.map(\.exit.ip)).count == 1
+        let question = Settings.guardHoldNew ? L("Работа на паузе, пока вы не ответите. Это ваш VPN?")
+            : (one ? L("Работа не остановлена. Разрешить этот адрес?") : L("Работа не остановлена. Разрешить эти адреса?"))
+        var content = ToastContent(key: "route-exit", kind: .info, provider: services.count == 1 ? services[0].provider : nil,
                                    title: L("Маршрут к %@ сменился", Self.names(services)),
                                    body: lines.joined(separator: "\n") + "\n" + question,
                                    actions: [.guardExit(.remember, key), .guardExit(.once, key), .guardExit(.refuse, key)], life: .sticky)
+        // While it holds work, only an answer takes it away (a closed card would leave the work held).
+        content.closable = !Settings.guardHoldNew
         present(content, notify: notify)
     }
 
@@ -1027,7 +1057,7 @@ final class RouteGuard: ObservableObject {
         } else if Settings.guardFreeze {
             // Offline nothing can leave: only a route known to be wrong keeps its apps paused; a
             // check that cannot answer (no network) is no reason to keep anyone stopped.
-            let known: (RouteVerdict) -> Bool = { $0 == .forbidden || $0 == .refused }
+            let known: (RouteVerdict) -> Bool = { [.forbidden, .refused, .unknown].contains($0) }
             let services = GuardService.watched.filter {
                 online ? appsStopped($0) || settling($0, app: true) : readings[$0].map { known($0.appVerdict) } ?? false
             }
@@ -1061,7 +1091,8 @@ final class RouteGuard: ObservableObject {
                                  body: L("%@ в Терминале без прокси пошёл бы напрямую — его сообщения задерживаются. Задайте HTTPS_PROXY в Терминале, и хук пропустит их.", tools),
                                  actions: [.openSettings(.vpn)], life: .auto(12)), notify: false)
         }
-        let blocked = self.blocked
+        // A new address waiting for an answer has its own card (with the answers): no alarm here.
+        let blocked = self.blocked.filter { !waitsForAnswer($0) }
         guard !blocked.isEmpty, online else {
             if episode != nil, online {
                 episode = nil
@@ -1084,9 +1115,18 @@ final class RouteGuard: ObservableObject {
 
     /// Once per episode, when the round is over: the feed and the phone get the whole picture.
     private func announce() {
-        guard episode != nil, !announced, online, !blocked.isEmpty else { return }
+        // A new address alone is asked about on its own card (with the answers), not alarmed about here.
+        let alarming = blocked.filter { !waitsForAnswer($0) }
+        guard episode != nil, !announced, online, !alarming.isEmpty else { return }
         announced = true
-        present(card(blocked), notify: true)
+        present(card(alarming), notify: true)
+    }
+
+    /// Held only because its address is new and waits for the person's answer.
+    private func waitsForAnswer(_ service: GuardService) -> Bool {
+        guard let reading = readings[service] else { return false }
+        let verdicts = [reading.verdict, reading.appVerdict].filter { $0 != .ok }
+        return !verdicts.isEmpty && verdicts.allSatisfy { $0 == .unknown }
     }
 
     private func card(_ blocked: [GuardService]) -> ToastContent {
@@ -1220,6 +1260,14 @@ final class RouteGuard: ObservableObject {
         }
         Self.write(Settings.guardForbidden.sorted().joined(separator: " ") + "\n", to: dir.appendingPathComponent("forbidden"))
         Self.write(Settings.guardRefused.joined(separator: "\n") + "\n", to: dir.appendingPathComponent("refused"))
+        // New addresses hold work: the hook compares with every address already allowed (any agent).
+        let strict = dir.appendingPathComponent("known")
+        let allowed = Set(Settings.guardExits.values.flatMap(\.keys)).union(allowedNow.map { String($0.split(separator: "|").last ?? "") })
+        if Settings.guardHoldNew, !allowed.isEmpty {
+            Self.write(allowed.sorted().joined(separator: "\n") + "\n", to: strict)
+        } else {
+            try? fm.removeItem(at: strict)
+        }
         func clean(_ text: String) -> String {
             text.replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\\", with: "/").replacingOccurrences(of: "\n", with: " ")
         }
@@ -1231,12 +1279,14 @@ final class RouteGuard: ObservableObject {
             let unchecked = L("Cooldown: не удалось проверить маршрут к %@. Запрос не отправлен — проверьте VPN и повторите.", service.name)
             Self.write(clean(block), to: dir.appendingPathComponent("msg-\(service.rawValue)-block"))
             Self.write(clean(unchecked), to: dir.appendingPathComponent("msg-\(service.rawValue)-unchecked"))
+            let new = L("Cooldown: маршрут к %@ идёт через новый адрес. Запрос не отправлен — разрешите адрес в Cooldown, если это ваш VPN.", service.name)
+            Self.write(clean(new), to: dir.appendingPathComponent("msg-\(service.rawValue)-new"))
         }
     }
 
     /// The direct route's verdict: the hooks run where the command-line agents do.
     private func writeState(_ service: GuardService, _ reading: RouteReading) {
-        let word = reading.verdict == .ok ? "ok" : reading.verdict == .unchecked ? "unchecked" : "block"
+        let word = reading.verdict == .ok ? "ok" : reading.verdict == .unchecked ? "unchecked" : reading.verdict == .unknown ? "new" : "block"
         let at = reading.at == .distantPast ? 0 : Int(reading.at.timeIntervalSince1970)
         Self.write("\(word) \(at)\n", to: Self.dir.appendingPathComponent(service.rawValue))
     }
@@ -1277,6 +1327,12 @@ extension RouteGuard {
     /// The Mac has a network at all (offline every check fails, and that is said as such).
     var isOnline: Bool { online }
 
+    /// What holds work is only a new address waiting for the person's answer (a question, not an alarm).
+    var answerOnly: Bool {
+        let held = GuardService.watched.filter { look($0) == .held }
+        return !held.isEmpty && held.allSatisfy(waitsForAnswer)
+    }
+
     /// What holds work is only that the Mac is offline: no check can answer, no route is known to be wrong.
     var offlineOnly: Bool {
         let held = GuardService.watched.filter { look($0) == .held }
@@ -1301,6 +1357,7 @@ extension RouteGuard {
         for (verdict, exit) in [(reading.appVerdict, reading.appExit), (reading.verdict, reading.exit)] {
             if verdict == .forbidden, let exit { return .bypass(exit) }
             if verdict == .refused, let exit { return .refused(exit) }
+            if verdict == .unknown, let exit { return .newAddress(exit) }
         }
         return .unanswered
     }
@@ -1328,6 +1385,9 @@ extension RouteGuard {
         case "unsure":
             readings[.openai] = RouteReading(verdict: .unchecked, exit: nil, appVerdict: .unchecked, appExit: nil, at: at, misses: 1)
         case "new":
+            for service in [GuardService.anthropic, .openai] {
+                readings[service] = RouteReading(verdict: .unknown, exit: germany, appVerdict: .unknown, appExit: germany, at: at)
+            }
             pending = ["anthropic|\(germany.ip)": (.anthropic, germany), "openai|\(germany.ip)": (.openai, germany)]
         case "paused":
             Settings.guardPausedUntil = Date().addingTimeInterval(3600)
@@ -1346,12 +1406,14 @@ enum RouteHoldReason {
     case bypass(RouteExit)
     /// An address the person blocked.
     case refused(RouteExit)
+    /// An address not seen before, waiting for the person's answer.
+    case newAddress(RouteExit)
     /// No answer, more than once.
     case unanswered
 
     var exit: RouteExit? {
         switch self {
-        case .bypass(let exit), .refused(let exit): return exit
+        case .bypass(let exit), .refused(let exit), .newAddress(let exit): return exit
         case .unanswered: return nil
         }
     }
@@ -1361,6 +1423,7 @@ enum RouteHoldReason {
         switch self {
         case .bypass(let exit): return L("%@: маршрут идёт через %@ — мимо VPN.", name, exit.countryName)
         case .refused(let exit): return L("%@: адрес %@ запрещён в настройках защиты.", name, exit.ip)
+        case .newAddress(let exit): return L("%@: новый адрес %@ ждёт вашего ответа.", name, exit.ip)
         case .unanswered: return L("%@: маршрут не удаётся проверить.", name)
         }
     }
