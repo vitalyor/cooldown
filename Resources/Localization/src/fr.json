@@ -1545,5 +1545,13 @@
  "Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN.": "Le pays est autorisé, mais l’adresse est nouvelle. Le travail est en pause jusqu’à votre réponse : mémorisez-la si c’est votre VPN.",
  "новый адрес %@ — ждёт ответа": "nouvelle adresse %@ — en attente de réponse",
  "Это ваш VPN?": "Est-ce votre VPN ?",
- "ждёт ответа": "attend une réponse"
+ "ждёт ответа": "attend une réponse",
+ "%@ на паузе: проверка VPN": "%@ en pause : vérification du VPN",
+ "Без изменений": "Aucun changement",
+ "Ждёт ответа Mac": "En attente du Mac",
+ "Запрещённый адрес — %@ на паузе": "Adresse refusée — %@ en pause",
+ "Отменено": "Annulé",
+ "Работа на паузе: проверьте VPN": "Travail en pause : vérifiez le VPN",
+ "Уже не актуально": "Plus d’actualité",
+ "Это ваш VPN? Работа на паузе": "Votre VPN ? Travail en pause"
 }

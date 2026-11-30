@@ -112,11 +112,11 @@ Every frame is JSON with a type `t`:
 
 | `m` | From | Fields |
 |---|---|---|
-| `state` | Mac | `limits`, `agents`, `watches`, `cards`, `mac`, `live` |
-| `card` | Mac | `card {key, kind, provider, title, body, actions [{id, title, style, auth, input}], created, expires}` |
+| `state` | Mac | `limits`, `agents` (`paused: true` while the VPN guard holds one), `watches`, `cards`, `mac`, `live` |
+| `card` | Mac | `card {key, kind, provider, title, body, actions [{id, title, style, auth, input}], created, expires, closable}` (`closable: false`: only an answer takes it away) |
 | `resolve` | both | `key`, `by`: a card was answered or closed somewhere |
 | `cmd` | phone | `id`, `op`, `args` |
-| `result` | Mac | `cmd`, `code`, `text`, `chats` |
+| `result` | Mac | `cmd`, `code` (`ok`, `held`: done but still held, `stale`, `locked`, `failed`, `unknown`), `text`, `chats` |
 
 Button ids (`action`):
 

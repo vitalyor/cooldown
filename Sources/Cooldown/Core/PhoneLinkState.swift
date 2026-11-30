@@ -16,6 +16,8 @@ extension PhoneLink {
             model.claude.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             AgentActivity.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             ClaudeChatList.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+            // A hold starts or ends: the phone's "paused" and its Live Activity follow at once.
+            RouteGuard.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
         ]
         Publishers.MergeMany(changes).sink { [weak self] in self?.scheduleState() }.store(in: &subscriptions)
         Timer.publish(every: 5, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.checkPresence() }
@@ -72,9 +74,12 @@ extension PhoneLink {
                              sessionReset: s.session?.resetsAt, weekReset: s.weekly?.resetsAt,
                              stale: now.timeIntervalSince(s.fetchedAt) > 1800)
         }
+        // Held by the VPN guard: frozen mid-turn, so "at work" with a running timer would be untrue.
+        let held = Set(RouteGuard.shared.blocked.map(\.provider))
         let agents = ProviderID.agents.map { p in
             let working = AgentActivity.shared.working(p)
-            return LinkAgent(provider: p.rawValue, working: !working.isEmpty, since: working.map(\.started).min())
+            return LinkAgent(provider: p.rawValue, working: !working.isEmpty, since: working.map(\.started).min(),
+                             paused: held.contains(p) ? true : nil)
         }
         var watches = model.watches.filter(\.enabled).map { w in
             LinkWatch(provider: "codex", id: w.threadId, title: model.knownTitle(w.threadId) ?? L("Без названия"),
@@ -134,6 +139,8 @@ extension PhoneLink {
     func liveState(limits: [LinkLimit], agents: [LinkAgent], watches: [LinkWatch], cards open: [LinkCard]) -> LiveState? {
         guard Settings.phoneLive else { return nil }
         func rank(_ card: LinkCard) -> Int {
+            // Work held by the VPN guard comes first: nothing else moves until it is answered.
+            if card.key.hasPrefix("route-") { return -1 }
             switch card.kind {
             case "attention": return 0
             case "reset": return 1
@@ -166,6 +173,8 @@ extension PhoneLink {
     /// seconds between turns included (a finished turn's card ends it at once, see forward).
     func work(_ agents: [LinkAgent], now: Date = Date()) -> [LiveState.Work]? {
         for agent in agents {
+            // A held agent is not at work: its stretch ends, the Live Activity says why instead.
+            if agent.paused == true { streaks[agent.provider] = nil; continue }
             guard agent.working, let since = agent.since, let p = ProviderID(rawValue: agent.provider) else { continue }
             let count = max(1, AgentActivity.shared.working(p).count)
             if let old = streaks[agent.provider], now.timeIntervalSince(old.last) < 45 {
@@ -186,7 +195,11 @@ extension PhoneLink {
         let name = card.provider == "codex" ? "Codex" : card.provider == "claude" ? "Claude" : "Cooldown"
         let key = card.key
         let title: String
-        if key.hasPrefix("low-") {
+        if key == "route-guard" {
+            title = L("Работа на паузе: проверьте VPN")
+        } else if key == "route-exit" {
+            title = L("Это ваш VPN? Работа на паузе")
+        } else if key.hasPrefix("low-") {
             title = L("%@ скоро упрётся в лимит", "\(name)")
         } else if key.hasPrefix("out-") {
             title = L("%@ упёрся в лимит", "\(name)")
@@ -202,6 +215,12 @@ extension PhoneLink {
     }
 
     static func liveButtons(_ card: LinkCard) -> [LiveState.Button]? {
+        // A new exit address is answered where it can be seen: the Lock Screen is not encrypted,
+        // so the address is not there, and allowing one unseen would defeat the guard. "open" is
+        // the phone's own button: it opens Cooldown on the card.
+        if card.key == "route-exit", !card.actions.isEmpty {
+            return [LiveState.Button(id: "open", title: L("Ответить"), primary: true)]
+        }
         let actions = card.actions.filter { $0.input != true }
         guard !actions.isEmpty else { return nil }
         var buttons: [LiveState.Button] = []
@@ -215,6 +234,8 @@ extension PhoneLink {
             case "choice:deny", "choice:decline", "choice:elicit:decline": title = L("Отклонить")
             case "choice:cancel": title = L("Отклонить и остановить")
             case "choice:elicit:accept": title = L("Подтвердить")
+            case "guardCheck": title = L("Проверить")
+            case "guardPause": title = L("Выключить на час")
             default: return nil // Custom answers belong only in the encrypted card.
             }
             buttons.append(LiveState.Button(id: action.id, title: String(title.prefix(26)), primary: action.style == .primary,

@@ -950,7 +950,8 @@ final class RouteGuard: ObservableObject {
         let one = Set(items.map(\.exit.ip)).count == 1
         let question = Settings.guardHoldNew ? L("Работа на паузе, пока вы не ответите. Это ваш VPN?")
             : (one ? L("Работа не остановлена. Разрешить этот адрес?") : L("Работа не остановлена. Разрешить эти адреса?"))
-        var content = ToastContent(key: "route-exit", kind: .info, provider: services.count == 1 ? services[0].provider : nil,
+        // While it holds work it is a decision that waits for you, like an agent's question.
+        var content = ToastContent(key: "route-exit", kind: Settings.guardHoldNew ? .attention : .info, provider: services.count == 1 ? services[0].provider : nil,
                                    title: L("Маршрут к %@ сменился", Self.names(services)),
                                    body: lines.joined(separator: "\n") + "\n" + question,
                                    actions: [.guardExit(.remember, key), .guardExit(.once, key), .guardExit(.refuse, key)], life: .sticky)
@@ -1157,15 +1158,19 @@ final class RouteGuard: ObservableObject {
         if tools.count == 1 { lines.append(L("%@ не отправит сообщения, пока маршрут не придёт в норму.", tools[0])) }
         if tools.count > 1 { lines.append(L("%@ не отправят сообщения, пока маршрут не придёт в норму.", tools.joined(separator: L(" и ")))) }
         lines.append(L("Продолжу сам, когда всё наладится."))
+        // The title says the real reason: a forbidden country is the VPN's fault, a refused address
+        // is the person's own choice (the VPN may be fine), and no answer is neither.
         let title: String
-        if !forbidden.isEmpty || !refused.isEmpty {
-            title = everything ? L("VPN не работает — работа остановлена") : L("Маршрут к %@ идёт мимо VPN", Self.names(forbidden + refused))
+        if !forbidden.isEmpty {
+            title = everything && refused.isEmpty ? L("VPN не работает — работа остановлена") : L("Маршрут к %@ идёт мимо VPN", Self.names(forbidden))
+        } else if !refused.isEmpty {
+            title = L("Запрещённый адрес — %@ на паузе", Self.names(refused))
         } else {
             title = L("Не удалось проверить маршрут к %@", Self.names(unchecked))
         }
         return ToastContent(key: "route-guard", kind: .warning, provider: blocked.count == 1 ? blocked[0].provider : nil,
                             title: title, body: lines.joined(separator: "\n"),
-                            actions: [.guardPause, .guardCheck, .openSettings(.vpn)], life: .sticky)
+                            actions: [.guardCheck, .guardPause, .openSettings(.vpn)], life: .sticky)
     }
 
     static func names(_ services: [GuardService]) -> String {

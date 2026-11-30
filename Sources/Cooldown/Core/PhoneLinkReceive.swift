@@ -88,8 +88,10 @@ extension PhoneLink {
     /// The answer to a press goes back as a quiet notification, so a press from the lock screen
     /// gets its outcome even with the app closed. Lists and refreshes need none.
     func reply(_ result: LinkResult, to phone: String, quiet: Bool = false) {
+        // Only a press that did not work rings; "done, but still held" is said quietly.
+        let failed = !result.ok && result.code != "held"
         let push = quiet || result.text.isEmpty ? nil
-            : LinkPush(collapse: LinkCard.collapseID("result-" + result.cmd), sound: !result.ok, level: result.ok ? "passive" : "active")
+            : LinkPush(collapse: LinkCard.collapseID("result-" + result.cmd), sound: failed, level: failed ? "active" : "passive")
         send(.result(result), to: [phone], ttl: 3600, push: push)
     }
 
@@ -207,6 +209,15 @@ extension PhoneLink {
 
     func perform(_ action: ToastAction, key: String, cmd: LinkCommand, phone: String) async -> LinkResult {
         let provider = cards[key]?.content.provider
+        // Checking again leaves the alarm open on the Mac and the phone: it goes by itself once the
+        // route is fine. "Still wrong" is no success: "held", so the phone does not say "Done".
+        if case .guardCheck = action {
+            note(phone, action.title, provider: provider)
+            await RouteGuard.shared.checkNow()
+            let held = !RouteGuard.shared.blocked.isEmpty || !Freezer.shared.frozen.isEmpty
+            return LinkResult(cmd: cmd.id, code: held ? "held" : "ok", text: held
+                              ? L("Маршрут всё ещё неправильный: агенты на паузе.") : L("Маршрут в порядке."))
+        }
         ToastController.shared.dismiss(key: key) // also takes it off every phone
         note(phone, action.title, provider: provider)
         do {
@@ -236,11 +247,6 @@ extension PhoneLink {
             case .guardPause:
                 RouteGuard.shared.pause(3600)
                 return LinkResult(cmd: cmd.id, code: "ok", text: L("Защита выключена на час."))
-            case .guardCheck:
-                await RouteGuard.shared.checkNow()
-                let held = !RouteGuard.shared.blocked.isEmpty || !Freezer.shared.frozen.isEmpty
-                return LinkResult(cmd: cmd.id, code: "ok", text: held
-                                  ? L("Маршрут всё ещё неправильный: агенты на паузе.") : L("Маршрут в порядке."))
             case .timeZoneSnooze(let seconds):
                 RouteGuard.shared.snoozeTimeZone(seconds)
                 return LinkResult(cmd: cmd.id, code: "ok", text: L("Напомню позже."))

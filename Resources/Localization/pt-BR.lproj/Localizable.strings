@@ -38,6 +38,7 @@
 "%@ млн" = "%@ mi";
 "%@ млрд" = "%@ bi";
 "%@ на паузе" = "%@ em pausa";
+"%@ на паузе: проверка VPN" = "%@ em pausa: verificação da VPN";
 "%@ не был запущен — открываю." = "%@ não estava aberto — abrindo.";
 "%@ не в сети" = "%@ está offline";
 "%@ не в сети · был %@" = "%@ está offline · visto %@";
@@ -314,6 +315,7 @@
 "Адрес запрещён." = "Endereço bloqueado.";
 "Адрес разрешён." = "Endereço permitido.";
 "Адреса выхода" = "Endereços de saída";
+"Без изменений" = "Sem mudanças";
 "Без названия" = "Sem título";
 "Без них Cooldown не сможет сообщить, когда экран заблокирован." = "Sem elas, o Cooldown não consegue avisar você com a tela bloqueada.";
 "Без приложения Codex не работают автопродолжение и карточки запросов; лимиты читаются через codex." = "Sem o app Codex, a retomada automática e os cartões de solicitação não funcionam; os limites são lidos pelo codex.";
@@ -482,6 +484,7 @@
 "Ждём сброса лимита Claude в %@." = "Aguardando a restauração do limite do Claude às %@.";
 "Ждём сброса лимита Claude." = "Aguardando a restauração do limite do Claude.";
 "Ждёт вашего решения" = "Aguarda sua decisão";
+"Ждёт ответа Mac" = "Aguardando o Mac";
 "Ждёт подключения" = "Aguardando conexão";
 "Ждёт разблокировки Mac" = "Aguardando o desbloqueio do Mac";
 "Ждёт сброса лимита" = "Aguarda restauração";
@@ -533,6 +536,7 @@
 "Запланировать задачу Codex…" = "Agendar uma tarefa do Codex…";
 "Запретить" = "Bloquear";
 "Запрещённые страны" = "Países bloqueados";
+"Запрещённый адрес — %@ на паузе" = "Endereço recusado — %@ em pausa";
 "Запрос в чате уже закрыт или выглядит иначе." = "A solicitação no chat já foi encerrada ou está diferente.";
 "Запросов к модели нет: открывается только экран /usage" = "Nenhuma requisição ao modelo: apenas a tela /usage é aberta";
 "Запуск" = "Inicialização";
@@ -910,6 +914,7 @@
 "Отложить на день" = "Lembrar amanhã";
 "Отложить на час" = "Lembrar em uma hora";
 "Отмена" = "Cancelar";
+"Отменено" = "Cancelado";
 "Отменить" = "Cancelar";
 "Отмеченные разговоры Codex Cooldown продолжит сам, как только лимит сбросится." = "O Cooldown continua sozinho as conversas do Codex marcadas assim que o limite reinicia.";
 "Отправить" = "Enviar";
@@ -1101,6 +1106,7 @@
 "Работа на паузе" = "Trabalho em pausa";
 "Работа на паузе, пока вы не ответите ниже." = "O trabalho está em pausa até você responder abaixo.";
 "Работа на паузе, пока вы не ответите. Это ваш VPN?" = "O trabalho está em pausa até você responder. É a sua VPN?";
+"Работа на паузе: проверьте VPN" = "Trabalho em pausa: verifique a VPN";
 "Работа не закончена, но новых шагов нет. Возможно, стоит заглянуть." = "O trabalho não terminou, mas não há novos passos. Talvez valha uma olhada.";
 "Работа не остановлена. Разрешить эти адреса?" = "O trabalho não parou. Permitir estes endereços?";
 "Работа не остановлена. Разрешить этот адрес?" = "O trabalho não foi parado. Permitir este endereço?";
@@ -1254,6 +1260,7 @@
 "Уведомления с этого Mac доходят до iPhone." = "As notificações deste Mac chegam ao iPhone.";
 "Уведомлять, даже когда я за Mac" = "Notificar mesmo quando eu estiver no Mac";
 "Уже 10 минут нет связи с сервером Cooldown (%@). Пока её нет, карточки и Live Activity до телефона не дойдут." = "Sem conexão com o servidor do Cooldown há 10 minutos (%@). Até voltar, cartões e a Atividade ao Vivo não chegam ao celular.";
+"Уже не актуально" = "Não é mais relevante";
 "Уже не актуально." = "Não é mais relevante.";
 "Уже не актуально: агент больше не ждёт ответа." = "Não é mais relevante: o agente não espera mais uma resposta.";
 "Уже не актуально: карточку закрыли или ответили на Mac." = "Não é mais relevante: o cartão foi fechado ou respondido no Mac.";
@@ -1323,6 +1330,7 @@
 "Эта сессия сейчас не работает и не остановлена лимитом, продолжать нечего." = "Esta sessão não está em andamento e não foi parada pelo limite — nada para retomar.";
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "Estas conversas não têm retomada automática. “Conectar” — e, se baterem no limite, o Cooldown as continua após a restauração.";
 "Это ваш VPN?" = "É a sua VPN?";
+"Это ваш VPN? Работа на паузе" = "É a sua VPN? Trabalho em pausa";
 "Это действие доступно только на Mac." = "Esta ação só está disponível no Mac.";
 "Это не QR-код Cooldown." = "Este não é um QR code do Cooldown.";
 "Это пример, ваш Mac не подключён" = "Isto é um exemplo, seu Mac não está conectado";

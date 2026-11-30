@@ -230,7 +230,8 @@ extension PhoneLink {
         // Things to press: on the Lock Screen in the Live Activity, not as one more notification.
         if Self.liveButtons(card) != nil, Settings.phoneLive, phoneHasLive { return .live }
         // Reference, not news: numbers, summaries and the Mac's own business stay in the app.
-        let quiet = ["pace-", "route-tz", "week", "day-", "morning", "project-", "report-", "update", "github-update",
+        // "Guard off for an hour" is the answer to your own press: said in the app, not rung again.
+        let quiet = ["pace-", "route-tz", "route-paused", "week", "day-", "morning", "project-", "report-", "update", "github-update",
                      "remind-set-", "claude-all-done"]
         if quiet.contains(where: { key.hasPrefix($0) }) && content.kind != .finished { return .none }
         // A nearly spent limit while you are away is worth a normal alert (20 % and 5 % alike),
@@ -372,7 +373,9 @@ extension PhoneLink {
             // Restarting Cooldown on the Mac from afar: Face ID too.
             if case .installRelease = action { return LinkAction(id: id, title: action.title, style: .primary, auth: true) }
             if case .guardExit(let choice, _) = action {
-                return LinkAction(id: id, title: action.title, style: choice == .refuse ? .destructive : .primary, auth: choice != .refuse)
+                // One main answer: "remember"; "only now" is the quieter one, "refuse" the red one.
+                let style: LinkAction.Style = choice == .refuse ? .destructive : choice == .remember ? .primary : .normal
+                return LinkAction(id: id, title: action.title, style: style, auth: choice != .refuse)
             }
             return LinkAction(id: id, title: action.title, style: .primary)
         }
@@ -393,7 +396,8 @@ extension PhoneLink {
         if body.count > Self.maxBody { body = String(body.prefix(Self.maxBody - 1)) + "…" }
         let expires: Date? = content.life == .sticky ? Date().addingTimeInterval(24 * 3600) : Date().addingTimeInterval(2 * 3600)
         return LinkCard(key: content.key, kind: "\(content.kind)", provider: content.provider?.rawValue,
-                        title: String(content.title.prefix(160)), body: body, actions: actions, created: Date(), expires: expires)
+                        title: String(content.title.prefix(160)), body: body, actions: actions, created: Date(), expires: expires,
+                        closable: content.closable ? nil : false)
     }
 
     /// Two sample cards with buttons, straight to the phones (not shown on the Mac): a request

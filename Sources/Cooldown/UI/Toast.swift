@@ -29,6 +29,8 @@ final class ToastController: ObservableObject {
         @Published var remaining: Double = 1
         @Published var paused = false
         @Published var busy = false
+        /// What the card says while busy (sending by default).
+        @Published var busyText: String?
         @Published var problem: String?
         @Published var showExtra = false
         init(_ content: ToastContent) { self.content = content }
@@ -284,6 +286,18 @@ final class ToastController: ObservableObject {
     }
 
     private func perform(_ action: ToastAction, from card: Card) {
+        // Checking again does not close the alarm: it goes by itself once the route is fine, and
+        // stays (here and on the phone) while work is still held.
+        if case .guardCheck = action {
+            card.model.busyText = L("Проверяю маршрут…")
+            card.model.busy = true
+            Task {
+                await RouteGuard.shared.checkNow()
+                card.model.busy = false
+                card.model.busyText = nil
+            }
+            return
+        }
         PhoneLink.shared.resolve(card.content.key)
         remove(card)
         switch action {
@@ -537,10 +551,10 @@ enum CardSamples {
                                 body: [L("%@ видит страну «%@».", "Antigravity", country), L("На паузе: %@.", "Antigravity"),
                                        L("%@ не отправит сообщения, пока маршрут не придёт в норму.", "Antigravity"),
                                        L("Продолжу сам, когда всё наладится.")].joined(separator: "\n"),
-                                actions: [.guardPause, .guardCheck, .openSettings(.vpn)], life: .sticky)
+                                actions: [.guardCheck, .guardPause, .openSettings(.vpn)], life: .sticky)
         case "exit":
             let country = Locale.current.localizedString(forRegionCode: "NL") ?? "NL"
-            return ToastContent(key: "route-exit", kind: .info, provider: nil,
+            return ToastContent(key: "route-exit", kind: .attention, provider: nil,
                                 title: L("Маршрут к %@ сменился", "Claude" + L(" и ") + "Codex"),
                                 body: L("%@: %@ → %@, %@", "Claude", L("США-1"), "198.51.100.7", country) + "\n"
                                     + L("%@: %@ → %@, %@", "Codex", L("США-1"), "198.51.100.7", country) + "\n"
@@ -601,7 +615,7 @@ private struct RequestBlock: View {
                 Text(problem).font(.caption).foregroundStyle(Theme.signal).fixedSize(horizontal: false, vertical: true)
             }
             if model.busy {
-                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("Отправляю…")).font(.caption).foregroundStyle(.secondary) }
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(model.busyText ?? L("Отправляю…")).font(.caption).foregroundStyle(.secondary) }
             } else {
                 // Answer options of a question: one per line, the whole text visible.
                 ForEach(options) { choice in

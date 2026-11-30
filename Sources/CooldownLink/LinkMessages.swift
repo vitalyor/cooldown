@@ -21,8 +21,10 @@ public struct LinkAgent: Codable, Equatable, Sendable {
     public var provider: String
     public var working: Bool
     public var since: Date?
-    public init(provider: String, working: Bool, since: Date? = nil) {
-        self.provider = provider; self.working = working; self.since = since
+    /// Held by the VPN guard: its apps and hooks wait until the route is fine (nil: not held).
+    public var paused: Bool?
+    public init(provider: String, working: Bool, since: Date? = nil, paused: Bool? = nil) {
+        self.provider = provider; self.working = working; self.since = since; self.paused = paused
     }
 }
 
@@ -76,12 +78,14 @@ public struct LinkCard: Codable, Equatable, Identifiable, Sendable {
     public var actions: [LinkAction]
     public var created: Date
     public var expires: Date?
+    /// False when only an answer may take the card away (closing it would leave work held).
+    public var closable: Bool?
     public var id: String { key }
 
     public init(key: String, kind: String, provider: String?, title: String, body: String,
-                actions: [LinkAction], created: Date = Date(), expires: Date? = nil) {
+                actions: [LinkAction], created: Date = Date(), expires: Date? = nil, closable: Bool? = nil) {
         self.key = key; self.kind = kind; self.provider = provider; self.title = title; self.body = body
-        self.actions = actions; self.created = created; self.expires = expires
+        self.actions = actions; self.created = created; self.expires = expires; self.closable = closable
     }
 
     /// The id the notification gets on the phone: opaque, so the relay learns nothing from it.
@@ -134,7 +138,7 @@ public struct LinkCommand: Codable, Equatable, Sendable {
 }
 
 public struct LinkResult: Codable, Equatable, Sendable {
-    /// ok, stale, locked, queued, failed, unknown
+    /// ok, held (done, but what was wrong still is), stale, locked, queued, failed, unknown
     public var code: String
     public var cmd: String
     public var text: String

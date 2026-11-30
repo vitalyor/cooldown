@@ -312,6 +312,24 @@ enum SelfTest {
         expect(first?.first?.since == t0.timeIntervalSince1970 && pause?.first?.since == t0.timeIntervalSince1970,
                "a short pause between turns keeps one stretch of work")
         expect(link.work([], now: Date().addingTimeInterval(120)) == nil, "work that stopped leaves the Live Activity")
+        // Held by the VPN guard: frozen mid-turn, so no "at work" timer keeps running on the phone.
+        _ = link.work([LinkAgent(provider: "codex", working: true, since: t0)], now: Date())
+        expect(link.work([LinkAgent(provider: "codex", working: true, since: t0, paused: true)], now: Date()) == nil,
+               "an agent held by the VPN guard is not shown at work")
+        // The alarm is on the Lock Screen with its own words and safe buttons; a new address only opens the app.
+        let alarm = PhoneLink.card(ToastContent(key: "route-guard", kind: .warning, provider: .codex, title: "T", body: "B", // l10n:skip
+                                                actions: [.guardCheck, .guardPause, .openSettings(.vpn)], life: .sticky))
+        let alarmButtons = PhoneLink.liveButtons(alarm)?.map(\.id) ?? []
+        expect(alarmButtons == ["guardCheck", "guardPause"] && PhoneLink.liveItem(alarm).title == L("Работа на паузе: проверьте VPN")
+               && PhoneLink.liveButtons(alarm)?.last?.auth == true, "VPN alarm: on the Lock Screen, turning the guard off needs Face ID")
+        var exitContent = ToastContent(key: "route-exit", kind: .attention, provider: .codex, title: "T", body: "203.0.113.9", // l10n:skip
+                                       actions: [.guardExit(.remember, "openai|203.0.113.9"), .guardExit(.once, "openai|203.0.113.9"),
+                                                 .guardExit(.refuse, "openai|203.0.113.9")], life: .sticky)
+        exitContent.closable = false
+        let exitCard = PhoneLink.card(exitContent)
+        let exitItem = PhoneLink.liveItem(exitCard)
+        expect(exitItem.buttons.map(\.id) == ["open"] && !"\(exitItem)".contains("203.0.113.9") && exitCard.closable == false,
+               "new address: the Lock Screen only opens the app, the address never leaves the encrypted card")
         let long = ToastContent(key: "finished-codex:x", kind: .finished, provider: .codex, title: "T", body: String(repeating: "ж", count: 5000)) // l10n:skip
         // A turn still open in a Codex session file is found with its own start time; an ended one is not.
         let openNow = Date()
