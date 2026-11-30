@@ -52,10 +52,13 @@ if [ -n "$DEV_ID" ]; then
   ditto -c -k --keepParent build/Cooldown.app "$OUT/notarize.zip"
   notarize "$OUT/notarize.zip"
   rm "$OUT/notarize.zip"
-  xcrun stapler staple -q build/Cooldown.app
 fi
+# The self-test launched build/Cooldown.app, and macOS keeps a launched app from being changed by
+# other apps: the ticket goes into a fresh copy, and that copy is what gets published.
+APP="$OUT/dmg/Cooldown.app"
+ditto build/Cooldown.app "$APP"
+[ -z "$DEV_ID" ] || xcrun stapler staple -q "$APP"
 
-cp -R build/Cooldown.app "$OUT/dmg/"
 ln -s /Applications "$OUT/dmg/Applications"
 hdiutil create -quiet -volname "Cooldown $VERSION" -srcfolder "$OUT/dmg" -fs HFS+ -format UDZO "$OUT/Cooldown-$VERSION.dmg"
 if [ -n "$DEV_ID" ]; then
@@ -64,7 +67,7 @@ if [ -n "$DEV_ID" ]; then
   xcrun stapler staple -q "$OUT/Cooldown-$VERSION.dmg"
   xcrun stapler validate -q "$OUT/Cooldown-$VERSION.dmg" || { echo "Notarization ticket not stapled."; exit 1; }
 fi
-ditto -c -k --keepParent build/Cooldown.app "$OUT/Cooldown-$VERSION.zip"
+ditto -c -k --keepParent "$APP" "$OUT/Cooldown-$VERSION.zip"
 ( cd "$OUT" && shasum -a 256 "Cooldown-$VERSION.dmg" "Cooldown-$VERSION.zip" > SHA256SUMS.txt )
 
 git tag -a "$TAG" -m "Cooldown $VERSION"
