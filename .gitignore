@@ -17,3 +17,4 @@ Relay/relay
 iOS/UITests/InviteURL.txt
 /build
 build.noindex/
+*.provisionprofile

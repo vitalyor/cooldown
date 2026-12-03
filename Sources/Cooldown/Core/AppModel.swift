@@ -300,6 +300,7 @@ final class AppModel: ObservableObject {
         antigravity.load()
         if !ProviderID.shown.contains(selected) { selected = ProviderID.shown[0] }
         RouteGuard.shared.start()
+        TrafficFilter.shared.start()
         // A local command without a model turn, but still a process of its own: once a minute while
         // the window is open, every five minutes otherwise.
         antigravity.freshFor = { AppModel.shared.panelVisible ? Settings.refreshInterval : 5 * 60 }

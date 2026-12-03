@@ -38,6 +38,7 @@ enum SettingsKey {
     static let guardExits = "guardExits"
     static let guardRefused = "guardRefused"
     static let guardPausedUntil = "guardPausedUntil"
+    static let filterList = "filterList"
     static let notifyPace = "notifyPace"
     static let notifyProjects = "notifyProjects"
     static let weeklySummary = "weeklySummary"
@@ -182,6 +183,11 @@ enum Settings {
     static var guardPausedUntil: Date? {
         get { defaults.object(forKey: SettingsKey.guardPausedUntil) as? Date }
         set { defaults.set(newValue, forKey: SettingsKey.guardPausedUntil) }
+    }
+    /// The traffic filter's last signed list update (the extension verifies it again).
+    static var filterList: Data? {
+        get { defaults.data(forKey: SettingsKey.filterList) }
+        set { defaults.set(newValue, forKey: SettingsKey.filterList) }
     }
     static func guardPaused(_ now: Date) -> Bool { guardPausedUntil.map { $0 > now } ?? false }
     static func set(_ value: Any?, forKey key: String) { defaults.set(value, forKey: key) }

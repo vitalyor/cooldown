@@ -1,3 +1,4 @@
+import CooldownFilterCore
 import Combine
 import SwiftUI
 
@@ -23,6 +24,7 @@ struct GuardPane: View {
         } footer: {
             Footnote(text: L("Как это работает: Cooldown спрашивает сами сервисы (Anthropic, OpenAI и Google), из какой страны к ним приходят запросы, — по тому же пути, что и запросы агентов, поэтому неважно, где включён VPN: на Mac или на роутере. Запрос анонимный, без вашего аккаунта; своего сервера у Cooldown нет. Пока маршрут неправильный, Claude Code и Codex не отправляют сообщения, Cooldown сам не обращается к этим сервисам, а приложения агентов встают на паузу. Когда VPN вернётся, всё продолжится само."))
         }
+        FilterSection()
         if enabled {
             Section {
                 ForEach(GuardService.allCases.filter { ProviderID.shown.contains($0.provider) }, id: \.self) { service in
@@ -226,5 +228,58 @@ struct TimeZoneButtons: View {
             do { try await work() } catch { problem = L("Не удалось сменить часовой пояс: %@", error.localizedDescription) }
             busy = false
         }
+    }
+}
+
+/// The traffic filter: on and off, what macOS still waits for, and whether it works.
+private struct FilterSection: View {
+    @ObservedObject private var filter = TrafficFilter.shared
+    @State private var now = Date()
+    private let tick = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Section {
+            OptionToggle(title: L("Фильтр трафика (наблюдение)"),
+                         detail: L("Системное расширение видит каждое новое соединение с AI-сервисами раньше, чем оно уходит в сеть, и записывает в журнал, что сделало бы с ним: пропустило, задержало до проверки выхода VPN или остановило утечку. Пока только наблюдает и ничего не блокирует."),
+                         isOn: Binding(get: { [.on, .starting, .needsApproval].contains(filter.status) }, set: { filter.setEnabled($0) }))
+                .disabled(filter.status == .missing || filter.status == .starting)
+            switch filter.status {
+            case .missing:
+                Note(symbol: "info.circle", text: L("В этой сборке нет расширения фильтра: для него нужны профили Developer ID от Apple."), color: .secondary).font(.caption)
+            case .starting:
+                Note(symbol: "hourglass", text: L("macOS спрашивает разрешение…"), color: Theme.amber).font(.caption)
+            case .needsApproval:
+                VStack(alignment: .leading, spacing: 6) {
+                    Note(symbol: "hand.raised.fill", text: L("Ждёт разрешения в Системных настройках"), color: Theme.amber).font(.caption)
+                    Footnote(text: L("1. Системные настройки → Основные → Объекты входа и расширения → Сетевые расширения: включите Cooldown. 2. Когда macOS спросит, разрешить ли Cooldown фильтровать сетевой трафик, нажмите «Разрешить»."))
+                    Button(L("Открыть Системные настройки")) {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") { NSWorkspace.shared.open(url) }
+                    }
+                }
+            case .on:
+                switch filter.health {
+                case .ok(let at):
+                    Note(symbol: "checkmark.shield.fill", text: L("Работает: проверка прошла %@ назад", Format.duration(max(1, now.timeIntervalSince(at)))), color: Theme.mint).font(.caption)
+                case .silent:
+                    Note(symbol: "exclamationmark.triangle.fill", text: L("Фильтр не отвечает: соединения с AI-сервисами могут не проходить."), color: Theme.signal).font(.caption)
+                case .unknown:
+                    Note(symbol: "checkmark.shield", text: L("Работает"), color: Theme.mint).font(.caption)
+                }
+            case .failed(let reason):
+                Note(symbol: "exclamationmark.triangle.fill", text: L("Не удалось включить: %@", reason), color: Theme.signal).font(.caption)
+            case .off:
+                EmptyView()
+            }
+            if !filter.others.isEmpty {
+                Note(symbol: "exclamationmark.triangle", text: L("Также работают сетевые расширения: %@. Два фильтра сразу могут мешать друг другу; если сеть пропадёт, выключите фильтр здесь или в Системных настройках → Сеть → Фильтры.", filter.others.joined(separator: ", ")), color: Theme.amber).font(.caption)
+            }
+            if filter.status != .missing {
+                Button(L("Удалить расширение")) { filter.remove() }
+            }
+        } header: { Text(L("Фильтр трафика")) } footer: {
+            Footnote(text: L("Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите."))
+        }
+        .onReceive(tick) { now = $0 }
+        .task { await filter.refresh() }
     }
 }

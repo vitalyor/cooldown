@@ -105,6 +105,7 @@
 ", хватит до сброса в %@" = ", basta fino al ripristino alle %@";
 ". По подписке вы платите только её цену." = ". Con l’abbonamento paghi solo il suo prezzo.";
 ". Сейчас: Codex %@, Claude %@." = ". Ora: Codex %@, Claude %@.";
+"1. Системные настройки → Основные → Объекты входа и расширения → Сетевые расширения: включите Cooldown. 2. Когда macOS спросит, разрешить ли Cooldown фильтровать сетевой трафик, нажмите «Разрешить»." = "1. Impostazioni di Sistema → Generali → Elementi login ed estensioni → Estensioni di rete: attiva Cooldown. 2. Quando macOS chiede se Cooldown può filtrare il contenuto di rete, fai clic su «Consenti».";
 "24 часа" = "24 ore";
 "30 дней" = "30 giorni";
 "5 ч" = "5 h";
@@ -270,6 +271,7 @@
 "iPhone не подтвердил уведомление. Проверьте, что уведомления Cooldown на iPhone включены и у телефона есть интернет." = "L’iPhone non ha confermato la notifica. Controlla che le notifiche di Cooldown siano attive e che il telefono sia connesso.";
 "iPhone не получает уведомления" = "L’iPhone non riceve notifiche";
 "macOS попросит пароль администратора. Пока стоит пояс страны VPN, автоматический выбор пояса выключен; «Вернуть» включает его обратно." = "macOS chiede la password di amministratore. Finché è impostato il fuso del paese della VPN, il fuso automatico è disattivato; «Ripristina» lo riattiva.";
+"macOS спрашивает разрешение…" = "macOS sta chiedendo il permesso…";
 "settings.json Claude Code имеет неожиданный формат, Cooldown его не трогает." = "Il settings.json di Claude Code ha un formato inatteso; Cooldown non lo modifica.";
 "vpn маршрут страна бан блокировка защита заморозка адрес сервер роутер" = "vpn percorso paese ban blocco protezione congelamento pausa indirizzo server router";
 "«%@» больше не ждёт сброса." = "«%@» non aspetta più il ripristino.";
@@ -343,6 +345,7 @@
 "В поле ввода Claude уже есть текст. Сообщение не отправлено, чтобы его не потерять." = "La casella di Claude contiene già testo. Non è stato inviato nulla per non perderlo.";
 "В релизе нет SHA256SUMS.txt — обновление не установлено." = "La versione non ha SHA256SUMS.txt — l’aggiornamento non è stato installato.";
 "В среднем на одну задачу: доля лимита на 5 часов, токены и время. Помогает выбрать модель под задачу." = "In media per attività: quota del limite di 5 ore, token e tempo. Aiuta a scegliere il modello giusto.";
+"В этой сборке нет расширения фильтра: для него нужны профили Developer ID от Apple." = "Questa build non contiene l’estensione del filtro: servono i profili Developer ID di Apple.";
 "Вариант ответа не найден." = "Opzione di risposta non trovata.";
 "Ваш ответ" = "La tua risposta";
 "Введите ответ." = "Inserisci una risposta.";
@@ -404,6 +407,7 @@
 "Выключить" = "Disattiva";
 "Выключить защиту на час" = "Disattiva la protezione per un’ora";
 "Выключить на час" = "Disattiva per un’ora";
+"Выключить фильтр" = "Disattiva filtro";
 "Выполнено: «" = "Completata: «";
 "Где Antigravity" = "Dove si trova Antigravity";
 "Где Codex" = "Dove si trova Codex";
@@ -491,6 +495,7 @@
 "Ждёт ответа Mac" = "In attesa del Mac";
 "Ждёт подключения" = "In attesa di connessione";
 "Ждёт разблокировки Mac" = "In attesa dello sblocco del Mac";
+"Ждёт разрешения в Системных настройках" = "In attesa di autorizzazione in Impostazioni di Sistema";
 "Ждёт сброса лимита" = "Attende il ripristino";
 "Журнал доставки" = "Registro di consegna";
 "Журнал не дошёл до Mac. Попробуйте ещё раз." = "Il registro non è arrivato al Mac. Riprova.";
@@ -749,6 +754,7 @@
 "Не проверять" = "Non controllare";
 "Не сохранилось: %@" = "Non salvato: %@";
 "Не удалось" = "Non riuscito";
+"Не удалось включить: %@" = "Impossibile attivare: %@";
 "Не удалось загрузить %@: %@" = "Impossibile scaricare %@: %@";
 "Не удалось запомнить состояние задачи." = "Impossibile salvare lo stato dell’attività.";
 "Не удалось запустить Claude Code." = "Impossibile avviare Claude Code.";
@@ -911,6 +917,7 @@
 "Открыть Claude" = "Apri Claude";
 "Открыть Codex" = "Apri Codex";
 "Открыть Cooldown" = "Apri Cooldown";
+"Открыть Системные настройки" = "Apri Impostazioni di Sistema";
 "Открыть в Codex" = "Apri in Codex";
 "Открыть в Терминале" = "Apri nel Terminale";
 "Открыть журнал" = "Apri registro";
@@ -1130,6 +1137,7 @@
 "Работа не остановлена. Разрешить этот адрес?" = "Il lavoro non è stato fermato. Consentire questo indirizzo?";
 "Работа не остановлена: страна разрешена. Запомните адрес, если это ваш VPN." = "Il lavoro non è fermo: il paese è consentito. Memorizza l’indirizzo se è la tua VPN.";
 "Работает" = "Funziona";
+"Работает: проверка прошла %@ назад" = "Funziona: controllato %@ fa";
 "Работал %@ мин." = "Ha lavorato %@ min.";
 "Работают · последнее событие %@" = "Attivi · ultimo evento %@";
 "Работы в %@ %@ не было." = "Nessun lavoro in %@ %@.";
@@ -1193,6 +1201,7 @@
 "Сессия остановлена лимитом. Cooldown продолжит её, как только лимит восстановится." = "La sessione è stata fermata dal limite. Cooldown la riprenderà appena il limite si ripristina.";
 "Сессия ответила ошибкой. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час." = "La sessione ha risposto con un errore. Se ti serve ancora, scrivici qualcosa e la cache durerà un’altra ora.";
 "Сессия сейчас работает. Если её остановит лимит, Cooldown дождётся сброса и продолжит." = "La sessione è in corso. Se il limite la ferma, Cooldown attenderà il ripristino e la riprenderà.";
+"Системное расширение видит каждое новое соединение с AI-сервисами раньше, чем оно уходит в сеть, и записывает в журнал, что сделало бы с ним: пропустило, задержало до проверки выхода VPN или остановило утечку. Пока только наблюдает и ничего не блокирует." = "Un’estensione di sistema vede ogni nuova connessione ai servizi di IA prima che lasci il Mac e registra cosa ne farebbe: lasciarla passare, trattenerla fino al controllo dell’uscita VPN o fermare una perdita. Per ora osserva soltanto e non blocca nulla.";
 "Сканировать QR-код" = "Scansiona codice QR";
 "Скачивать и ставить" = "Scaricare e installare";
 "Скачиваю и устанавливаю, это займёт пару минут…" = "Download e installazione, ci vorrà un paio di minuti…";
@@ -1220,6 +1229,7 @@
 "Собрана позже, чем эта. Перезапустить на ней? Настройки и история сохранятся." = "Compilata dopo questa. Riavviare con quella? Impostazioni e cronologia restano.";
 "События" = "Eventi";
 "Соединение с приложением разорвано" = "La connessione con l’app si è interrotta";
+"Соединения с AI-сервисами могут не проходить. Если сеть пропала, выключите фильтр." = "Le connessioni ai servizi di IA potrebbero non passare. Se la rete è sparita, disattiva il filtro.";
 "Сокет Codex доступен другим пользователям или не принадлежит вам." = "Il socket di Codex è accessibile ad altri utenti o non è tuo.";
 "Сообщать, когда лимит восстановился" = "Avvisami quando il limite si ripristina";
 "Сообщение агенту" = "Messaggio per l’agente";
@@ -1249,6 +1259,7 @@
 "Так выглядит завершённая задача." = "Ecco come appare un’attività finita.";
 "Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне." = "Ecco l’icona com’è adesso. La lunghezza di una linea indica quanto resta nella finestra scelta.";
 "Так приходит «готово», когда агент закончил, а вас нет у Mac. Live Activity при этом закрывается." = "Così arriva «fatto» quando un agente finisce mentre non sei al Mac. L’attività in tempo reale si chiude nello stesso momento.";
+"Также работают сетевые расширения: %@. Два фильтра сразу могут мешать друг другу; если сеть пропадёт, выключите фильтр здесь или в Системных настройках → Сеть → Фильтры." = "Sono attive anche altre estensioni di rete: %@. Due filtri insieme possono ostacolarsi; se la rete cade, disattiva il filtro qui o in Impostazioni di Sistema → Rete → Filtri.";
 "Такой ответ здесь не поддерживается." = "Questa risposta non è supportata qui.";
 "Тариф %@ с %@ — обычный темп считается заново." = "Piano %@ dal %@ — il tuo ritmo abituale viene ricalcolato.";
 "Тариф %@." = "Piano %@.";
@@ -1281,6 +1292,7 @@
 "Уведомления Cooldown выключены — iPhone не сможет сообщить, что агент закончил или ждёт ответа. Включить" = "Le notifiche di Cooldown sono disattivate: l’iPhone non potrà dirti quando un agente ha finito o aspetta una risposta. Attiva";
 "Уведомления с этого Mac доходят до iPhone." = "Le notifiche di questo Mac arrivano all’iPhone.";
 "Уведомлять, даже когда я за Mac" = "Avvisami anche quando sono al Mac";
+"Удалить расширение" = "Rimuovi estensione";
 "Уже 10 минут нет связи с сервером Cooldown (%@). Пока её нет, карточки и Live Activity до телефона не дойдут." = "Nessuna connessione al server di Cooldown da 10 minuti (%@). Finché non torna, schede e attività in tempo reale non arriveranno al telefono.";
 "Уже не актуально" = "Non più attuale";
 "Уже не актуально." = "Non più attuale.";
@@ -1302,6 +1314,10 @@
 "Установлена эта версия" = "Questa versione è installata";
 "Устройства" = "Dispositivi";
 "Файл повреждён при загрузке (не совпала контрольная сумма)." = "Il file si è danneggiato durante il download (il checksum non corrisponde).";
+"Фильтр не отвечает: соединения с AI-сервисами могут не проходить." = "Il filtro non risponde: le connessioni ai servizi di IA potrebbero non passare.";
+"Фильтр трафика" = "Filtro del traffico";
+"Фильтр трафика (наблюдение)" = "Filtro del traffico (osservazione)";
+"Фильтр трафика не отвечает" = "Il filtro del traffico non risponde";
 "Финишная прямая. Самое нужное — вперёд." = "Rettilineo finale. Prima l’essenziale.";
 "Фокусировка и тихие часы" = "Full immersion e ore di silenzio";
 "Хватает с запасом — можно замахнуться на большое." = "Margine abbondante: punta a qualcosa di grande.";
@@ -1344,6 +1360,7 @@
 "Что приходит на iPhone" = "Cosa arriva sull’iPhone";
 "Что сделать" = "Cosa fare";
 "Что уже работает, запуск и частота проверок" = "Cosa funziona già, avvio e frequenza dei controlli";
+"Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите." = "Cosa farebbe il filtro con ogni connessione finisce nel registro di Cooldown (Impostazioni → Diagnostica). La disattivazione ha effetto subito; l’estensione resta installata finché non la rimuovi.";
 "Чтобы видеть чаты Claude, нужен «Универсальный доступ» для Cooldown (Настройки → Готовность)." = "Per vedere le chat di Claude, Cooldown ha bisogno dell'autorizzazione Accessibilità (Impostazioni → Preparazione).";
 "Чтобы недельного лимита хватило до сброса %@, в день можно около %@. Завтра стоит полегче." = "Perché il limite settimanale di %@ arrivi al ripristino vanno bene circa %@ al giorno. Domani meglio rallentare un po’.";
 "Чтобы продлить, напишите в сессию что-нибудь до %@." = "Per mantenerla, scrivi qualcosa nella sessione prima delle %@.";

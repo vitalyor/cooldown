@@ -18,6 +18,7 @@ A Swift package, SwiftUI + AppKit, no third-party dependencies. The window is a 
 | `Core/CodexLink`, `Core/AgentRestart` | noticing that Codex stopped answering Cooldown; a safe restart of Codex or Claude |
 | `Sources/CooldownLink/` | the end-to-end encrypted link shared by the Mac and the iPhone app |
 | `Core/RouteGuard`, `Core/NetWatch` | the VPN guard: route checks per service, network events, freezing apps (`Freezer`), the hook files, the time zone |
+| `Core/TrafficFilter`, `CooldownFilter`, `CooldownFilterCore` | the traffic filter: a Network Extension content filter (system extension) that sees every new AI flow before it leaves; stage 1 only logs |
 | `Core/AntigravityLimits` | Antigravity's limits from its own `agy /usage` |
 
 ## One coordinator for events
@@ -57,6 +58,47 @@ IPv4 and IPv6 apart, and through the system proxy if one is set; the worst answe
 - **Tests.** `Cooldown --guard-test <home> <dummy.app>` runs the guard end to end on made-up answers and a
   throwaway app; `--guard-test-terminal`, `--guard-test … --tree` and `--guard-hooks-test` (on copies of the
   agents' settings) cover the rest.
+
+## Traffic filter (stage 1: watching)
+
+Between two route checks a dropped VPN can let a request out. The traffic filter closes that window: a
+content filter (`NEFilterDataProvider`) in a system extension inside the app,
+`Contents/Library/SystemExtensions/com.vitalyor.cooldown.filter.systemextension`, built from the
+`CooldownFilter` target. The rules it decides by live in `CooldownFilterCore`, shared with the app and its
+self-test.
+
+- **What reaches it.** `NEFilterSettings` send only AI destinations to the filter and allow the rest without
+  asking it: Anthropic's networks, the fake addresses a router or VPN app hands out (`198.18.0.0/15`,
+  `fc00::/18`), AI host names (TCP 443, for apps that connect by name), the shared fronts of Cloudflare and
+  Google (where the name in the TLS ClientHello, read from the flow's first bytes, decides), and the canary.
+- **The rule.** An AI flow must go to a fake address (the router's VPN carries it) or through a tunnel on the
+  Mac (`utun`, `ipsec`… — the route is asked with `RTM_GET` on the routing socket). A real AI address out of
+  Wi-Fi or Ethernet is a leak, known before the first packet. Everything that may go out is held until a check
+  of the exit that started after the flow arrived (zero window); flows arriving together share one check
+  (`ProbeBatcher`). The check is the guard's (Cloudflare's trace, Google's view), made from the extension,
+  which does not see its own connections, and judged by the guard's settings (forbidden countries, refused and
+  known exits, "hold new addresses") that the app hands over. QUIC to AI is dropped (browsers fall back to TCP).
+- **Stage 1.** Every flow is let through at once. Each AI flow gets one line in the activity log: app,
+  destination, class (`fakeip` / `real-ai` / `shared`), interface and path, what the check said and what the
+  filter would have done, with the delay the hold would have cost. Blocking comes after a week of reading it.
+- **Link.** XPC over the extension's Mach service (`NEMachServiceName`, prefixed with the app group); each side
+  checks the other's code signature (`setCodeSigningRequirement`). Every 5 s the app takes the new log lines
+  and hands over the guard's settings when they change.
+- **Watching the filter.** Once a minute the app opens a connection to `192.0.2.1` (a documentation address);
+  the filter notes and drops it. No note within 15 s, or no answer over XPC for 30 s, raises a card with
+  "Turn off filter". `systemextensionsctl list` names other network extensions that are on (Little Snitch,
+  proxies, VPN apps): two filters at once may conflict.
+- **Lists.** A base list is built in. Updates (`ai-list.json` on `main`) are signed with the relay list's
+  Ed25519 key (`scripts/sign_ai_list.swift`), marked `kind: cooldown-ai-list`, and can only add to the base,
+  so a tampered list never opens a hole.
+- **Off.** The toggle disables the filter at once (`NEFilterManager.isEnabled`); "Remove extension" deactivates
+  the system extension. System Settings → Network → Filters works too.
+- **Building it.** A system extension needs Apple's permission. `build.sh` includes the filter only when the
+  Developer ID certificate and two Developer ID provisioning profiles are present (one for
+  `com.vitalyor.cooldown`, one for `com.vitalyor.cooldown.filter`, found by their application identifier in
+  `../private` or `COOLDOWN_PRIVATE`); it then embeds them and signs both with the entitlements in
+  `Resources/Filter/`. Without them Cooldown is built as before. Releases carry the filter only with
+  `COOLDOWN_FILTER=1`. The extension activates only from `/Applications`.
 
 ## Keeping resource use low
 

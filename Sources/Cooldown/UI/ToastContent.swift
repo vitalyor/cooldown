@@ -39,6 +39,8 @@ enum ToastAction: Equatable {
     case keepWarm(String)
     /// Let that session's cache go cold: no more asking about this idle stretch.
     case letCool(String)
+    /// The traffic filter off (when it stopped answering).
+    case filterOff
 
     /// The agent's own app: where a chat or task about it can actually be looked at.
     static func app(_ provider: ProviderID) -> ToastAction { provider == .codex ? .openCodex : .openClaude }
@@ -60,6 +62,7 @@ enum ToastAction: Equatable {
         case .guardResume: return L("Включить снова")
         case .keepWarm: return L("Продлить")
         case .letCool: return L("Пусть остынет")
+        case .filterOff: return L("Выключить фильтр")
         case .timeZoneSnooze(let seconds): return seconds < 2 * 3600 ? L("Отложить на час") : L("Отложить на день")
         case .openSchedule: return L("Отложить задачу")
         case .installUpdate: return L("Перезапустить")

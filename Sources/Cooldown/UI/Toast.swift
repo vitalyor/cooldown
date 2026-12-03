@@ -319,6 +319,8 @@ final class ToastController: ObservableObject {
             RouteGuard.shared.answerExit(choice, key: key)
         case .guardPause:
             RouteGuard.shared.pause(3600)
+        case .filterOff:
+            TrafficFilter.shared.setEnabled(false)
         case .guardCheck:
             Task { await RouteGuard.shared.checkNow() }
         case .guardResume:

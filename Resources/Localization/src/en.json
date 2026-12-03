@@ -1577,5 +1577,22 @@
  "Mac не на связи: журнал не отправлен.": "The Mac is not connected: the log was not sent.",
  "Новых записей нет: всё уже на Mac.": "No new entries: everything is on the Mac already.",
  "Журнал отправлен на Mac.": "Log sent to the Mac.",
- "Журнал не дошёл до Mac. Попробуйте ещё раз.": "The log did not reach the Mac. Try again."
+ "Журнал не дошёл до Mac. Попробуйте ещё раз.": "The log did not reach the Mac. Try again.",
+ "1. Системные настройки → Основные → Объекты входа и расширения → Сетевые расширения: включите Cooldown. 2. Когда macOS спросит, разрешить ли Cooldown фильтровать сетевой трафик, нажмите «Разрешить».": "1. System Settings → General → Login Items & Extensions → Network Extensions: turn on Cooldown. 2. When macOS asks whether Cooldown may filter network content, click “Allow”.",
+ "macOS спрашивает разрешение…": "macOS is asking for permission…",
+ "В этой сборке нет расширения фильтра: для него нужны профили Developer ID от Apple.": "This build has no filter extension: it needs Developer ID profiles from Apple.",
+ "Выключить фильтр": "Turn off filter",
+ "Ждёт разрешения в Системных настройках": "Waiting for approval in System Settings",
+ "Не удалось включить: %@": "Could not turn on: %@",
+ "Открыть Системные настройки": "Open System Settings",
+ "Работает: проверка прошла %@ назад": "Working: checked %@ ago",
+ "Системное расширение видит каждое новое соединение с AI-сервисами раньше, чем оно уходит в сеть, и записывает в журнал, что сделало бы с ним: пропустило, задержало до проверки выхода VPN или остановило утечку. Пока только наблюдает и ничего не блокирует.": "A system extension sees every new connection to an AI service before it leaves the Mac and logs what it would do with it: let it through, hold it until the VPN exit is checked, or stop a leak. For now it only watches and blocks nothing.",
+ "Соединения с AI-сервисами могут не проходить. Если сеть пропала, выключите фильтр.": "Connections to AI services may not go through. If the network is gone, turn the filter off.",
+ "Также работают сетевые расширения: %@. Два фильтра сразу могут мешать друг другу; если сеть пропадёт, выключите фильтр здесь или в Системных настройках → Сеть → Фильтры.": "Other network extensions are on too: %@. Two filters at once can get in each other’s way; if the network goes, turn the filter off here or in System Settings → Network → Filters.",
+ "Удалить расширение": "Remove extension",
+ "Фильтр не отвечает: соединения с AI-сервисами могут не проходить.": "The filter is not answering: connections to AI services may not go through.",
+ "Фильтр трафика": "Traffic filter",
+ "Фильтр трафика (наблюдение)": "Traffic filter (watching)",
+ "Фильтр трафика не отвечает": "The traffic filter is not answering",
+ "Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите.": "What the filter would do with each connection goes into Cooldown’s log (Settings → Diagnostics). Turning it off works at once; the extension stays installed until you remove it."
 }

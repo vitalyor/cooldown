@@ -28,6 +28,13 @@ Cooldown runs on your Mac. It has no analytics or telemetry. It connects to the 
 
 ## Changes (only with your consent)
 
+- The traffic filter (Settings → VPN guard, off by default; only in builds that carry it) — a macOS
+  network content filter, installed only after you approve it in System Settings. It sees connections to AI
+  services (and Cloudflare's and Google's shared fronts, where it reads only the server name the app sends in
+  the clear at the start of TLS), never their contents. In its current stage it blocks nothing; it writes the
+  app name, the destination and what it would have done into Cooldown's activity log on this Mac. From the
+  extension it makes the same anonymous route checks as the VPN guard (below). Turning it off works at once;
+  "Remove extension" uninstalls it.
 - `~/.claude/settings.json` — Cooldown's status line and hooks, if you turned them on. A copy is saved
   next to the file before writing. Other tools' entries (Coucou, for example) are left untouched.
 - `~/.codex/hooks.json` — Cooldown's hooks, if you turned them on. Codex asks you to approve them.
@@ -74,6 +81,9 @@ The MCP bridge only appends events Claude chose to report to `mcp-events.jsonl`.
 - To your iPhone — only if you turned on Cooldown for iPhone and paired a phone: cards, chat names,
   answers and the delivery log are encrypted on the Mac and opened only on your phone; the Cooldown relay passes them on without reading them. For the Live Activity it
   sees general lines ("Claude is working"), button labels and reset times. Details: [LINK.md](LINK.md).
+
+- With the traffic filter on: the update of its AI list, `ai-list.json` from Cooldown's GitHub repository,
+  at most every six hours (signed; nothing about you is sent).
 
 ## The relay and the iPhone app
 

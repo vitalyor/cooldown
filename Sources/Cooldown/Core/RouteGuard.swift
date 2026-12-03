@@ -1,4 +1,5 @@
 import AppKit
+import CooldownFilterCore
 import Darwin
 import Network
 
@@ -114,33 +115,7 @@ enum GuardService: String, CaseIterable {
     var off: Bool { Settings.guardOff.contains(rawValue) }
 }
 
-/// Where requests leave for a service, as the service sees them.
-struct RouteExit: Codable, Equatable {
-    var ip: String
-    var country: String
-    var colo: String
-
-    /// `ip=…`, `loc=…`, `colo=…` lines of a Cloudflare trace.
-    static func parse(_ text: String) -> RouteExit? {
-        var fields: [String: String] = [:]
-        for line in text.split(separator: "\n") {
-            let parts = line.split(separator: "=", maxSplits: 1).map(String.init)
-            if parts.count == 2 { fields[parts[0]] = parts[1].trimmingCharacters(in: .whitespaces) }
-        }
-        guard let ip = fields["ip"], !ip.isEmpty, let country = fields["loc"], country.count == 2 else { return nil }
-        return RouteExit(ip: ip, country: country.uppercased(), colo: fields["colo"] ?? "")
-    }
-
-    /// `[["yt.sw.adr",null,[[["ru","RU",null,"95.27.150.254",…`: the language, country and
-    /// address Google sees.
-    static func parseGoogle(_ text: String) -> RouteExit? {
-        let pattern = #"\["yt\.sw\.adr",null,\[\[\["[^"]*","([A-Za-z]{2})",null,"([0-9A-Fa-f.:]+)""#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-              let country = Range(match.range(at: 1), in: text), let ip = Range(match.range(at: 2), in: text) else { return nil }
-        return RouteExit(ip: String(text[ip]), country: text[country].uppercased(), colo: "")
-    }
-
+extension RouteExit {
     var countryName: String { Locale.current.localizedString(forRegionCode: country) ?? country }
 }
 
@@ -158,25 +133,6 @@ struct RouteTrace: Equatable {
     /// the chosen exit stands in.
     var answers: [RouteExit] = []
     var proxyAnswers: [RouteExit] = []
-}
-
-enum RouteVerdict: String {
-    case ok
-    /// The service sees a country it does not serve.
-    case forbidden
-    /// An address the person said no to.
-    case refused
-    /// An address never seen before: held until the person says it is theirs (when they asked for that).
-    case unknown
-    /// No answer: the route could not be checked.
-    case unchecked
-
-    static func judge(_ exit: RouteExit?, forbidden: Set<String>, refused: Set<String>) -> RouteVerdict {
-        guard let exit else { return .unchecked }
-        if forbidden.contains(exit.country) { return .forbidden }
-        if refused.contains(exit.ip) { return .refused }
-        return .ok
-    }
 }
 
 struct RouteReading {

@@ -22,6 +22,7 @@ fi
 
 
 swift build -c release --product Cooldown
+swift build -c release --product CooldownFilter
 BIN="$(swift build -c release --show-bin-path)/Cooldown"
 
 APP="build/Cooldown.app"
@@ -98,10 +99,53 @@ if [ "${1:-}" = "--install" ] && [ -z "$DEV_ID" ] && [ "${COOLDOWN_ALLOW_LOCAL_I
   exit 1
 fi
 
+# Releases get a secure timestamp from Apple (notarization needs it); everyday builds skip the round trip.
+if [ -n "${COOLDOWN_RELEASE:-}" ]; then STAMP="--timestamp"; else STAMP="--timestamp=none"; fi
+
+# The traffic filter is a system extension, which needs Apple's permission: two Developer ID
+# provisioning profiles (one for Cooldown, one for the filter) made in the Apple Developer portal
+# and kept outside the repo, in COOLDOWN_PRIVATE (by default the private folder next to app/).
+# Without both, Cooldown is built as before, with no filter inside. Releases carry the filter only
+# with COOLDOWN_FILTER=1, so a release never changes how Cooldown is signed by surprise.
+TEAM=PB68QTT4YR
+PRIVATE="${COOLDOWN_PRIVATE:-$(cd .. && pwd)/private}"
+profile_for() {
+  for f in "$PRIVATE"/*.provisionprofile; do
+    [ -f "$f" ] || continue
+    security cms -D -i "$f" > build/profile.plist 2>/dev/null || continue
+    id=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.application-identifier" build/profile.plist 2>/dev/null || true)
+    rm -f build/profile.plist
+    if [ "$id" = "$TEAM.$1" ]; then echo "$f"; return; fi
+  done
+}
+APP_PROFILE=""; EXT_PROFILE=""; APP_ENT=""
+if [ -n "$DEV_ID" ] && { [ -z "${COOLDOWN_RELEASE:-}" ] || [ "${COOLDOWN_FILTER:-0}" = "1" ]; }; then
+  APP_PROFILE=$(profile_for "$BUNDLE_ID"); EXT_PROFILE=$(profile_for "$BUNDLE_ID.filter")
+fi
+if [ -n "$APP_PROFILE" ] && [ -n "$EXT_PROFILE" ]; then
+  EXT="$APP/Contents/Library/SystemExtensions/$BUNDLE_ID.filter.systemextension"
+  mkdir -p "$EXT/Contents/MacOS"
+  cp "$(dirname "$BIN")/CooldownFilter" "$EXT/Contents/MacOS/$BUNDLE_ID.filter"
+  [ -n "${COOLDOWN_RELEASE:-}" ] && strip -S -x "$EXT/Contents/MacOS/$BUNDLE_ID.filter"
+  # A new build number every build: macOS replaces an active extension only when it changes.
+  SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
+  NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist").$(date +%s)
+  sed -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" -e "s/__TEAM__/$TEAM/g" -e "s/__VERSION__/$SHORT/" -e "s/__BUILD__/$NUMBER/" \
+    Resources/Filter/Info.plist > "$EXT/Contents/Info.plist"
+  for kind in Filter Cooldown; do
+    sed -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" -e "s/__TEAM__/$TEAM/g" "Resources/Filter/$kind.entitlements" > "build/$kind.entitlements"
+  done
+  cp "$EXT_PROFILE" "$EXT/Contents/embedded.provisionprofile"
+  cp "$APP_PROFILE" "$APP/Contents/embedded.provisionprofile"
+  codesign --force --options runtime $STAMP --entitlements build/Filter.entitlements --sign "$DEV_ID" "$EXT"
+  APP_ENT="--entitlements build/Cooldown.entitlements"
+  echo "Traffic filter: included"
+else
+  echo "Traffic filter: not included (needs the Developer ID certificate and both provisioning profiles in $PRIVATE)"
+fi
+
 if [ -n "$DEV_ID" ]; then
-  # Releases get a secure timestamp from Apple (notarization needs it); everyday builds skip the round trip.
-  if [ -n "${COOLDOWN_RELEASE:-}" ]; then STAMP="--timestamp"; else STAMP="--timestamp=none"; fi
-  codesign --force --options runtime $STAMP --sign "$DEV_ID" "$APP"
+  codesign --force --options runtime $STAMP $APP_ENT --sign "$DEV_ID" "$APP"
 elif [ -n "$IDENTITY" ]; then
   codesign --force --sign "$IDENTITY" --keychain "$KC" --timestamp=none "$APP"
 else

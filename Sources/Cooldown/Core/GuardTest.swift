@@ -1,3 +1,4 @@
+import CooldownFilterCore
 import AppKit
 import Darwin
 

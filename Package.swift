@@ -7,10 +7,14 @@ let package = Package(
     products: [
         .executable(name: "Cooldown", targets: ["Cooldown"]),
         .library(name: "CooldownLink", targets: ["CooldownLink"]),
+        .executable(name: "CooldownFilter", targets: ["CooldownFilter"]),
     ],
     targets: [
         .target(name: "CooldownLink", path: "Sources/CooldownLink"),
-        .executableTarget(name: "Cooldown", dependencies: ["CooldownLink"], path: "Sources/Cooldown"),
+        // What the traffic filter decides, shared by the app (settings, self-test) and its system extension.
+        .target(name: "CooldownFilterCore", path: "Sources/CooldownFilterCore"),
+        .executableTarget(name: "CooldownFilter", dependencies: ["CooldownFilterCore"], path: "Sources/CooldownFilter"),
+        .executableTarget(name: "Cooldown", dependencies: ["CooldownLink", "CooldownFilterCore"], path: "Sources/Cooldown"),
         .testTarget(name: "CooldownLinkTests", dependencies: ["CooldownLink"], path: "Tests/CooldownLinkTests"),
         .testTarget(name: "CooldownTests", dependencies: ["Cooldown", "CooldownLink"], path: "Tests/CooldownTests"),
     ]

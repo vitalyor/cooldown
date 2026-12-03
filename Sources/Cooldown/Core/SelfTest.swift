@@ -1,3 +1,4 @@
+import CooldownFilterCore
 import CooldownLink
 import Foundation
 
@@ -6,7 +7,7 @@ import Foundation
 @MainActor
 enum SelfTest {
     static func run() -> [String] {
-        var failures = ResumeSelfTest.run()
+        var failures = ResumeSelfTest.run() + FilterSelfTest.run()
         func expect(_ condition: Bool, _ name: String) { if !condition { failures.append(name) } }
 
         // Claude's plan, from Claude Code's account record.
