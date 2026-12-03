@@ -70,6 +70,18 @@ enum SelfTest {
             expect(AgentHooks.guardCommand("anthropic", "prompt").contains("[ -x"), "guard: missing script lets the agent go")
             expect(!AgentHooks.guardCommand("anthropic", "prompt").contains(AgentHooks.marker), "guard: hook kept apart from the others")
         }
+        // A permission card goes away once Claude got its answer in its own window: the result of
+        // that very call is in the transcript (another call's result is not enough).
+        do {
+            let use = #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}},{"type":"tool_use","id":"t2","name":"Read","input":{"file_path":"/a"}}]}}"#
+            let other = #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"x"}]}}"#
+            let mine = #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"y"}]}}"#
+            let input: [String: Any] = ["command": "ls"]
+            expect(!ClaudeAsks.answered("partial line\n" + use + "\n" + other, tool: "Bash", input: input), "asks: a neighbour's result keeps the card")
+            expect(ClaudeAsks.answered(use + "\n" + other + "\n" + mine, tool: "Bash", input: input), "asks: answered in Claude, card goes")
+            expect(ClaudeAsks.answered(use + "\n" + mine, tool: "Bash", input: ["command": "ls", "_approval": "…"]), "asks: the app's own fields ignored")
+            expect(!ClaudeAsks.answered(use + "\n" + mine, tool: "Bash", input: ["command": "rm"]), "asks: another input is another call")
+        }
         // Menu bar lines: old single choices still read the same, any two can be chosen, order is fixed.
         expect(Settings.menuProviders("lowest") == [.codex, .claude], "menu lines: old default")
         expect(Settings.menuProviders("claude") == [.claude], "menu lines: old single choice")

@@ -14,6 +14,12 @@ final class ClaudeAsks {
         var pid: pid_t
         var hostBundle: String?
         var key: String
+        var transcript: String?
+        var tool: String
+        var input: [String: Any]
+        /// Where to read the transcript from: a little before its end when the card came up (the call
+        /// asked about is just before it), however much the session writes afterwards.
+        var from: UInt64
     }
 
     private var source: DispatchSourceFileSystemObject?
@@ -89,7 +95,11 @@ final class ClaudeAsks {
             return
         }
         guard Settings.notifyAttention, let request = card(input, id: id, host: host) else { pass(id); return }
-        held[id] = Held(pid: pid, hostBundle: host, key: request.key)
+        let transcript = input["transcript_path"] as? String
+        let size = transcript.flatMap { try? FileManager.default.attributesOfItem(atPath: $0)[.size] as? UInt64 } ?? 0
+        held[id] = Held(pid: pid, hostBundle: host, key: request.key, transcript: transcript,
+                        tool: input["tool_name"] as? String ?? "", input: input["tool_input"] as? [String: Any] ?? [:],
+                        from: size > 256 * 1024 ? size - 256 * 1024 : 0)
         AgentActivity.trace("claude ask \(id) held (\(input["tool_name"] as? String ?? "?"), host \(host ?? "?"))")
         RequestCenter.shared.post(request, open: { [weak self] in self?.handBack(id, activate: true) },
                                   respond: { [weak self] choice in try await self?.respond(id, input: input, choice: choice) })
@@ -105,7 +115,46 @@ final class ClaudeAsks {
             try? FileManager.default.removeItem(at: path(id, "req"))
             try? FileManager.default.removeItem(at: path(id, "ack"))
         }
+        // Answered in Claude's own window: the Code tab asks there at the same time and does not stop
+        // the hook, which would keep the card up for an hour. The transcript then holds the result of
+        // the very call asked about; the hook is let go with "ask as usual" (Claude no longer listens).
+        for (id, entry) in held {
+            guard let transcript = entry.transcript, let tail = Self.read(transcript, from: entry.from),
+                  Self.answered(tail, tool: entry.tool, input: entry.input) else { continue }
+            held[id] = nil
+            RequestCenter.shared.resolved(entry.key)
+            pass(id)
+            AgentActivity.trace("claude ask \(id): answered in Claude itself")
+        }
         if held.isEmpty { timer?.invalidate(); timer = nil }
+    }
+
+    private static func read(_ path: String, from offset: UInt64) -> String? {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? handle.close() }
+        // ponytail: reads all that was written since the card came up, every 3 s; fine for the minutes a
+        // card stays (an hour at most), remember the scanned end if a busy session makes this slow.
+        handle.seek(toFileOffset: offset)
+        return String(decoding: handle.readDataToEndOfFile(), as: UTF8.self)
+    }
+
+    /// Whether the last call of `tool` with this input already has its result in the transcript.
+    /// Claude's app adds service fields of its own to the input it asks about ("_approval"): left out.
+    nonisolated static func answered(_ transcript: String, tool: String, input: [String: Any]) -> Bool {
+        func plain(_ input: [String: Any]) -> NSDictionary { input.filter { !$0.key.hasPrefix("_") } as NSDictionary }
+        let input = plain(input)
+        var call: String?
+        var results = Set<String>()
+        for line in transcript.split(separator: "\n") {
+            guard line.contains("tool_"), let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  let content = (entry["message"] as? [String: Any])?["content"] as? [[String: Any]] else { continue }
+            for block in content {
+                if block["type"] as? String == "tool_use", block["name"] as? String == tool, let id = block["id"] as? String,
+                   plain(block["input"] as? [String: Any] ?? [:]) == input { call = id }
+                if block["type"] as? String == "tool_result", let id = block["tool_use_id"] as? String { results.insert(id) }
+            }
+        }
+        return call.map(results.contains) ?? false
     }
 
     /// Back in the app running the session: the question goes back to it, as usual.
