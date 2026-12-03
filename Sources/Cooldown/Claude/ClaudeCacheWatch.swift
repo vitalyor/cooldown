@@ -21,6 +21,9 @@ final class ClaudeCacheWatch {
         var sent: Date            // when the latest request went out: the cache counts from there
         var read: Int             // of the latest answer: tokens read from the cache
         var written: Int          // and written to it
+        /// The latest prompt, request or answer of the main thread: a later one means the session
+        /// is working again.
+        var last: Date = .distantPast
         var expires: Date { sent.addingTimeInterval(ttl) }
     }
 
@@ -54,9 +57,9 @@ final class ClaudeCacheWatch {
         session.idle = true
         session.cache = Self.read(URL(fileURLWithPath: transcript))
         sessions[id] = session
-        if let pressed = wakes[id], time.timeIntervalSince(pressed) < 300, let cache = session.cache {
+        if let pressed = wakes[id], time.timeIntervalSince(pressed) < Self.wakeWindow {
             wakes[id] = nil
-            checkWake(id, cache)
+            if let cache = session.cache { checkWake(id, cache) }
         }
         start()
         tick()
@@ -76,7 +79,32 @@ final class ClaudeCacheWatch {
 
     /// The turn that just ended or started was woken by "Продлить": no "Claude finished" for it.
     func isOwnWake(_ id: String) -> Bool {
-        wakes[id].map { Date().timeIntervalSince($0) < 300 } ?? false
+        wakes[id].map { Date().timeIntervalSince($0) < Self.wakeWindow } ?? false
+    }
+
+    /// How long a press waits for its turn to end: an "ok" over a big context can take minutes
+    /// when the service is busy.
+    static let wakeWindow: TimeInterval = 600
+
+    /// The turn "Продлить" woke failed (a limit, an API error): said once, as Cooldown's own.
+    func wakeFailed(_ id: String, reason: String) {
+        wakes[id] = nil
+        AgentActivity.trace("cache: \(id) wake failed — \(reason)")
+        ToastController.shared.show(ToastContent(key: "cache-miss-\(id)", kind: .warning, provider: .claude,
+                                                 title: L("Не удалось продлить"),
+                                                 body: reason.isEmpty ? L("Сессия ответила ошибкой. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.") : reason,
+                                                 life: .auto(20)))
+    }
+
+    /// Still idle: no prompt, request or answer since the turn ended (a turn can start without a
+    /// prompt event Cooldown saw: a pasted prompt too big for the hook, a background task).
+    private func stillIdle(_ id: String) -> Bool {
+        guard var session = sessions[id], session.idle else { return false }
+        guard let now = Self.read(URL(fileURLWithPath: session.transcript)), let then = session.cache,
+              now.last > then.last else { return true }
+        session.idle = false
+        sessions[id] = session
+        return false
     }
 
     // MARK: The card
@@ -99,7 +127,7 @@ final class ClaudeCacheWatch {
                 continue
             }
             guard Settings.cacheWarn, session.idle, Self.worthAsking(cache), asked[id] != cache.sent,
-                  now >= cache.expires.addingTimeInterval(-Self.warnBefore) else { continue }
+                  now >= cache.expires.addingTimeInterval(-Self.warnBefore), stillIdle(id) else { continue }
             asked[id] = cache.sent
             ToastController.shared.show(Self.card(id: id, title: session.title, cache: cache, canExtend: Self.waiting(id)))
         }
@@ -126,16 +154,23 @@ final class ClaudeCacheWatch {
     @discardableResult
     func extend(_ id: String) -> Bool {
         ToastController.shared.dismiss(key: Self.cardKey(id))
+        // Working again since the card: its cache is in use, and a wake would land mid-turn.
+        guard stillIdle(id) else {
+            AgentActivity.trace("cache: \(id) is working again; nothing sent")
+            return true
+        }
         guard Self.waiting(id) else { return false }
         let go = AgentHooks.keepDir.appendingPathComponent("\(id).go")
         guard FileManager.default.createFile(atPath: go.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { return false }
         let pressed = Date()
         wakes[id] = pressed
         AgentActivity.trace("cache: keep \(id) warm (\(sessions[id]?.cache.map { "\($0.context / 1000)k" } ?? "?"))")
-        // The session answers within seconds. If it did not, the press is not left looking done.
+        // The hook takes the press within seconds. If it did not (the session is gone), the press
+        // is not left looking done. Taken, the turn itself may take minutes: it is waited for.
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(90))
             guard let self, self.wakes[id] == pressed else { return }
+            guard FileManager.default.fileExists(atPath: go.path) else { return }
             self.wakes[id] = nil
             try? FileManager.default.removeItem(at: go)
             AgentActivity.trace("cache: \(id) did not wake")
@@ -180,9 +215,13 @@ final class ClaudeCacheWatch {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
-        try? handle.seek(toOffset: size > 512_000 ? size - 512_000 : 0)
-        guard let data = try? handle.readToEnd(), let text = String(data: data, encoding: .utf8) else { return nil }
-        return parse(text)
+        let start = size > 512_000 ? size - 512_000 : 0
+        try? handle.seek(toOffset: start)
+        guard var data = try? handle.readToEnd() else { return nil }
+        // Started mid-file: the first line is cut, possibly inside a multi-byte letter (which would
+        // make the whole tail undecodable). It starts after the first newline.
+        if start > 0, let newline = data.firstIndex(of: 0x0A) { data = data[data.index(after: newline)...] }
+        return parse(String(decoding: data, as: UTF8.self))
     }
 
     nonisolated static func parse(_ text: String) -> Cache? {
@@ -196,12 +235,16 @@ final class ClaudeCacheWatch {
         var found: Cache?
         var lastMessage: String?
         var ttl: TimeInterval?
+        var last = Date.distantPast
         for line in text.split(separator: "\n") {
             guard let object = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
                   object["isSidechain"] as? Bool != true else { continue }
             let time = date(object["timestamp"])
             let type = object["type"] as? String
+            if let time, ["user", "assistant", "api-request"].contains(type ?? "") { last = max(last, time) }
             if type == "assistant", let message = object["message"] as? [String: Any],
+               // An error Claude Code wrote itself, not an answer: nothing was read or cached.
+               message["model"] as? String != "<synthetic>",
                let usage = message["usage"] as? [String: Any], let time {
                 let input = Num.int(usage["input_tokens"]) ?? 0
                 let read = Num.int(usage["cache_read_input_tokens"]) ?? 0
@@ -220,10 +263,13 @@ final class ClaudeCacheWatch {
                 found = Cache(context: input + read + written + output, ttl: ttl ?? 3600, sent: sent,
                               read: read, written: written)
                 before = time
-            } else if type == "user", let time {
+            } else if type != "assistant", let time {
+                // The prompt, a tool result, or whatever else started the next request (a wake is
+                // not always written as "user").
                 before = time
             }
         }
+        found?.last = last
         return found
     }
 

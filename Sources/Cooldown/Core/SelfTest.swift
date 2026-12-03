@@ -354,6 +354,25 @@ enum SelfTest {
             expect(ClaudeCacheWatch.card(id: "abc", title: "T", cache: cache, canExtend: false).actions == [.letCool("abc")], // l10n:skip
                    "cache card: no «Продлить» where no hook waits") // l10n:skip
         }
+        // The request time from the api-request entry; an error Claude Code wrote itself is not an answer.
+        let withRequest = transcript + "\n" + [
+            #"{"type":"user","timestamp":"2026-12-03T10:20:00.000Z","message":{"role":"user","content":"more"}}"#,
+            #"{"type":"api-request","timestamp":"2026-12-03T10:20:05.000Z"}"#,
+            #"{"type":"assistant","timestamp":"2026-12-03T10:20:30.000Z","message":{"id":"m2","usage":{"input_tokens":2,"cache_read_input_tokens":180000,"cache_creation_input_tokens":500,"output_tokens":50}}}"#,
+            #"{"type":"assistant","timestamp":"2026-12-03T10:25:00.000Z","message":{"id":"e1","model":"<synthetic>","usage":{"input_tokens":0,"output_tokens":0}}}"#,
+        ].joined(separator: "\n") // l10n:skip
+        let afterRequest = ClaudeCacheWatch.parse(withRequest)
+        expect(afterRequest?.sent == Date(timeIntervalSince1970: 1_796_292_000 + 20 * 60 + 5) && afterRequest?.ttl == 3600 && afterRequest?.context == 180_552,
+               "cache: the request time from api-request, a synthetic error skipped, the lifetime kept")
+        // A long transcript read from its tail: the cut may fall inside a Russian letter.
+        // Two files one byte apart: one of them is cut in the middle of a letter.
+        for pad in ["", "x"] { // l10n:skip
+            let tailFile = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-tail-\(UUID().uuidString).jsonl")
+            let filler = #"{"type":"user","timestamp":"2026-12-03T09:00:00.000Z","message":{"role":"user","content":""# + pad + String(repeating: "ж", count: 300_001) + #""}}"# // l10n:skip
+            try? (filler + "\n" + transcript + "\n").write(to: tailFile, atomically: true, encoding: .utf8)
+            expect(ClaudeCacheWatch.read(tailFile)?.context == 180_402, "cache: a tail cut inside a multi-byte letter still reads")
+            try? FileManager.default.removeItem(at: tailFile)
+        }
         expect(ClaudeCacheWatch.newEnough("2.1.303") && ClaudeCacheWatch.newEnough("2.2.0") && !ClaudeCacheWatch.newEnough("2.1.299")
                && !ClaudeCacheWatch.newEnough("1.9.400"), "cache hook: only for a Claude Code that runs it in the background")
         let long = ToastContent(key: "finished-codex:x", kind: .finished, provider: .codex, title: "T", body: String(repeating: "ж", count: 5000)) // l10n:skip

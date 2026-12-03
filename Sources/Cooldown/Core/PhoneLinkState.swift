@@ -198,7 +198,8 @@ extension PhoneLink {
         if key == "route-guard" {
             title = L("Работа на паузе: проверьте VPN")
         } else if key == "route-exit" {
-            title = L("Это ваш VPN? Работа на паузе")
+            // Work waits only when new addresses hold it (the card says the same).
+            title = Settings.guardHoldNew ? L("Это ваш VPN? Работа на паузе") : L("Новый адрес VPN: это ваш?")
         } else if key.hasPrefix("cache-") {
             title = L("Кэш Claude скоро остынет")
         } else if key.hasPrefix("low-") {
@@ -305,8 +306,10 @@ extension PhoneLink {
                 liveOn = false
                 lastLive = nil
                 liveStartedAt = nil
-                // Nothing left to press or wait for: gone at once.
-                client.send(.live("end", LiveState(items: []), dismiss: Date()))
+                // Nothing left to press or wait for: gone at once. At priority 10: at 5 iOS delivers
+                // a Live Activity push when it suits the battery, and the ended one stays for minutes
+                // (seen: a pressed "Продлить" card still on the Lock Screen two minutes later).
+                client.send(.live("end", LiveState(items: []), dismiss: Date(), urgent: true))
                 AgentActivity.trace("phone: live end\(atMacLongEnough ? " — you are at the Mac" : "")")
                 // Once more a little later: an end can miss a Live Activity whose token was still on
                 // its way to the relay, and one left on the phone keeps counting for hours.
@@ -314,7 +317,7 @@ extension PhoneLink {
                 liveEndAgain = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .seconds(90))
                     guard let self, !Task.isCancelled, !self.liveOn, let client = self.client else { return }
-                    client.send(.live("end", LiveState(items: []), dismiss: Date()))
+                    client.send(.live("end", LiveState(items: []), dismiss: Date(), urgent: true))
                     AgentActivity.trace("phone: live end (again, to be sure)")
                 }
             }

@@ -152,10 +152,12 @@ struct RouteTrace: Equatable {
     var asked = 0
     var answered = 0
     var proxied = false
-    /// The usual path's answer (the first host over IPv4, or IPv6 where there is no IPv4), the one
-    /// asked about when new: a fallback answer while that one timed out is not a new exit.
-    var primary: RouteExit?
-    var primaryProxy: RouteExit?
+    /// Every answer of the check (each host, IPv4 and IPv6), the usual path first: an address
+    /// Cooldown has not seen in any of them is a new exit, even when another answer looked fine
+    /// (a VPN may send IPv6, or one of the hosts, through another server). Empty in tests, where
+    /// the chosen exit stands in.
+    var answers: [RouteExit] = []
+    var proxyAnswers: [RouteExit] = []
 }
 
 enum RouteVerdict: String {
@@ -306,6 +308,8 @@ final class RouteGuard: ObservableObject {
     /// repeats, and not in the first 15 s after a network change (the VPN may still be connecting:
     /// `settling` keeps the apps paused meanwhile, without a card).
     private func holds(_ verdict: RouteVerdict, _ reading: RouteReading) -> Bool {
+        // An answer too old to let requests out (checks stalled) does not keep the apps going either.
+        if reading.at != .distantPast, Date().timeIntervalSince(reading.at) > Self.freshFor { return true }
         switch verdict {
         case .ok: return false
         case .forbidden, .refused, .unknown: return true
@@ -554,7 +558,7 @@ final class RouteGuard: ObservableObject {
         Freezer.shared.thawAll()
         generation += 1
         settlingSince = Date()
-        if unsettledSince == nil { unsettledSince = Date() }
+        sleptAt = Date()
         age()
     }
 
@@ -563,6 +567,9 @@ final class RouteGuard: ObservableObject {
     func woke() {
         AgentActivity.trace("guard: woke")
         sleeping = false
+        sleptAt = nil
+        // Time asleep is not time spent waiting for the VPN: the minute of quiet waiting starts now.
+        unsettledSince = nil
         networkChanged(check: false)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Task { await RouteGuard.shared.round() } }
     }
@@ -570,6 +577,10 @@ final class RouteGuard: ObservableObject {
     /// Between going to sleep and waking: nothing is frozen (a stopped app could not answer the
     /// system and would hold the sleep up), whatever the network does meanwhile.
     private var sleeping = false
+    /// The last round saw the guard paused: the first one after it treats the network as new.
+    private var wasPaused = false
+    /// When the Mac went to sleep: a wake notice that never came is not waited for forever.
+    private var sleptAt: Date?
 
     private func age() {
         // The hooks' own answers from before the change no longer count either.
@@ -620,11 +631,25 @@ final class RouteGuard: ObservableObject {
 
     /// One check of every watched service at once; each result counts as soon as it comes.
     func round() async {
+        // Rounds run on timers, which do not fire while the Mac sleeps: one running long after
+        // "going to sleep" means the wake notice was missed.
+        if sleeping, let slept = sleptAt, Date().timeIntervalSince(slept) > 120 {
+            AgentActivity.trace("guard: no wake notice; awake anyway")
+            woke()
+            return
+        }
         guard Settings.guardEnabled, !checking else {
             if !checking { releaseWaiters() }
             return
         }
-        if !Settings.guardPaused(Date()), shown["route-paused"] != nil { dismiss("route-paused") }
+        let paused = Settings.guardPaused(Date())
+        if wasPaused && !paused && Settings.guardEnabled {
+            // The pause ran out by itself: whatever happened meanwhile, nothing old counts.
+            AgentActivity.trace("guard: pause over")
+            networkChanged(check: false)
+        }
+        wasPaused = paused
+        if !paused, shown["route-paused"] != nil { dismiss("route-paused") }
         if Settings.guardPaused(Date()) {
             // Paused: nothing is checked; the timer wakes when the pause ends.
             releaseWaiters()
@@ -655,6 +680,9 @@ final class RouteGuard: ObservableObject {
             }
         } while (rerun || started != generation) && passes < 3 && Self.live(Date())
         checking = false
+        // The network moved during the last pass: its answers counted, but they may be from before
+        // the change. Checked again at once rather than at the next timer.
+        let again = (rerun || started != generation) && Self.live(Date())
         let took = Date().timeIntervalSince(roundStart)
         if took > 8 || passes > 1 { AgentActivity.trace(String(format: "guard: round took %.1f s, %d passes", took, passes)) }
         // Paced by what must be caught quickly: the apps' route, and the direct one unless a proxy
@@ -669,6 +697,10 @@ final class RouteGuard: ObservableObject {
         announce()
         releaseWaiters()
         scheduleNext(allGood: all)
+        if again {
+            AgentActivity.trace("guard: network moved during the last pass; checking again")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Task { await RouteGuard.shared.round() } }
+        }
     }
 
     /// Google is asked at most every 15 s while Antigravity runs and every minute otherwise (often
@@ -705,9 +737,12 @@ final class RouteGuard: ObservableObject {
         let base: TimeInterval = allGood ? (Self.agentsBusy ? 5 : 15) : (wrongFor < 60 ? 5 : 15)
         var wait = base * Double.random(in: 0.8...1.2)
         if let until = Settings.guardPausedUntil, until > Date() { wait = max(wait, until.timeIntervalSinceNow + 1) }
-        timer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { _ in
+        let next = Timer(timeInterval: wait, repeats: false) { _ in
             Task { @MainActor in await RouteGuard.shared.round() }
         }
+        // In the common modes: an open menu or a dragged window must not hold the checks up.
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
     }
 
     private static var agentsBusy: Bool {
@@ -740,11 +775,10 @@ final class RouteGuard: ObservableObject {
         let direct = ordered.filter { $0 % 3 != 2 }.map { answers[$0] }
         let viaProxy = ordered.filter { $0 % 3 == 2 }.map { answers[$0] }
         let refused = Set(Settings.guardRefused)
-        let hasIPv4 = answers.keys.contains { $0 % 3 == 0 }
         return RouteTrace(direct: worst(direct, forbidden: forbidden, refused: refused),
                           viaProxy: proxied ? worst(viaProxy, forbidden: forbidden, refused: refused) : nil,
                           asked: service.hosts.count * (proxied ? 3 : 2), answered: answers.values.compactMap { $0 }.count,
-                          proxied: proxied, primary: hasIPv4 ? answers[0] : answers[1], primaryProxy: answers[2])
+                          proxied: proxied, answers: direct.compactMap { $0 }, proxyAnswers: viaProxy.compactMap { $0 })
     }
 
     /// The exit to judge by: a forbidden one wins, then IPv4 (the usual path), then IPv6.
@@ -795,7 +829,8 @@ final class RouteGuard: ObservableObject {
             let once = OnceGate()
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
-            process.arguments = ["-s", "-m", "3", "--connect-timeout", "2", "--max-filesize", "1048576", "--proto", "=https",
+            // -q first: a proxy in ~/.curlrc must not change the route being checked.
+            process.arguments = ["-q", "-s", "-m", "3", "--connect-timeout", "2", "--max-filesize", "1048576", "--proto", "=https",
                                  "-o", file.path] + arguments
             process.environment = ["PATH": "/usr/bin:/bin"] // no proxy from Cooldown's own environment
             process.standardOutput = FileHandle.nullDevice
@@ -851,12 +886,12 @@ final class RouteGuard: ObservableObject {
         var verdict = RouteVerdict.judge(trace.direct, forbidden: forbidden, refused: refused)
         let appExit = trace.proxied ? trace.viaProxy : trace.direct
         var appVerdict = trace.proxied ? RouteVerdict.judge(trace.viaProxy, forbidden: forbidden, refused: refused) : verdict
-        // A new address (the usual path's answer, not a fallback while it timed out) holds until answered.
-        let bare = trace.primary == nil && trace.primaryProxy == nil
-        let primaryDirect = bare ? trace.direct : trace.primary
-        let primaryApp = trace.proxied ? (bare ? trace.viaProxy : trace.primaryProxy) : primaryDirect
-        if verdict == .ok, let exit = primaryDirect, isNew(service, exit) { verdict = .unknown }
-        if appVerdict == .ok, let exit = primaryApp, isNew(service, exit) { appVerdict = .unknown }
+        // A new address in any answer holds until answered: Cooldown cannot tell that two addresses
+        // are one server, it only knows the ones the person allowed. Asked once per address.
+        let directAll = trace.answers.isEmpty ? [trace.direct].compactMap { $0 } : trace.answers
+        let appAll = trace.proxied ? (trace.proxyAnswers.isEmpty ? [trace.viaProxy].compactMap { $0 } : trace.proxyAnswers) : directAll
+        if verdict == .ok, directAll.contains(where: { isNew(service, $0) }) { verdict = .unknown }
+        if appVerdict == .ok, appAll.contains(where: { isNew(service, $0) }) { appVerdict = .unknown }
         let lost = verdict == .unchecked || appVerdict == .unchecked
         let misses = lost ? (readings[service]?.misses ?? 0) + 1 : 0
         // Another service seen from a new country: the VPN switched, so Google is due again now
@@ -874,9 +909,14 @@ final class RouteGuard: ObservableObject {
         readings[service] = reading
         Self.state.set(service, reading)
         writeState(service, reading)
-        // Tests hand in traces without a primary: the chosen exit stands in.
-        let primaries = trace.primary == nil && trace.primaryProxy == nil ? [trace.direct, appExit] : [trace.primary, trace.proxied ? trace.primaryProxy : nil]
-        for exit in primaries.compactMap({ $0 }) where RouteVerdict.judge(exit, forbidden: forbidden, refused: refused) == .ok {
+        // Every watched service answered since the change: the wait for the VPN is over (whatever
+        // the answers say). Otherwise a minute counted from long ago would skip the quiet pause
+        // after the next change.
+        if GuardService.watched.allSatisfy({ (readings[$0]?.at ?? .distantPast) != .distantPast }) { unsettledSince = nil }
+        // Each address once, the usual path's first (the very first ever is learned without a question).
+        var noted = Set<String>()
+        for exit in directAll + (trace.proxied ? appAll : []) where noted.insert(exit.ip).inserted
+            && RouteVerdict.judge(exit, forbidden: forbidden, refused: refused) == .ok {
             noteExit(service, exit)
         }
         enforce()
@@ -1017,7 +1057,7 @@ final class RouteGuard: ObservableObject {
         pending = [:]
         dismiss("route-exit")
         writeHookFiles()
-        Task { await round() }
+        if checking { rerun = true } else { Task { await round() } }
         return true
     }
 
@@ -1099,7 +1139,8 @@ final class RouteGuard: ObservableObject {
             }
             // Cooldown's own `codex exec` tasks go direct and have no hook between steps: they pause
             // with the route (an exception to "never Cooldown's own").
-            let own = online && (cliStopped(.openai) || settling(.openai, app: false)) ? ScheduledRunner.shared.runningPids : []
+            let own = online && GuardService.watched.contains(.openai) && (cliStopped(.openai) || settling(.openai, app: false))
+            ? ScheduledRunner.shared.runningPids : []
             // Offline nothing can leave: nothing new is frozen, but what no longer needs it goes on.
             Freezer.shared.set(Set(services.flatMap(\.apps)), terminal: terminal, own: own, onlyThaw: !online)
         } else {
@@ -1123,7 +1164,10 @@ final class RouteGuard: ObservableObject {
         }
         let blocked = self.blocked.filter(alarming)
         guard !blocked.isEmpty, online else {
-            if let started = episode, online {
+            // Over only when every watched service really answered well (or only waits for an
+            // answer about a new address). Not because a network change wiped the counts: the
+            // first check after it is not held yet, and "VPN is back" would be a lie.
+            if let started = episode, online, GuardService.watched.allSatisfy({ calm($0) || waitsForAnswer($0) }) {
                 AgentActivity.trace(String(format: "guard: back to normal after %.0f s%@", Date().timeIntervalSince(started), announced ? "" : " (no card shown)"))
                 episode = nil
                 lastCard = ""
@@ -1163,6 +1207,12 @@ final class RouteGuard: ObservableObject {
         guard let reading = readings[service], reading.at != .distantPast,
               [reading.verdict, reading.appVerdict].allSatisfy({ $0 == .ok || $0 == .unchecked }) else { return true }
         return reading.misses >= 3
+    }
+
+    /// A real, recent answer that lets everything through.
+    private func calm(_ service: GuardService) -> Bool {
+        guard let reading = readings[service], reading.at != .distantPast, reading.appVerdict == .ok else { return false }
+        return reading.verdict == .ok || reading.proxied
     }
 
     /// Held only because its address is new and waits for the person's answer.
@@ -1251,8 +1301,11 @@ final class RouteGuard: ObservableObject {
         writeHookFiles()
         objectWillChange.send()
         if off {
-            // What waited for it goes: its card, its exit questions.
+            // What waited for it goes: its card, its exit questions, its last answer (an old wrong
+            // one would keep Cooldown's own Codex tasks paused).
             pending = pending.filter { $0.value.service != service }
+            readings[service] = nil
+            Self.state.set(service, nil)
             showExitCard(notify: false)
             enforce()
         } else {
@@ -1271,6 +1324,9 @@ final class RouteGuard: ObservableObject {
             episode = nil
             lastCard = ""
             dismiss("route-guard")
+            // Nothing is held while paused: a question that says work waits for it would be wrong.
+            pending = [:]
+            dismiss("route-exit")
             // Said on a card (and on the phone), with the way back.
             present(ToastContent(key: "route-paused", kind: .info, provider: nil, title: L("Защита VPN выключена"),
                                  body: L("До %@. Пока она выключена, агенты работают без проверки маршрута.", Format.clock(Date().addingTimeInterval(seconds ?? 0))),
@@ -1296,14 +1352,22 @@ final class RouteGuard: ObservableObject {
         let fm = FileManager.default
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let on = dir.appendingPathComponent("on")
-        if Self.live(Date()) {
-            Self.write(Bundle.main.bundlePath + "\n", to: on)
-        } else if Settings.guardEnabled, let until = Settings.guardPausedUntil, until > Date() {
-            // Paused: the end of the pause on the second line, so the hooks come back on time by
-            // themselves even if Cooldown is closed meanwhile.
-            Self.write(Bundle.main.bundlePath + "\n" + "\(Int(until.timeIntervalSince1970))\n", to: on)
-        } else {
-            try? fm.removeItem(at: on)
+        // The path tells the hooks whether Cooldown was deleted. Run from a disk image or from
+        // where macOS moved a downloaded app (App Translocation), that path vanishes by itself, and
+        // the guard would quietly go off: no path then, the guard stays on until Cooldown says so.
+        let path = Bundle.main.bundlePath
+        let app = path.contains("/AppTranslocation/") || path.hasPrefix("/Volumes/") ? "" : path
+        // Written last: the hooks see it only once the rest (countries, messages) is in place.
+        defer {
+            if Self.live(Date()) {
+                Self.write(app + "\n", to: on)
+            } else if Settings.guardEnabled, let until = Settings.guardPausedUntil, until > Date() {
+                // Paused: the end of the pause on the second line, so the hooks come back on time by
+                // themselves even if Cooldown is closed meanwhile.
+                Self.write(app + "\n" + "\(Int(until.timeIntervalSince1970))\n", to: on)
+            } else {
+                try? fm.removeItem(at: on)
+            }
         }
         Self.write(Settings.guardForbidden.sorted().joined(separator: " ") + "\n", to: dir.appendingPathComponent("forbidden"))
         Self.write(Settings.guardRefused.joined(separator: "\n") + "\n", to: dir.appendingPathComponent("refused"))
@@ -1503,6 +1567,16 @@ final class Freezer {
     private(set) var frozenNames: [String] = []
 
     static var file: URL { RouteGuard.dir.appendingPathComponent("frozen") }
+    /// Which Cooldown froze them: a watcher left by an earlier run lets nothing go once a new run
+    /// has taken over (it would undo the new run's pause).
+    static var owner: URL { RouteGuard.dir.appendingPathComponent("frozen-owner") }
+
+    /// When the Mac started: process ids from before a restart belong to other processes now.
+    static var bootTime: Int {
+        var boot = timeval()
+        var size = MemoryLayout<timeval>.size
+        return sysctlbyname("kern.boottime", &boot, &size, nil, 0) == 0 ? Int(boot.tv_sec) : 0
+    }
 
     /// What else belongs to an app though it lives elsewhere: Claude Desktop runs its own Claude
     /// Code from its support folder.
@@ -1566,9 +1640,18 @@ final class Freezer {
 
     /// After a crash: whatever the last run froze goes on.
     static func recover() {
+        // From now on this run owns the pauses: an earlier run's watcher stands down.
+        try? "\(getpid())".write(to: owner, atomically: true, encoding: .utf8)
         guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
-        for pid in text.split(whereSeparator: \.isWhitespace).compactMap({ pid_t($0) }) where pid > 1 { kill(pid, SIGCONT) }
         try? FileManager.default.removeItem(at: file)
+        var words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        // Written since the Mac last started, or the ids may now be other processes (a job someone
+        // stopped on purpose): left alone then.
+        if let first = words.first, first.hasPrefix("boot=") {
+            guard Int(first.dropFirst(5)) == bootTime else { return }
+            words.removeFirst()
+        }
+        for pid in words.compactMap({ pid_t($0) }) where pid > 1 { kill(pid, SIGCONT) }
     }
 
     /// The agents first, their shells last: the order they are let go in.
@@ -1578,7 +1661,7 @@ final class Freezer {
         if all.isEmpty {
             try? FileManager.default.removeItem(at: Self.file)
         } else {
-            try? all.map(String.init).joined(separator: " ").write(to: Self.file, atomically: true, encoding: .utf8)
+            try? (["boot=\(Self.bootTime)"] + all.map(String.init)).joined(separator: " ").write(to: Self.file, atomically: true, encoding: .utf8)
         }
     }
 
@@ -1593,8 +1676,11 @@ final class Freezer {
             watcher = 0
         }
         guard !all.isEmpty else { return }
+        try? "\(getpid())".write(to: Self.owner, atomically: true, encoding: .utf8)
         let list = all.map(String.init).joined(separator: " ")
-        let script = "while kill -0 \(getpid()) 2>/dev/null; do sleep 2; done; kill -CONT \(list) 2>/dev/null; rm -f \"$0\""
+        // Only while this run still owns the pauses ($1 names who does).
+        let script = "while kill -0 \(getpid()) 2>/dev/null; do sleep 2; done; "
+            + "[ \"$(cat \"$1\" 2>/dev/null)\" = \(getpid()) ] || exit 0; kill -CONT \(list) 2>/dev/null; rm -f \"$0\""
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
@@ -1605,7 +1691,7 @@ final class Freezer {
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
         for fd: Int32 in 0...2 { posix_spawn_file_actions_addopen(&actions, fd, "/dev/null", fd == 0 ? O_RDONLY : O_WRONLY, 0) }
-        let arguments = ["/bin/sh", "-c", script, Self.file.path]
+        let arguments = ["/bin/sh", "-c", script, Self.file.path, Self.owner.path]
         var argv: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) } + [nil]
         defer { argv.forEach { free($0) } }
         var pid: pid_t = 0

@@ -299,9 +299,10 @@ enum AgentHooks {
     if [ "$state" = unchecked ] || { [ -n "$state" ] && [ "$at" = 0 ]; }; then cached=""; fi
     # Cooldown asks Google less often (it takes frequent requests for a robot): its answer lasts longer.
     fresh=30; [ "$service" = google ] && fresh=75
-    if [ -z "$proxy" ] && [ -n "$state" ] && [ "$state" != unchecked ] && [ $((now - at)) -le $fresh ]; then
+    # Not from the future either: a clock set back must not make an old answer look new.
+    if [ -z "$proxy" ] && [ -n "$state" ] && [ "$state" != unchecked ] && [ $((now - at)) -ge 0 ] && [ $((now - at)) -le $fresh ]; then
       verdict="$state"
-    elif [ -n "$cached" ] && [ $((now - cached_at)) -le 15 ]; then
+    elif [ -n "$cached" ] && [ $((now - cached_at)) -ge 0 ] && [ $((now - cached_at)) -le 15 ]; then
       # This hook's own check from a moment ago: not repeated on every step.
       verdict="$cached"
     else
@@ -317,12 +318,12 @@ enum AgentHooks {
             n=$((n + 1))
             if [ "$service" = google ]; then
               # Google's own view (YouTube's service data names the country), along Antigravity's route.
-              curl -s "$family" -m 3 --connect-timeout 2 --proto =https --connect-to "www.youtube.com:443:$host:443" \\
+              curl -q -s "$family" -m 3 --connect-timeout 2 --proto =https --connect-to "www.youtube.com:443:$host:443" \\
                 "https://www.youtube.com/sw.js_data" 2>/dev/null \\
                 | sed -n 's/.*"yt\\.sw\\.adr",null,\\[\\[\\["[^"]*","\\([A-Za-z][A-Za-z]\\)",null,"\\([0-9a-fA-F.:]*\\)".*/loc=\\1\\
     ip=\\2/p' > "$tmp/$n" &
             else
-              curl -s "$family" -m 3 --connect-timeout 2 --proto =https "https://$host/cdn-cgi/trace" > "$tmp/$n" 2>/dev/null &
+              curl -q -s "$family" -m 3 --connect-timeout 2 --proto =https "https://$host/cdn-cgi/trace" > "$tmp/$n" 2>/dev/null &
             fi
             jobs="$jobs $!"
           done
@@ -481,6 +482,10 @@ enum AgentHooks {
     umask 077
     dir="$HOME/Library/Application Support/Cooldown/keep"
     input=$(head -c 65536)
+    # The rest of a long event is drained in the background: Claude Code must not wait on a full
+    # pipe, and the wait below must not hang on a pipe that stays open.
+    # (A background job's stdin would be /dev/null in sh: it is handed over on fd 3.)
+    exec 3<&0; cat <&3 >/dev/null 2>&1 & exec 3<&-
     case "$input" in *'"cwd":"'"$HOME/Library/Application Support/Cooldown"*) exit 0;; esac
     sid=$(printf '%s' "$input" | sed -n 's/.*"session_id" *: *"\\([A-Za-z0-9-]*\\)".*/\\1/p' | head -n 1)
     [ -n "$sid" ] || exit 0
@@ -495,7 +500,8 @@ enum AgentHooks {
       sleep 3
       i=$((i + 1))
       # A newer turn has its own waiter.
-      [ "$(cat "$dir/$sid.pid" 2>/dev/null)" = "$$" ] || exit 0
+      p=; read -r p < "$dir/$sid.pid" 2>/dev/null
+      [ "$p" = "$$" ] || exit 0
       # The session ended.
       if [ "$parent" -le 1 ] || ! kill -0 "$parent" 2>/dev/null; then rm -f "$dir/$sid.pid"; exit 0; fi
       if [ -f "$dir/$sid.go" ]; then
@@ -703,6 +709,8 @@ final class HookEventReader {
                               project: p["cwd"] as? String, model: Self.lastModel(p["transcript_path"] as? String))
         case "StopFailure":
             let reason = (p["error"] as? String) ?? (p["error_message"] as? String) ?? (p["reason"] as? String) ?? ""
+            // The "ok" turn "Продлить" woke failed: Cooldown's own, said as such.
+            if ownWake { cache.wakeFailed(session, reason: reason); return }
             activity.failed(.claude, key: session, title: info.title, reason: reason, opener: opener)
         case "SessionEnd":
             cache.ended(session)

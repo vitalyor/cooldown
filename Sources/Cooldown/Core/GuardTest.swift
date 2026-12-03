@@ -191,6 +191,29 @@ enum GuardTest {
         answers[.anthropic] = direct(us2)
         await guardian.round()
         expect(RouteGuard.allows(.claude) && guardian.pending.isEmpty, "us2 known for the steps below")
+        // 7b. The usual answer is a known address, but another answer (IPv6, the other host) comes
+        //     from one Cooldown has never seen: Cooldown cannot tell it is the same server, so it
+        //     holds and asks, once.
+        let us5 = RouteExit(ip: "2001:db8::5", country: "US", colo: "ORD")
+        answers[.anthropic] = RouteTrace(direct: us2, answers: [us2, us5])
+        await guardian.round()
+        expect(!RouteGuard.allows(.claude) && guardian.pending["anthropic|\(us5.ip)"] != nil && guardian.pending["anthropic|\(us2.ip)"] == nil,
+               "a new address in a fallback answer: held and asked about that address alone")
+        await guardian.round()
+        expect(guardian.pending.count == 1, "fallback address: asked once")
+        guardian.answerExit(.remember, key: guardian.pendingKey)
+        await guardian.round()
+        expect(RouteGuard.allows(.claude) && guardian.pending.isEmpty && Settings.guardExits["anthropic"]?[us5.ip] != nil,
+               "fallback address remembered: allowed, not asked again")
+        // A refused address in a fallback answer stops work at once, whatever the usual answer says.
+        Settings.guardRefused = [us4.ip]
+        answers[.anthropic] = RouteTrace(direct: RouteGuard.worst([us2, us4], forbidden: Settings.guardForbidden, refused: [us4.ip]), answers: [us2, us4])
+        await guardian.round()
+        expect(!RouteGuard.allows(.claude), "a refused address in a fallback answer: held")
+        Settings.guardRefused = []
+        answers[.anthropic] = direct(us2)
+        await guardian.round()
+        expect(RouteGuard.allows(.claude) && guardian.pending.isEmpty, "back to the usual address")
 
         // 8. A reading too old counts for nothing.
         if var old = RouteGuard.state.get(.openai) {

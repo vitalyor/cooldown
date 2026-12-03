@@ -256,6 +256,7 @@
 "Mac не в сети" = "Le Mac est hors ligne";
 "Mac не в сети. Выполнится, когда он проснётся." = "Le Mac est hors ligne. Ce sera fait à son réveil.";
 "Mac не на связи — то, что ждёт сброса лимита, не продолжится, пока он не вернётся" = "Le Mac est hors ligne — ce qui attend la réinitialisation de la limite ne reprendra pas tant qu’il n’est pas revenu";
+"Mac не на связи: журнал не отправлен." = "Le Mac n’est pas connecté : le journal n’a pas été envoyé.";
 "Mac пока не ответил. Ответ придёт уведомлением." = "Le Mac n’a pas encore répondu. La réponse arrivera en notification.";
 "Mac уходит в сон" = "Le Mac se met en veille";
 "VPN не работает — работа остановлена" = "Le VPN ne fonctionne pas — travail arrêté";
@@ -492,6 +493,8 @@
 "Ждёт разблокировки Mac" = "En attente du déverrouillage du Mac";
 "Ждёт сброса лимита" = "Attend la réinitialisation";
 "Журнал доставки" = "Journal de livraison";
+"Журнал не дошёл до Mac. Попробуйте ещё раз." = "Le journal n’est pas arrivé sur le Mac. Réessayez.";
+"Журнал отправлен на Mac." = "Journal envoyé au Mac.";
 "Журналы доставки: Mac и iPhone" = "Journaux de livraison : Mac et iPhone";
 "За 10 минут до сброса лимита %@." = "10 minutes avant la réinitialisation de la limite de %@.";
 "За 15 минут до того, как кэш большой сессии остынет, карточка предложит его продлить. Иначе при возвращении Claude прочитает весь контекст заново, а это в десятки раз дороже короткого сообщения. Нужны хуки." = "15 minutes avant que le cache d’une grosse session refroidisse, une carte propose de le garder au chaud. Sinon, à votre retour, Claude relit tout le contexte, ce qui coûte des dizaines de fois un message court. Nécessite les hooks.";
@@ -552,6 +555,7 @@
 "Защита VPN" = "Protection VPN";
 "Защита VPN выключена" = "Protection VPN désactivée";
 "Защита VPN выключена на время" = "Protection VPN coupée pour le moment";
+"Защита VPN на паузе: маршрут не проверяется." = "Protection VPN en pause : l’itinéraire n’est pas vérifié.";
 "Защита VPN сейчас не пускает запросы к Claude" = "La protection VPN bloque pour l’instant les requêtes vers Claude";
 "Защита VPN сейчас не пускает запросы к Codex" = "La protection VPN bloque pour l’instant les requêtes vers Codex";
 "Защита VPN: %@" = "Protection VPN : %@";
@@ -812,10 +816,12 @@
 "Новые версии с GitHub" = "Nouvelles versions depuis GitHub";
 "Новые входные" = "Nouvelle entrée";
 "Новый адрес %@ %@ — это ваш VPN? Ответьте здесь." = "Nouvelle adresse %@ %@ — est-ce votre VPN ? Répondez ici.";
+"Новый адрес VPN: это ваш?" = "Nouvelle adresse VPN : est-ce la vôtre ?";
 "Новый адрес выхода" = "Nouvelle adresse de sortie";
 "Новый адрес выхода: ждёт вашего ответа" = "Nouvelle adresse de sortie : en attente de votre réponse";
 "Новый адрес — пауза до ответа" = "Nouvelle adresse — pause jusqu’à la réponse";
 "Новый код" = "Nouveau code";
+"Новых записей нет: всё уже на Mac." = "Aucune nouvelle entrée : tout est déjà sur le Mac.";
 "Ночная смена? Не забудьте про воду и плечи." = "Service de nuit ? Pensez à boire de l’eau et à vos épaules.";
 "Ночью без карточек и баннеров; утром — сводка." = "La nuit, ni cartes ni bannières ; le matin, un bilan.";
 "Ночью код пишется легко, а читается утром тяжело." = "La nuit, le code s’écrit facilement ; le matin, il se relit difficilement.";
@@ -1185,6 +1191,7 @@
 "Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час." = "La session est fermée ou a commencé avant que Cooldown puisse la garder au chaud. Écrivez-y quelque chose et le cache vivra une heure de plus.";
 "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час." = "La session n’a pas répondu. Si vous en avez encore besoin, écrivez-y quelque chose et le cache vivra une heure de plus.";
 "Сессия остановлена лимитом. Cooldown продолжит её, как только лимит восстановится." = "La session a été arrêtée par la limite. Cooldown la reprendra dès que la limite sera réinitialisée.";
+"Сессия ответила ошибкой. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час." = "La session a répondu par une erreur. Si vous en avez encore besoin, écrivez-y quelque chose et le cache tiendra une heure de plus.";
 "Сессия сейчас работает. Если её остановит лимит, Cooldown дождётся сброса и продолжит." = "La session tourne. Si la limite l’arrête, Cooldown attendra la réinitialisation et la reprendra.";
 "Сканировать QR-код" = "Scanner le QR code";
 "Скачивать и ставить" = "Télécharger et installer";

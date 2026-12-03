@@ -1570,5 +1570,12 @@
  "Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час.": "The session is closed or started before Cooldown could keep it warm. Write anything in it and the cache lives another hour.",
  "Хорошо, пусть остынет.": "OK, letting it cool.",
  "Чтобы продлить, напишите в сессию что-нибудь до %@.": "To keep it warm, write anything in the session before %@.",
- "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "The session did not answer. If you still need it, write anything in it and the cache lives another hour."
+ "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "The session did not answer. If you still need it, write anything in it and the cache lives another hour.",
+ "Новый адрес VPN: это ваш?": "New VPN address: is it yours?",
+ "Защита VPN на паузе: маршрут не проверяется.": "VPN guard is paused: the route is not checked.",
+ "Сессия ответила ошибкой. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "The session answered with an error. If you still need it, write anything in it and the cache lives another hour.",
+ "Mac не на связи: журнал не отправлен.": "The Mac is not connected: the log was not sent.",
+ "Новых записей нет: всё уже на Mac.": "No new entries: everything is on the Mac already.",
+ "Журнал отправлен на Mac.": "Log sent to the Mac.",
+ "Журнал не дошёл до Mac. Попробуйте ещё раз.": "The log did not reach the Mac. Try again."
 }

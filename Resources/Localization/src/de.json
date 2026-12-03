@@ -1570,5 +1570,12 @@
  "Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час.": "Die Sitzung ist geschlossen oder begann, bevor Cooldown sie warm halten konnte. Schreiben Sie etwas hinein, dann hält der Cache eine weitere Stunde.",
  "Хорошо, пусть остынет.": "Gut, er kühlt ab.",
  "Чтобы продлить, напишите в сессию что-нибудь до %@.": "Zum Warmhalten schreiben Sie vor %@ etwas in die Sitzung.",
- "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "Die Sitzung hat nicht geantwortet. Wenn Sie sie noch brauchen, schreiben Sie etwas hinein, dann hält der Cache eine weitere Stunde."
+ "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "Die Sitzung hat nicht geantwortet. Wenn Sie sie noch brauchen, schreiben Sie etwas hinein, dann hält der Cache eine weitere Stunde.",
+ "Новый адрес VPN: это ваш?": "Neue VPN-Adresse: Ist das Ihre?",
+ "Защита VPN на паузе: маршрут не проверяется.": "VPN-Schutz pausiert: Die Route wird nicht geprüft.",
+ "Сессия ответила ошибкой. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "Die Sitzung hat mit einem Fehler geantwortet. Wenn Sie sie noch brauchen, schreiben Sie etwas hinein – der Cache bleibt eine weitere Stunde.",
+ "Mac не на связи: журнал не отправлен.": "Der Mac ist nicht verbunden: Das Protokoll wurde nicht gesendet.",
+ "Новых записей нет: всё уже на Mac.": "Keine neuen Einträge: Alles ist schon auf dem Mac.",
+ "Журнал отправлен на Mac.": "Protokoll an den Mac gesendet.",
+ "Журнал не дошёл до Mac. Попробуйте ещё раз.": "Das Protokoll hat den Mac nicht erreicht. Versuchen Sie es erneut."
 }

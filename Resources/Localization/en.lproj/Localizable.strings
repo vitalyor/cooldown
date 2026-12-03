@@ -256,6 +256,7 @@
 "Mac не в сети" = "The Mac is offline";
 "Mac не в сети. Выполнится, когда он проснётся." = "The Mac is offline. This will run when it wakes up.";
 "Mac не на связи — то, что ждёт сброса лимита, не продолжится, пока он не вернётся" = "The Mac is offline — what waits for the limit to reset won’t continue until it’s back";
+"Mac не на связи: журнал не отправлен." = "The Mac is not connected: the log was not sent.";
 "Mac пока не ответил. Ответ придёт уведомлением." = "The Mac hasn’t answered yet. The answer will come as a notification.";
 "Mac уходит в сон" = "The Mac is going to sleep";
 "VPN не работает — работа остановлена" = "VPN is down — work stopped";
@@ -492,6 +493,8 @@
 "Ждёт разблокировки Mac" = "Waiting for the Mac to be unlocked";
 "Ждёт сброса лимита" = "Waiting for the limit reset";
 "Журнал доставки" = "Delivery log";
+"Журнал не дошёл до Mac. Попробуйте ещё раз." = "The log did not reach the Mac. Try again.";
+"Журнал отправлен на Mac." = "Log sent to the Mac.";
 "Журналы доставки: Mac и iPhone" = "Delivery logs: Mac and iPhone";
 "За 10 минут до сброса лимита %@." = "10 minutes before the %@ limit resets.";
 "За 15 минут до того, как кэш большой сессии остынет, карточка предложит его продлить. Иначе при возвращении Claude прочитает весь контекст заново, а это в десятки раз дороже короткого сообщения. Нужны хуки." = "15 minutes before a big session’s cache goes cold, a card offers to keep it warm. Otherwise, when you come back, Claude reads the whole context again, which costs dozens of times more than a short message. Needs the hooks.";
@@ -552,6 +555,7 @@
 "Защита VPN" = "VPN Guard";
 "Защита VPN выключена" = "VPN guard is off";
 "Защита VPN выключена на время" = "VPN guard is off for now";
+"Защита VPN на паузе: маршрут не проверяется." = "VPN guard is paused: the route is not checked.";
 "Защита VPN сейчас не пускает запросы к Claude" = "The VPN guard is not letting requests to Claude through right now";
 "Защита VPN сейчас не пускает запросы к Codex" = "The VPN guard is not letting requests to Codex through right now";
 "Защита VPN: %@" = "VPN guard: %@";
@@ -812,10 +816,12 @@
 "Новые версии с GitHub" = "New versions from GitHub";
 "Новые входные" = "Fresh input";
 "Новый адрес %@ %@ — это ваш VPN? Ответьте здесь." = "New address %@ %@ — is it your VPN? Answer here.";
+"Новый адрес VPN: это ваш?" = "New VPN address: is it yours?";
 "Новый адрес выхода" = "New exit address";
 "Новый адрес выхода: ждёт вашего ответа" = "New exit address: waiting for your answer";
 "Новый адрес — пауза до ответа" = "New address — pause until answered";
 "Новый код" = "New Code";
+"Новых записей нет: всё уже на Mac." = "No new entries: everything is on the Mac already.";
 "Ночная смена? Не забудьте про воду и плечи." = "Night shift? Don't forget water and your shoulders.";
 "Ночью без карточек и баннеров; утром — сводка." = "No cards or banners at night; a summary in the morning.";
 "Ночью код пишется легко, а читается утром тяжело." = "Code is easy to write at night and hard to read in the morning.";
@@ -1185,6 +1191,7 @@
 "Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час." = "The session is closed or started before Cooldown could keep it warm. Write anything in it and the cache lives another hour.";
 "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час." = "The session did not answer. If you still need it, write anything in it and the cache lives another hour.";
 "Сессия остановлена лимитом. Cooldown продолжит её, как только лимит восстановится." = "The session was stopped by the limit. Cooldown will continue it as soon as the limit resets.";
+"Сессия ответила ошибкой. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час." = "The session answered with an error. If you still need it, write anything in it and the cache lives another hour.";
 "Сессия сейчас работает. Если её остановит лимит, Cooldown дождётся сброса и продолжит." = "The session is running. If the limit stops it, Cooldown will wait for the reset and continue.";
 "Сканировать QR-код" = "Scan QR Code";
 "Скачивать и ставить" = "Download and install";

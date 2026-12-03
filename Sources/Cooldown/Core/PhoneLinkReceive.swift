@@ -217,8 +217,12 @@ extension PhoneLink {
         // route is fine. "Still wrong" is no success: "held", so the phone does not say "Done".
         if case .guardCheck = action {
             note(phone, action.title, provider: provider)
+            // Paused: nothing is checked, and "the route is fine" would be made up.
+            if Settings.guardPaused(Date()) {
+                return LinkResult(cmd: cmd.id, code: "ok", text: L("Защита VPN на паузе: маршрут не проверяется."))
+            }
             await RouteGuard.shared.checkNow()
-            let held = !RouteGuard.shared.blocked.isEmpty || !Freezer.shared.frozen.isEmpty
+            let held = !RouteGuard.shared.blocked.isEmpty
             return LinkResult(cmd: cmd.id, code: held ? "held" : "ok", text: held
                               ? L("Маршрут всё ещё неправильный: агенты на паузе.") : L("Маршрут в порядке."))
         }

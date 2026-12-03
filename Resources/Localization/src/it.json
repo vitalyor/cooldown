@@ -1570,5 +1570,12 @@
  "Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час.": "La sessione è chiusa o è iniziata prima che Cooldown potesse mantenerla. Scrivi qualcosa e la cache durerà un’altra ora.",
  "Хорошо, пусть остынет.": "Va bene, si raffredderà.",
  "Чтобы продлить, напишите в сессию что-нибудь до %@.": "Per mantenerla, scrivi qualcosa nella sessione prima delle %@.",
- "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "La sessione non ha risposto. Se ti serve ancora, scrivi qualcosa e la cache durerà un’altra ora."
+ "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "La sessione non ha risposto. Se ti serve ancora, scrivi qualcosa e la cache durerà un’altra ora.",
+ "Новый адрес VPN: это ваш?": "Nuovo indirizzo VPN: è il tuo?",
+ "Защита VPN на паузе: маршрут не проверяется.": "Protezione VPN in pausa: il percorso non viene controllato.",
+ "Сессия ответила ошибкой. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "La sessione ha risposto con un errore. Se ti serve ancora, scrivici qualcosa e la cache durerà un’altra ora.",
+ "Mac не на связи: журнал не отправлен.": "Il Mac non è connesso: il registro non è stato inviato.",
+ "Новых записей нет: всё уже на Mac.": "Nessuna voce nuova: è già tutto sul Mac.",
+ "Журнал отправлен на Mac.": "Registro inviato al Mac.",
+ "Журнал не дошёл до Mac. Попробуйте ещё раз.": "Il registro non è arrivato al Mac. Riprova."
 }
