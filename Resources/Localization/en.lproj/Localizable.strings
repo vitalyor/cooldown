@@ -144,6 +144,7 @@
 "Claude просит ответа" = "Claude is asking for an answer";
 "Claude просит разрешение" = "Claude asks for permission";
 "Claude просит разрешение: %@" = "Claude asks for permission: %@";
+"Claude прочитал контекст заново (%@ тыс. токенов). Такое бывает после обновления Claude Code или смены модели." = "Claude read the context again (%@k tokens). This happens after a Claude Code update or a model change.";
 "Claude спрашивает" = "Claude asks";
 "Claude хочет выполнить команду" = "Claude wants to run a command";
 "Claude хочет изменить файл" = "Claude wants to change a file";
@@ -283,11 +284,13 @@
 "«%@» через %@. Подключение заменит текущую пару, если она есть." = "“%@” via %@. Connecting will replace the current pairing, if any.";
 "«%@» — около %@ недели %@" = "“%@” — about %@ of the week %@";
 "«%@» — после разблокировки" = "“%@” — after unlock";
+"«%@»: кэш остынет в %@" = "“%@”: cache goes cold at %@";
 "«%@»: около %@ недельного лимита" = "“%@”: about %@ of the weekly limit";
 "«%@»: попытки закончились" = "“%@”: attempts used up";
 "«%@»: работа не закончена, но новых шагов нет. Возможно, стоит заглянуть." = "“%@”: the work isn't finished, but there are no new steps. Maybe worth a look.";
 "«Настройки → Обновления»." = "Settings → Updates.";
 "«Настройки → Основные → Готовность» → «Исправить»." = "Settings → General → Readiness → “Fix”.";
+"«Продлить» отправит в сессию одно короткое «ok»: кэш проживёт ещё час." = "“Keep warm” sends one short “ok” into the session: the cache lives another hour.";
 "«Рефакторинг парсера» продолжится автоматически в %@." = "“Parser refactoring” will continue automatically at %@.";
 "«Рефакторинг парсера»: Codex спрашивает разрешение выполнить команду." = "“Parser refactoring”: Codex asks for permission to run a command.";
 "«Рефакторинг парсера»: лимит восстановился, продолжение отправлено." = "“Parser refactoring”: the limit reset, the continuation was sent.";
@@ -491,6 +494,7 @@
 "Журнал доставки" = "Delivery log";
 "Журналы доставки: Mac и iPhone" = "Delivery logs: Mac and iPhone";
 "За 10 минут до сброса лимита %@." = "10 minutes before the %@ limit resets.";
+"За 15 минут до того, как кэш большой сессии остынет, карточка предложит его продлить. Иначе при возвращении Claude прочитает весь контекст заново, а это в десятки раз дороже короткого сообщения. Нужны хуки." = "15 minutes before a big session’s cache goes cold, a card offers to keep it warm. Otherwise, when you come back, Claude reads the whole context again, which costs dozens of times more than a short message. Needs the hooks.";
 "За минуту по шагам на выдуманных данных: лимит кончается, задача ждёт и продолжается. Ваши данные потом вернутся." = "A minute, step by step, on made-up data: the limit runs out, a task waits and continues. Your data comes back afterwards.";
 "За последние 30 дней сессий Claude Code на этом Mac не было." = "No Claude Code sessions on this Mac in the last 30 days.";
 "За последние семь дней работы Codex и Claude Code не было." = "There was no Codex or Claude Code work in the last seven days.";
@@ -608,7 +612,9 @@
 "Код устарел или уже использован. Нажмите на Mac «Новый код»." = "The code has expired or was already used. Click “New Code” on the Mac.";
 "Коды стран через пробел (RU — Россия, BY — Беларусь, CN — Китай). Маршрут через одну из них останавливает работу." = "Country codes separated by spaces (RU — Russia, BY — Belarus, CN — China). A route through any of them stops work.";
 "Команда устарела и не выполнена." = "The command was too old and wasn’t run.";
+"Контекст — %@ тыс. токенов. Если вернётесь к сессии после %@, Claude прочитает его заново целиком, а это в десятки раз дороже короткого сообщения." = "Context: %@k tokens. If you come back after %@, Claude reads it all again, which costs dozens of times more than a short message.";
 "Кончится" = "Runs out";
+"Кэш Claude скоро остынет" = "Claude’s cache goes cold soon";
 "Легче обычного: обычно к этому моменту %@, сейчас %@." = "Lighter than usual: usually %@ by this point, now %@.";
 "Лимит %@ восстановился" = "The %@ limit is back";
 "Лимит %@ восстановлен" = "%@ limit reset";
@@ -751,6 +757,7 @@
 "Не удалось подтвердить, что продолжение дошло. Проверьте диалог — сам я туда больше не отправлю." = "Couldn't confirm the continuation arrived. Check the conversation — I won't send anything there by myself again.";
 "Не удалось понять состояние сессии." = "Couldn't tell the session's state.";
 "Не удалось проверить маршрут к %@" = "Couldn’t check the route to %@";
+"Не удалось продлить" = "Couldn’t keep it warm";
 "Не удалось продолжить «%@»" = "Could not continue “%@”";
 "Не удалось прочитать историю диалога." = "Couldn't read the conversation's history.";
 "Не удалось прочитать экран /usage в Claude Code." = "Couldn't read the /usage screen in Claude Code.";
@@ -1019,6 +1026,7 @@
 "Потянитесь, разомните шею — агент подождёт." = "Stretch, roll your neck — the agent will wait.";
 "Правила безопасности" = "Safety rules";
 "Правый клик по значку" = "Right-click the icon";
+"Предупреждать, что кэш остынет" = "Warn before the cache goes cold";
 "При 5% придёт второе уведомление. На нуле Codex останавливается, а задача переходит в «Ждёт сброса лимита». Ваш Mac можно оставить в покое." = "At 5% a second notification arrives. At zero Codex stops and the task moves to “Waiting for the limit reset”. You can leave your Mac alone.";
 "При таком темпе 5 часов закончатся раньше сброса в %@." = "At this pace the 5 hours will run out before the reset at %@.";
 "При таком темпе 5 часов закончатся раньше сброса в %@. Сейчас осталось %@." = "At this pace the 5 hours will run out before the reset at %@. %@ is left now.";
@@ -1069,6 +1077,9 @@
 "Программа claude" = "claude program";
 "Программа codex" = "codex program";
 "Программа, хуки и автопродолжение" = "Program, hooks and auto-continue";
+"Продлеваю: кэш проживёт ещё час." = "Keeping it warm: the cache lives another hour.";
+"Продление не попало в кэш" = "Keeping warm missed the cache";
+"Продлить" = "Keep warm";
 "Продолжай с того места, где остановился." = "Continue from where you stopped.";
 "Продолжать автоматически" = "Continue automatically";
 "Продолжать только эту задачу. Cooldown может открыть её диалог в Codex. Отправленное не отзывается, разрешения не выдаются за вас." = "Continue only this task. Cooldown may open its conversation in Codex. What's sent can't be taken back; nothing is approved for you.";
@@ -1102,6 +1113,7 @@
 "Пульт для ИИ-агентов на вашем Mac: лимиты, карточки с кнопками, задачи и Live Activity." = "A remote for the AI agents on your Mac: limits, cards with buttons, tasks and Live Activities.";
 "Пустой ответ не отправлен." = "An empty reply wasn’t sent.";
 "Пустой ответ." = "Empty answer.";
+"Пусть остынет" = "Let it cool";
 "Пятичасовое окно начнётся с первым запросом." = "The five-hour window starts with your next request.";
 "Работа на паузе" = "Work is paused";
 "Работа на паузе, пока вы не ответите ниже." = "Work is paused until you answer below.";
@@ -1169,6 +1181,9 @@
 "Сессию кто-то открыл, подождём минуту." = "Someone opened the session; waiting a minute.";
 "Сессия %@" = "Session %@";
 "Сессия закончила работу сама, продолжать нечего." = "The session finished by itself — nothing to continue.";
+"Сессия закрыта или началась до того, как Cooldown смог её продлевать." = "The session is closed or started before Cooldown could keep it warm.";
+"Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час." = "The session is closed or started before Cooldown could keep it warm. Write anything in it and the cache lives another hour.";
+"Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час." = "The session did not answer. If you still need it, write anything in it and the cache lives another hour.";
 "Сессия остановлена лимитом. Cooldown продолжит её, как только лимит восстановится." = "The session was stopped by the limit. Cooldown will continue it as soon as the limit resets.";
 "Сессия сейчас работает. Если её остановит лимит, Cooldown дождётся сброса и продолжит." = "The session is running. If the limit stops it, Cooldown will wait for the reset and continue.";
 "Сканировать QR-код" = "Scan QR Code";
@@ -1289,6 +1304,7 @@
 "Хороший запал. Главное — не выдохнуться раньше лимита." = "Great energy. Just don't run out before the limit does.";
 "Хороший момент перечитать, что уже сделано." = "A good moment to reread what's done.";
 "Хороший ритм. Вы с агентом — отличная команда." = "Nice rhythm. You and the agent make a great team.";
+"Хорошо, пусть остынет." = "OK, letting it cool.";
 "Хук держит ваше сообщение, пока Cooldown проверяет маршрут (обычно меньше секунды), и останавливает агента между шагами, если VPN отвалился посреди работы. Если Cooldown закрыт, хук проверяет маршрут сам." = "The hook holds your message while Cooldown checks the route (usually under a second), and stops the agent between steps if the VPN drops mid-task. If Cooldown is closed, the hook checks the route itself.";
 "Хук защиты" = "Guard hook";
 "Хуки" = "Hooks";
@@ -1323,6 +1339,7 @@
 "Что уже работает, запуск и частота проверок" = "What already works, launch and check frequency";
 "Чтобы видеть чаты Claude, нужен «Универсальный доступ» для Cooldown (Настройки → Готовность)." = "To see Claude chats, Cooldown needs Accessibility permission (Settings → Readiness).";
 "Чтобы недельного лимита хватило до сброса %@, в день можно около %@. Завтра стоит полегче." = "For the weekly limit to last until the reset %@, about %@ a day is fine. Go easier tomorrow.";
+"Чтобы продлить, напишите в сессию что-нибудь до %@." = "To keep it warm, write anything in the session before %@.";
 "Чтобы хватило до сброса, в день можно около %@." = "To last until the reset, about %@ a day is fine.";
 "Чтобы хватило до сброса: до %@ в день" = "To last until the reset: up to %@ a day";
 "Чуть сбавьте обороты — или запланируйте паузу." = "Ease off a little — or plan a pause.";

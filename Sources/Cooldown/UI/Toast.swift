@@ -325,6 +325,14 @@ final class ToastController: ObservableObject {
             RouteGuard.shared.pause(nil)
         case .timeZoneSnooze(let seconds):
             RouteGuard.shared.snoozeTimeZone(seconds)
+        case .keepWarm(let session):
+            if !ClaudeCacheWatch.shared.extend(session) {
+                show(ToastContent(key: "cache-gone-\(session)", kind: .info, provider: .claude, title: L("Не удалось продлить"),
+                                  body: L("Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час."),
+                                  life: .auto(15)))
+            }
+        case .letCool(let session):
+            ClaudeCacheWatch.shared.letCool(session)
         case .restartAgent(let provider):
             Task {
                 let text = await AgentRestart.shared.restart(provider, whenFree: true, from: "Mac")
@@ -560,6 +568,10 @@ enum CardSamples {
                                     + L("%@: %@ → %@, %@", "Codex", L("США-1"), "198.51.100.7", country) + "\n"
                                     + L("Работа на паузе, пока вы не ответите. Это ваш VPN?"),
                                 actions: [.guardExit(.remember, "x"), .guardExit(.once, "x"), .guardExit(.refuse, "x")], life: .sticky, closable: false)
+        case "cache":
+            // A fixed time: the picture must not tell when it was made.
+            let sent = Calendar.current.date(bySettingHour: 13, minute: 55, second: 0, of: Date()) ?? Date()
+            return ClaudeCacheWatch.card(id: "sample", title: "Cooldown", cache: .init(context: 186_000, ttl: 3600, sent: sent, read: 0, written: 0), canExtend: true) // l10n:skip
         case "paused":
             return ToastContent(key: "route-paused", kind: .info, provider: nil, title: L("Защита VPN выключена"),
                                 // A fixed time: the picture must not tell when (and so where) it was made.

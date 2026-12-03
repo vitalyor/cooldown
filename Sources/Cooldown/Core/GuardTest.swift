@@ -562,6 +562,39 @@ enum GuardTest {
             expect(same(json(url), before), "\(agent): removing the guard restores the file exactly")
             expect(AgentHooks.guardStatus(agent) == .off, "\(agent): guard hook gone")
         }
+        // The hook behind "Продлить" (keeping a session's cache warm): its own Stop entry, in the
+        // background with a wake-up, once however often installed; removing it restores the file.
+        if let claude = files[.claude] {
+            let before = json(claude)
+            do {
+                try AgentHooks.installKeep()
+                try AgentHooks.installKeep()
+                let keep = groups(json(claude), "Stop").filter {
+                    ((($0["hooks"] as? [[String: Any]]) ?? []).contains { ($0["command"] as? String)?.contains(AgentHooks.keepMarker) == true })
+                }
+                let handler = (keep.first?["hooks"] as? [[String: Any]])?.first
+                expect(keep.count == 1 && handler?["asyncRewake"] as? Bool == true && handler?["async"] as? Bool == true,
+                       "claude: one keep-warm hook, in the background with a wake-up")
+                expect(AgentHooks.keepStatus() != .off && AgentHooks.status(.claude) == AgentHooks.status(.claude), "claude: keep-warm hook seen")
+                try AgentHooks.uninstallKeep()
+                expect(same(json(claude), before) && AgentHooks.keepStatus() == .off, "claude: removing the keep-warm hook restores the file exactly")
+            } catch {
+                failures.append("claude keep-warm hook: \(error)")
+            }
+            // The script itself: valid shell, and it leaves at once outside an interactive session.
+            let check = Process()
+            check.executableURL = URL(fileURLWithPath: "/bin/sh")
+            check.arguments = ["-n", AgentHooks.keepScript.path]
+            try? check.run(); check.waitUntilExit()
+            expect(check.terminationStatus == 0, "keep-warm script: valid shell")
+            let quick = Process()
+            quick.executableURL = AgentHooks.keepScript
+            quick.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin", "CLAUDE_CODE_SESSION_ATTENDED": "0"]
+            quick.standardInput = FileHandle.nullDevice
+            let started = Date()
+            try? quick.run(); quick.waitUntilExit()
+            expect(quick.terminationStatus == 0 && Date().timeIntervalSince(started) < 2, "keep-warm script: claude -p is never kept waiting")
+        }
         // Cooldown's own hooks in Codex with another tool's after them: turning them off leaves a
         // do-nothing entry in place (Codex trusts by position), turning them on reuses that place.
         let codex = files[.codex]!

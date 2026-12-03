@@ -400,9 +400,16 @@ enum AgentHooks {
 
     static func installGuard(_ agent: Agent) throws {
         try writeGuardScript()
+        try installOwn(agent, plan: guardPlan(agent), mine: isGuard)
+    }
+
+    /// Hooks of one of Cooldown's own features (the guard, keeping a cache warm), told apart by
+    /// their marker: brought up to date in place, or appended after everything already there.
+    private static func installOwn(_ agent: Agent, plan: [(event: String, handler: [String: Any])],
+                                   mine isGuard: ([String: Any]) -> Bool) throws {
         var root = try read(agent)
         var hooks = root["hooks"] as? [String: Any] ?? [:]
-        for item in guardPlan(agent) {
+        for item in plan {
             var groups = hooks[item.event] as? [[String: Any]] ?? []
             if let index = groups.firstIndex(where: { (($0["hooks"] as? [[String: Any]]) ?? []).contains(where: isGuard) }) {
                 var group = groups[index]
@@ -418,7 +425,9 @@ enum AgentHooks {
         try write(agent, root)
     }
 
-    static func uninstallGuard(_ agent: Agent) throws {
+    static func uninstallGuard(_ agent: Agent) throws { try uninstallOwn(agent, mine: isGuard) }
+
+    private static func uninstallOwn(_ agent: Agent, mine isGuard: ([String: Any]) -> Bool) throws {
         var root = try read(agent)
         guard var hooks = root["hooks"] as? [String: Any] else { return }
         var changed = false
@@ -446,6 +455,88 @@ enum AgentHooks {
         root["hooks"] = hooks
         try write(agent, root)
     }
+
+    // MARK: Keeping a Claude Code session's prompt cache warm
+
+    /// Claude Code keeps a session's context cached for an hour after its last request; past that,
+    /// the next message reads the whole context again at the price of a cache write (for 200k
+    /// tokens, about what forty short messages cost). This Stop hook waits quietly in the
+    /// background after each turn of an interactive session. When the person presses "Продлить"
+    /// on Cooldown's card, Cooldown leaves a file and the hook wakes the session once (Claude Code's
+    /// `asyncRewake`): the model answers "ok", that answer reads the context from the cache, and
+    /// the cache lives another hour. Nothing happens without the press.
+    static let keepMarker = "cooldown-keep"
+    static var keepScript: URL { directory.appendingPathComponent(keepMarker) }
+    static var keepDir: URL { Settings.appSupport.appendingPathComponent("keep", isDirectory: true) }
+    static let keepMessage = "Cooldown: the person asked to keep this session's prompt cache warm. Reply with the single word ok. Do not call any tools and do nothing else." // l10n:skip
+
+    /// Only an interactive session waits: `claude -p` keeps running until its background hooks
+    /// end, so there it leaves at once. One waiter per session (the newest turn's); it ends when
+    /// the session does, and after an hour and five minutes, when the cache is cold anyway.
+    private static var keepText: String { """
+    #!/bin/sh
+    # Cooldown: keeps a Claude Code session's prompt cache warm, only when you press "Продлить" on
+    # Cooldown's card. Waits in the background after a turn and wakes the session once on that press.
+    [ "$CLAUDE_CODE_SESSION_ATTENDED" = 1 ] || exit 0
+    umask 077
+    dir="$HOME/Library/Application Support/Cooldown/keep"
+    input=$(head -c 65536)
+    case "$input" in *'"cwd":"'"$HOME/Library/Application Support/Cooldown"*) exit 0;; esac
+    sid=$(printf '%s' "$input" | sed -n 's/.*"session_id" *: *"\\([A-Za-z0-9-]*\\)".*/\\1/p' | head -n 1)
+    [ -n "$sid" ] || exit 0
+    mkdir -p "$dir" 2>/dev/null || exit 0
+    parent=$PPID
+    echo "$$" > "$dir/$sid.pid"
+    # Ended with the session (its terminal closed): Cooldown must not think it still waits.
+    trap '[ "$(cat "$dir/$sid.pid" 2>/dev/null)" = "$$" ] && rm -f "$dir/$sid.pid"; exit 0' HUP INT TERM
+    rm -f "$dir/$sid.go"
+    i=0
+    while [ $i -lt 1300 ]; do
+      sleep 3
+      i=$((i + 1))
+      # A newer turn has its own waiter.
+      [ "$(cat "$dir/$sid.pid" 2>/dev/null)" = "$$" ] || exit 0
+      # The session ended.
+      if [ "$parent" -le 1 ] || ! kill -0 "$parent" 2>/dev/null; then rm -f "$dir/$sid.pid"; exit 0; fi
+      if [ -f "$dir/$sid.go" ]; then
+        rm -f "$dir/$sid.go" "$dir/$sid.pid"
+        printf '%s\\n' "\(keepMessage)"
+        exit 2
+      fi
+    done
+    rm -f "$dir/$sid.pid"
+    exit 0
+    """ }
+
+    static func writeKeepScript() throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+        if (try? String(contentsOf: keepScript, encoding: .utf8)) != keepText {
+            try keepText.write(to: keepScript, atomically: true, encoding: .utf8)
+        }
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: keepScript.path)
+    }
+
+    /// `async` as well: a Claude Code too old for `asyncRewake` then still runs it in the
+    /// background instead of waiting an hour for it. With Cooldown removed it does nothing.
+    private static var keepPlan: [(event: String, handler: [String: Any])] {
+        let command = "/bin/sh -c 'f=\"$HOME/Library/Application Support/Cooldown/hooks/\(keepMarker)\"; [ -x \"$f\" ] || exit 0; exec \"$f\"'"
+        return [("Stop", ["type": "command", "command": command, "async": true, "asyncRewake": true, "timeout": 3960])]
+    }
+
+    static func keepStatus() -> Status { status(.claude, mark: keepMarker) }
+
+    private static func isKeep(_ handler: [String: Any]) -> Bool {
+        (handler["command"] as? String)?.contains(keepMarker) == true
+    }
+
+    static func installKeep() throws {
+        try writeKeepScript()
+        try installOwn(.claude, plan: keepPlan, mine: isKeep)
+    }
+
+    static func uninstallKeep() throws { try uninstallOwn(.claude, mine: isKeep) }
 
     /// A copy of a settings file before Cooldown changes it; the newest three are kept (they hold
     /// the person's whole settings, secrets in `env` included, so they must not pile up).
@@ -595,10 +686,18 @@ final class HookEventReader {
         let info = claudeInfo(session, cwd: p["cwd"] as? String)
         let opener: AgentActivity.Opener = info.desktop ? .claudeApp : .none
         let activity = AgentActivity.shared
+        let cache = ClaudeCacheWatch.shared
+        // The "ok" turn that "Продлить" woke is Cooldown's, not the person's work: no "working", no
+        // "finished" card, only the cache's new time.
+        let ownWake = cache.isOwnWake(session)
         switch event {
         case "UserPromptSubmit":
+            guard !ownWake else { return }
+            cache.prompted(session)
             activity.started(.claude, key: session, title: info.title, source: .hook, at: time)
         case "Stop":
+            cache.stopped(session, title: info.title, transcript: p["transcript_path"] as? String, at: time)
+            guard !ownWake else { return }
             activity.finished(.claude, key: session, title: info.title, message: p["last_assistant_message"] as? String ?? "",
                               duration: nil, source: .hook, opener: opener, at: time,
                               project: p["cwd"] as? String, model: Self.lastModel(p["transcript_path"] as? String))
@@ -606,6 +705,7 @@ final class HookEventReader {
             let reason = (p["error"] as? String) ?? (p["error_message"] as? String) ?? (p["reason"] as? String) ?? ""
             activity.failed(.claude, key: session, title: info.title, reason: reason, opener: opener)
         case "SessionEnd":
+            cache.ended(session)
             activity.ended(.claude, key: session)
         case "Notification":
             let type = p["notification_type"] as? String ?? ""

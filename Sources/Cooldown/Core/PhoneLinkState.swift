@@ -199,6 +199,8 @@ extension PhoneLink {
             title = L("Работа на паузе: проверьте VPN")
         } else if key == "route-exit" {
             title = L("Это ваш VPN? Работа на паузе")
+        } else if key.hasPrefix("cache-") {
+            title = L("Кэш Claude скоро остынет")
         } else if key.hasPrefix("low-") {
             title = L("%@ скоро упрётся в лимит", "\(name)")
         } else if key.hasPrefix("out-") {
@@ -236,9 +238,13 @@ extension PhoneLink {
             case "choice:elicit:accept": title = L("Подтвердить")
             case "guardCheck": title = L("Проверить")
             case "guardPause": title = L("Выключить на час")
+            case _ where action.id.hasPrefix("keepWarm:"): title = L("Продлить")
+            case _ where action.id.hasPrefix("letCool:"): title = L("Пусть остынет")
             default: return nil // Custom answers belong only in the encrypted card.
             }
-            buttons.append(LiveState.Button(id: action.id, title: String(title.prefix(26)), primary: action.style == .primary,
+            // The session's id stays in the encrypted card; the Mac finds it from the card.
+            let id = action.id.hasPrefix("keepWarm:") ? "keepWarm" : action.id.hasPrefix("letCool:") ? "letCool" : action.id
+            buttons.append(LiveState.Button(id: id, title: String(title.prefix(26)), primary: action.style == .primary,
                                             destructive: action.style == .destructive, auth: action.auth))
         }
         return buttons
@@ -342,7 +348,8 @@ extension PhoneLink {
                 L("%@: снова можно в %@", "\(c.provider == "codex" ? "Codex" : "Claude")", "\(Format.clock(Date(timeIntervalSince1970: c.until)))")
             }) {
                 // A countdown is not news to ring about: only something to press makes a sound.
-                alert = LiveAlert(title: "Cooldown", body: body, sound: newItem == nil || (QuietHours.active && newItem?.kind != "attention") ? nil : Self.sound(for: newItem))
+                // A cache about to go cold (the only "info" with buttons) is said without a sound.
+                alert = LiveAlert(title: "Cooldown", body: body, sound: newItem == nil || newItem?.kind == "info" || (QuietHours.active && newItem?.kind != "attention") ? nil : Self.sound(for: newItem))
             } else if let w = live.working?.first {
                 // Only "at work": shown without a sound, it is not news by itself.
                 alert = LiveAlert(title: "Cooldown", body: L("%@ работает", Self.providerName(w.provider)))

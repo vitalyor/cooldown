@@ -674,6 +674,7 @@ private struct ClaudePane: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(SettingsKey.claudeUsageCLI) private var claudeUsageCLI = true
     @AppStorage(SettingsKey.watchClaudeWindow) private var watchClaudeWindow = true
+    @AppStorage(SettingsKey.cacheWarn) private var cacheWarn = true
     @AppStorage(SettingsKey.claudePath) private var claudePath = ""
     @State private var statusLine = ClaudeStatusLine.isInstalled
     @State private var mcp = CooldownMCP.isInstalled
@@ -712,6 +713,10 @@ private struct ClaudePane: View {
         } header: { Text("Claude Desktop") }
         Section {
             HookRow(agent: .claude)
+            OptionToggle(title: L("Предупреждать, что кэш остынет"),
+                         detail: L("За 15 минут до того, как кэш большой сессии остынет, карточка предложит его продлить. Иначе при возвращении Claude прочитает весь контекст заново, а это в десятки раз дороже короткого сообщения. Нужны хуки."),
+                         isOn: $cacheWarn)
+                .onChange(of: cacheWarn) { _, _ in Task { await ClaudeCacheWatch.syncHook() } }
             PathRow(label: L("Программа claude"), path: ClaudePaths.binary(override: claudePath)?.path, choose: {
                 if let path = chooseFile() { claudePath = path }
             })
@@ -971,6 +976,8 @@ private struct HookRow: View {
         } catch {
             self.error = error.localizedDescription
         }
+        // The cache hook goes in and out with Claude Code's hooks.
+        if agent == .claude { Task { await ClaudeCacheWatch.syncHook() } }
         refresh()
     }
 }

@@ -1553,5 +1553,22 @@
  "Отменено": "Cancelado",
  "Работа на паузе: проверьте VPN": "Trabajo en pausa: revisa la VPN",
  "Уже не актуально": "Ya no es relevante",
- "Это ваш VPN? Работа на паузе": "¿Es tu VPN? Trabajo en pausa"
+ "Это ваш VPN? Работа на паузе": "¿Es tu VPN? Trabajo en pausa",
+ "Claude прочитал контекст заново (%@ тыс. токенов). Такое бывает после обновления Claude Code или смены модели.": "Claude volvió a leer el contexto (%@ mil tokens). Pasa tras una actualización de Claude Code o un cambio de modelo.",
+ "«%@»: кэш остынет в %@": "«%@»: la caché se enfría a las %@",
+ "«Продлить» отправит в сессию одно короткое «ok»: кэш проживёт ещё час.": "«Mantener» envía un breve «ok» a la sesión: la caché dura otra hora.",
+ "За 15 минут до того, как кэш большой сессии остынет, карточка предложит его продлить. Иначе при возвращении Claude прочитает весь контекст заново, а это в десятки раз дороже короткого сообщения. Нужны хуки.": "15 minutos antes de que se enfríe la caché de una sesión grande, una tarjeta ofrece mantenerla. Si no, al volver, Claude lee todo el contexto de nuevo, lo que cuesta decenas de veces un mensaje corto. Requiere los hooks.",
+ "Контекст — %@ тыс. токенов. Если вернётесь к сессии после %@, Claude прочитает его заново целиком, а это в десятки раз дороже короткого сообщения.": "Contexto: %@ mil tokens. Si vuelves después de las %@, Claude lo leerá todo de nuevo, lo que cuesta decenas de veces un mensaje corto.",
+ "Кэш Claude скоро остынет": "La caché de Claude se enfriará pronto",
+ "Не удалось продлить": "No se pudo mantener",
+ "Предупреждать, что кэш остынет": "Avisar antes de que se enfríe la caché",
+ "Продлеваю: кэш проживёт ещё час.": "Manteniendo: la caché dura otra hora.",
+ "Продление не попало в кэш": "Mantener la caché falló",
+ "Продлить": "Mantener",
+ "Пусть остынет": "Dejar que se enfríe",
+ "Сессия закрыта или началась до того, как Cooldown смог её продлевать.": "La sesión está cerrada o empezó antes de que Cooldown pudiera mantenerla.",
+ "Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час.": "La sesión está cerrada o empezó antes de que Cooldown pudiera mantenerla. Escribe algo en ella y la caché durará otra hora.",
+ "Хорошо, пусть остынет.": "Vale, que se enfríe.",
+ "Чтобы продлить, напишите в сессию что-нибудь до %@.": "Para mantenerla, escribe algo en la sesión antes de las %@.",
+ "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "La sesión no respondió. Si aún la necesitas, escribe algo en ella y la caché durará otra hora."
 }

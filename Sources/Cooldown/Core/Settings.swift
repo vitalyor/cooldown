@@ -28,6 +28,7 @@ enum SettingsKey {
     static let guardEnabled = "guardEnabled"
     static let guardFreeze = "guardFreeze"
     static let guardHoldNew = "guardHoldNew"
+    static let cacheWarn = "cacheWarn"
     static let guardFreezeTerminal = "guardFreezeTerminal"
     static let guardOff = "guardOff"
     static let guardTimeZoneWarned = "guardTimeZoneWarned"
@@ -140,6 +141,8 @@ enum Settings {
     static var guardFreeze: Bool { bool(SettingsKey.guardFreeze, true) }
     /// A new exit address holds work until the person says it is theirs (off: work goes on, a card asks).
     static var guardHoldNew: Bool { bool(SettingsKey.guardHoldNew, true) }
+    /// A card before a big Claude Code session's prompt cache goes cold, with "Продлить".
+    static var cacheWarn: Bool { bool(SettingsKey.cacheWarn, true) }
     /// Command-line agents in a terminal paused too (off: their hooks hold messages instead).
     static var guardFreezeTerminal: Bool { bool(SettingsKey.guardFreezeTerminal, false) }
     /// Country-and-zone pairs a card was shown for (a VPN that moves between countries would bring

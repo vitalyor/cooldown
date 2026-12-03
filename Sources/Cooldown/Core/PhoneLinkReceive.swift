@@ -186,7 +186,11 @@ extension PhoneLink {
             }
             return await replyText(text, to: opener, cmd: cmd, phone: phone, key: key)
         }
-        guard let action = content.actions.first(where: { Self.actionID($0) == actionID }) else {
+        // The Lock Screen names "keepWarm" without the session (the Live Activity is not encrypted).
+        let general = ["keepWarm", "letCool"].contains(actionID)
+        guard let action = content.actions.first(where: {
+            Self.actionID($0) == actionID || (general && Self.actionID($0)?.hasPrefix(actionID + ":") == true)
+        }) else {
             return LinkResult(cmd: cmd.id, code: "stale", text: L("Уже не актуально."))
         }
         let typesIntoClaude: Bool
@@ -250,6 +254,14 @@ extension PhoneLink {
             case .timeZoneSnooze(let seconds):
                 RouteGuard.shared.snoozeTimeZone(seconds)
                 return LinkResult(cmd: cmd.id, code: "ok", text: L("Напомню позже."))
+            case .keepWarm(let session):
+                guard ClaudeCacheWatch.shared.extend(session) else {
+                    return LinkResult(cmd: cmd.id, code: "stale", text: L("Сессия закрыта или началась до того, как Cooldown смог её продлевать."))
+                }
+                return LinkResult(cmd: cmd.id, code: "ok", text: L("Продлеваю: кэш проживёт ещё час."))
+            case .letCool(let session):
+                ClaudeCacheWatch.shared.letCool(session)
+                return LinkResult(cmd: cmd.id, code: "ok", text: L("Хорошо, пусть остынет."))
             case .guardResume:
                 RouteGuard.shared.pause(nil)
                 return LinkResult(cmd: cmd.id, code: "ok", text: L("Защита снова включена."))

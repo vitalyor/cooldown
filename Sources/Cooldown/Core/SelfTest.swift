@@ -330,6 +330,32 @@ enum SelfTest {
         let exitItem = PhoneLink.liveItem(exitCard)
         expect(exitItem.buttons.map(\.id) == ["open"] && !"\(exitItem)".contains("203.0.113.9") && exitCard.closable == false,
                "new address: the Lock Screen only opens the app, the address never leaves the encrypted card")
+        // The cache card: when a session goes cold, from its transcript (one answer in several entries,
+        // a later answer that only read keeps the lifetime), and its buttons on the phone.
+        let transcript = [
+            #"{"type":"user","timestamp":"2026-12-03T10:00:00.000Z","message":{"role":"user","content":"hi"}}"#,
+            #"{"type":"assistant","timestamp":"2026-12-03T10:00:40.000Z","message":{"id":"m1","usage":{"input_tokens":2,"cache_read_input_tokens":150000,"cache_creation_input_tokens":30000,"cache_creation":{"ephemeral_1h_input_tokens":30000},"output_tokens":100}}}"#,
+            #"{"type":"assistant","timestamp":"2026-12-03T10:01:30.000Z","message":{"id":"m1","usage":{"input_tokens":2,"cache_read_input_tokens":150000,"cache_creation_input_tokens":30000,"cache_creation":{"ephemeral_1h_input_tokens":30000},"output_tokens":400}}}"#,
+            #"{"type":"assistant","isSidechain":true,"timestamp":"2026-12-03T10:05:00.000Z","message":{"id":"s1","usage":{"input_tokens":2,"cache_read_input_tokens":9,"cache_creation_input_tokens":0,"output_tokens":1}}}"#,
+        ].joined(separator: "\n") // l10n:skip
+        let cache = ClaudeCacheWatch.parse(transcript)
+        expect(cache?.ttl == 3600 && cache?.context == 180_402 && cache?.sent == Date(timeIntervalSince1970: 1_796_292_000)
+               && cache?.read == 150_000, "cache: lifetime, size and the moment the request went out, from the transcript")
+        if let cache {
+            expect(ClaudeCacheWatch.worthAsking(cache), "cache: a big one-hour session is worth a card")
+            var small = cache; small.context = 20_000
+            var short = cache; short.ttl = 300
+            expect(!ClaudeCacheWatch.worthAsking(small) && !ClaudeCacheWatch.worthAsking(short), "cache: small or five-minute ones are not")
+            let card = ClaudeCacheWatch.card(id: "abc", title: "T", cache: cache, canExtend: true) // l10n:skip
+            let linked = PhoneLink.card(card)
+            let item = PhoneLink.liveItem(linked)
+            expect(linked.actions.map(\.id) == ["keepWarm:abc", "letCool:abc"] && item.buttons.map(\.id) == ["keepWarm", "letCool"]
+                   && !"\(item)".contains("abc"), "cache card: the session stays in the encrypted card, the Lock Screen gets plain buttons")
+            expect(ClaudeCacheWatch.card(id: "abc", title: "T", cache: cache, canExtend: false).actions == [.letCool("abc")], // l10n:skip
+                   "cache card: no «Продлить» where no hook waits") // l10n:skip
+        }
+        expect(ClaudeCacheWatch.newEnough("2.1.303") && ClaudeCacheWatch.newEnough("2.2.0") && !ClaudeCacheWatch.newEnough("2.1.299")
+               && !ClaudeCacheWatch.newEnough("1.9.400"), "cache hook: only for a Claude Code that runs it in the background")
         let long = ToastContent(key: "finished-codex:x", kind: .finished, provider: .codex, title: "T", body: String(repeating: "ж", count: 5000)) // l10n:skip
         // A turn still open in a Codex session file is found with its own start time; an ended one is not.
         let openNow = Date()

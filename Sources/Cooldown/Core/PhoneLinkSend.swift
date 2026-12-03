@@ -227,6 +227,8 @@ extension PhoneLink {
         // At the Mac the card is already on screen. No notification and no Live Activity unless
         // the person explicitly asked for pushes at the Mac ("phoneAlways" includes it in `away`).
         guard away else { return .none }
+        // A cache going cold at night is not worth waking anyone for.
+        if key.hasPrefix("cache-"), QuietHours.active { return .none }
         // Things to press: on the Lock Screen in the Live Activity, not as one more notification.
         if Self.liveButtons(card) != nil, Settings.phoneLive, phoneHasLive { return .live }
         // Reference, not news: numbers, summaries and the Mac's own business stay in the app.
@@ -237,6 +239,8 @@ extension PhoneLink {
         // A nearly spent limit while you are away is worth a normal alert (20 % and 5 % alike),
         // never a time-sensitive one: nothing waits for an answer.
         if key.hasPrefix("low-") { return QuietHours.active ? .alert(sound: false, level: "passive") : .alert(sound: true, level: "active") }
+        // A cache about to go cold: worth seeing within the quarter hour, never worth a sound.
+        if key.hasPrefix("cache-") { return .alert(sound: false, level: "active") }
         // "Waits for the reset": the Live Activity counts that down already.
         if content.kind == .waiting { return .none }
         // Night: only an agent that needs an answer is worth waking for.
@@ -343,6 +347,8 @@ extension PhoneLink {
         case .guardCheck: return "guardCheck"
         case .guardResume: return "guardResume"
         case .timeZoneSnooze(let seconds): return "tzSnooze:\(Int(seconds))"
+        case .keepWarm(let session): return "keepWarm:" + session
+        case .letCool(let session): return "letCool:" + session
         case .installRelease: return "installRelease"
         default: return nil
         }

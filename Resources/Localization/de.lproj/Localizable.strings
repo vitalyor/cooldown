@@ -144,6 +144,7 @@
 "Claude просит ответа" = "Claude fragt nach einer Antwort";
 "Claude просит разрешение" = "Claude bittet um Erlaubnis";
 "Claude просит разрешение: %@" = "Claude bittet um Erlaubnis: %@";
+"Claude прочитал контекст заново (%@ тыс. токенов). Такое бывает после обновления Claude Code или смены модели." = "Claude hat den Kontext neu gelesen (%@ Tsd. Tokens). Das passiert nach einem Update von Claude Code oder einem Modellwechsel.";
 "Claude спрашивает" = "Claude fragt";
 "Claude хочет выполнить команду" = "Claude möchte einen Befehl ausführen";
 "Claude хочет изменить файл" = "Claude möchte eine Datei ändern";
@@ -283,11 +284,13 @@
 "«%@» через %@. Подключение заменит текущую пару, если она есть." = "„%@“ über %@. Das Verbinden ersetzt die aktuelle Kopplung, falls vorhanden.";
 "«%@» — около %@ недели %@" = "„%@“ — etwa %@ der Woche %@";
 "«%@» — после разблокировки" = "„%@“ – nach dem Entsperren";
+"«%@»: кэш остынет в %@" = "„%@“: Cache kühlt um %@ ab";
 "«%@»: около %@ недельного лимита" = "„%@“: etwa %@ des Wochenlimits";
 "«%@»: попытки закончились" = "„%@“: Versuche aufgebraucht";
 "«%@»: работа не закончена, но новых шагов нет. Возможно, стоит заглянуть." = "„%@“: Die Arbeit ist nicht fertig, aber es gibt keine neuen Schritte. Vielleicht lohnt ein Blick.";
 "«Настройки → Обновления»." = "„Einstellungen → Updates“.";
 "«Настройки → Основные → Готовность» → «Исправить»." = "„Einstellungen → Allgemein → Bereitschaft“ → „Beheben“.";
+"«Продлить» отправит в сессию одно короткое «ok»: кэш проживёт ещё час." = "„Warm halten“ schickt ein kurzes „ok“ in die Sitzung: Der Cache hält eine weitere Stunde.";
 "«Рефакторинг парсера» продолжится автоматически в %@." = "„Parser-Refactoring“ geht um %@ automatisch weiter.";
 "«Рефакторинг парсера»: Codex спрашивает разрешение выполнить команду." = "„Parser-Refactoring“: Codex bittet um Erlaubnis, einen Befehl auszuführen.";
 "«Рефакторинг парсера»: лимит восстановился, продолжение отправлено." = "„Parser-Refactoring“: Das Limit ist zurückgesetzt, die Fortsetzung wurde gesendet.";
@@ -491,6 +494,7 @@
 "Журнал доставки" = "Zustellprotokoll";
 "Журналы доставки: Mac и iPhone" = "Zustellprotokolle: Mac und iPhone";
 "За 10 минут до сброса лимита %@." = "10 Minuten bevor das %@-Limit zurückgesetzt wird.";
+"За 15 минут до того, как кэш большой сессии остынет, карточка предложит его продлить. Иначе при возвращении Claude прочитает весь контекст заново, а это в десятки раз дороже короткого сообщения. Нужны хуки." = "15 Minuten bevor der Cache einer großen Sitzung abkühlt, bietet eine Karte an, ihn warm zu halten. Sonst liest Claude beim Zurückkehren den ganzen Kontext neu – das kostet ein Vielfaches einer kurzen Nachricht. Braucht die Hooks.";
 "За минуту по шагам на выдуманных данных: лимит кончается, задача ждёт и продолжается. Ваши данные потом вернутся." = "Eine Minute Schritt für Schritt mit erfundenen Daten: Das Limit geht aus, eine Aufgabe wartet und geht weiter. Danach kommen deine Daten zurück.";
 "За последние 30 дней сессий Claude Code на этом Mac не было." = "In den letzten 30 Tagen gab es auf diesem Mac keine Claude-Code-Sitzungen.";
 "За последние семь дней работы Codex и Claude Code не было." = "In den letzten sieben Tagen gab es keine Arbeit in Codex oder Claude Code.";
@@ -608,7 +612,9 @@
 "Код устарел или уже использован. Нажмите на Mac «Новый код»." = "Der Code ist abgelaufen oder wurde schon benutzt. Klicke auf dem Mac auf „Neuer Code“.";
 "Коды стран через пробел (RU — Россия, BY — Беларусь, CN — Китай). Маршрут через одну из них останавливает работу." = "Ländercodes durch Leerzeichen getrennt (RU – Russland, BY – Belarus, CN – China). Eine Route über eines davon stoppt die Arbeit.";
 "Команда устарела и не выполнена." = "Der Befehl war zu alt und wurde nicht ausgeführt.";
+"Контекст — %@ тыс. токенов. Если вернётесь к сессии после %@, Claude прочитает его заново целиком, а это в десятки раз дороже короткого сообщения." = "Kontext: %@ Tsd. Tokens. Kommen Sie nach %@ zurück, liest Claude alles neu – das kostet ein Vielfaches einer kurzen Nachricht.";
 "Кончится" = "Endet";
+"Кэш Claude скоро остынет" = "Claudes Cache kühlt bald ab";
 "Легче обычного: обычно к этому моменту %@, сейчас %@." = "Weniger als üblich: Sonst %@ bis zu diesem Punkt, jetzt %@.";
 "Лимит %@ восстановился" = "Das %@-Limit ist zurück";
 "Лимит %@ восстановлен" = "%@-Limit zurückgesetzt";
@@ -751,6 +757,7 @@
 "Не удалось подтвердить, что продолжение дошло. Проверьте диалог — сам я туда больше не отправлю." = "Es ließ sich nicht bestätigen, dass die Fortsetzung angekommen ist. Prüfe die Unterhaltung — ich sende dort von selbst nichts mehr.";
 "Не удалось понять состояние сессии." = "Der Zustand der Sitzung ließ sich nicht erkennen.";
 "Не удалось проверить маршрут к %@" = "Route zu %@ konnte nicht geprüft werden";
+"Не удалось продлить" = "Warmhalten nicht möglich";
 "Не удалось продолжить «%@»" = "„%@“ konnte nicht fortgesetzt werden";
 "Не удалось прочитать историю диалога." = "Der Verlauf der Unterhaltung ließ sich nicht lesen.";
 "Не удалось прочитать экран /usage в Claude Code." = "Der /usage-Bildschirm in Claude Code ließ sich nicht lesen.";
@@ -1019,6 +1026,7 @@
 "Потянитесь, разомните шею — агент подождёт." = "Streck dich, lockere den Nacken – der Agent wartet.";
 "Правила безопасности" = "Sicherheitsregeln";
 "Правый клик по значку" = "Rechtsklick auf das Symbol";
+"Предупреждать, что кэш остынет" = "Warnen, bevor der Cache abkühlt";
 "При 5% придёт второе уведомление. На нуле Codex останавливается, а задача переходит в «Ждёт сброса лимита». Ваш Mac можно оставить в покое." = "Bei 5 % kommt eine zweite Mitteilung. Bei null stoppt Codex, und die Aufgabe wechselt zu „Wartet auf Zurücksetzen“. Dein Mac kann in Ruhe gelassen werden.";
 "При таком темпе 5 часов закончатся раньше сброса в %@." = "In diesem Tempo sind die 5 Stunden vor dem Zurücksetzen um %@ aufgebraucht.";
 "При таком темпе 5 часов закончатся раньше сброса в %@. Сейчас осталось %@." = "In diesem Tempo sind die 5 Stunden vor dem Zurücksetzen um %@ aufgebraucht. Übrig sind jetzt %@.";
@@ -1069,6 +1077,9 @@
 "Программа claude" = "Programm claude";
 "Программа codex" = "Programm codex";
 "Программа, хуки и автопродолжение" = "Programm, Hooks und Auto-Fortsetzen";
+"Продлеваю: кэш проживёт ещё час." = "Wird warm gehalten: Der Cache hält eine weitere Stunde.";
+"Продление не попало в кэш" = "Warmhalten hat den Cache verfehlt";
+"Продлить" = "Warm halten";
 "Продолжай с того места, где остановился." = "Mach dort weiter, wo du aufgehört hast.";
 "Продолжать автоматически" = "Automatisch fortsetzen";
 "Продолжать только эту задачу. Cooldown может открыть её диалог в Codex. Отправленное не отзывается, разрешения не выдаются за вас." = "Nur diese Aufgabe fortsetzen. Cooldown darf ihre Unterhaltung in Codex öffnen. Gesendetes lässt sich nicht zurückholen; nichts wird für dich genehmigt.";
@@ -1102,6 +1113,7 @@
 "Пульт для ИИ-агентов на вашем Mac: лимиты, карточки с кнопками, задачи и Live Activity." = "Fernbedienung für die KI-Agenten auf deinem Mac: Limits, Karten mit Tasten, Aufgaben und Live-Aktivitäten.";
 "Пустой ответ не отправлен." = "Eine leere Antwort wurde nicht gesendet.";
 "Пустой ответ." = "Leere Antwort.";
+"Пусть остынет" = "Abkühlen lassen";
 "Пятичасовое окно начнётся с первым запросом." = "Das Fünf-Stunden-Fenster beginnt mit der nächsten Anfrage.";
 "Работа на паузе" = "Arbeit pausiert";
 "Работа на паузе, пока вы не ответите ниже." = "Die Arbeit pausiert, bis du unten antwortest.";
@@ -1169,6 +1181,9 @@
 "Сессию кто-то открыл, подождём минуту." = "Jemand hat die Sitzung geöffnet; warte eine Minute.";
 "Сессия %@" = "Sitzung %@";
 "Сессия закончила работу сама, продолжать нечего." = "Die Sitzung ist von selbst fertig geworden — nichts fortzusetzen.";
+"Сессия закрыта или началась до того, как Cooldown смог её продлевать." = "Die Sitzung ist geschlossen oder begann, bevor Cooldown sie warm halten konnte.";
+"Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час." = "Die Sitzung ist geschlossen oder begann, bevor Cooldown sie warm halten konnte. Schreiben Sie etwas hinein, dann hält der Cache eine weitere Stunde.";
+"Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час." = "Die Sitzung hat nicht geantwortet. Wenn Sie sie noch brauchen, schreiben Sie etwas hinein, dann hält der Cache eine weitere Stunde.";
 "Сессия остановлена лимитом. Cooldown продолжит её, как только лимит восстановится." = "Die Sitzung wurde vom Limit gestoppt. Cooldown setzt sie fort, sobald das Limit zurückgesetzt ist.";
 "Сессия сейчас работает. Если её остановит лимит, Cooldown дождётся сброса и продолжит." = "Die Sitzung läuft. Stoppt das Limit sie, wartet Cooldown auf das Zurücksetzen und macht weiter.";
 "Сканировать QR-код" = "QR-Code scannen";
@@ -1289,6 +1304,7 @@
 "Хороший запал. Главное — не выдохнуться раньше лимита." = "Toller Elan. Nur nicht vor dem Limit die Puste verlieren.";
 "Хороший момент перечитать, что уже сделано." = "Guter Moment, das Erledigte noch mal zu lesen.";
 "Хороший ритм. Вы с агентом — отличная команда." = "Guter Rhythmus. Du und der Agent seid ein tolles Team.";
+"Хорошо, пусть остынет." = "Gut, er kühlt ab.";
 "Хук держит ваше сообщение, пока Cooldown проверяет маршрут (обычно меньше секунды), и останавливает агента между шагами, если VPN отвалился посреди работы. Если Cooldown закрыт, хук проверяет маршрут сам." = "Der Hook hält deine Nachricht zurück, während Cooldown die Route prüft (meist unter einer Sekunde), und stoppt den Agenten zwischen zwei Schritten, wenn das VPN mitten in der Arbeit ausfällt. Ist Cooldown geschlossen, prüft der Hook die Route selbst.";
 "Хук защиты" = "Schutz-Hook";
 "Хуки" = "Hooks";
@@ -1323,6 +1339,7 @@
 "Что уже работает, запуск и частота проверок" = "Was schon funktioniert, Start und Prüfintervall";
 "Чтобы видеть чаты Claude, нужен «Универсальный доступ» для Cooldown (Настройки → Готовность)." = "Um Claude-Chats zu sehen, braucht Cooldown die Bedienungshilfen-Berechtigung (Einstellungen → Bereitschaft).";
 "Чтобы недельного лимита хватило до сброса %@, в день можно около %@. Завтра стоит полегче." = "Damit das Wochenlimit bis zum Zurücksetzen %@ reicht, sind etwa %@ pro Tag in Ordnung. Morgen lieber etwas ruhiger.";
+"Чтобы продлить, напишите в сессию что-нибудь до %@." = "Zum Warmhalten schreiben Sie vor %@ etwas in die Sitzung.";
 "Чтобы хватило до сброса, в день можно около %@." = "Damit es bis zum Zurücksetzen reicht, sind etwa %@ pro Tag in Ordnung.";
 "Чтобы хватило до сброса: до %@ в день" = "Damit es bis zum Zurücksetzen reicht: bis zu %@ pro Tag";
 "Чуть сбавьте обороты — или запланируйте паузу." = "Etwas langsamer – oder plane eine Pause.";

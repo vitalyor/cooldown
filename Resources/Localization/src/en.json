@@ -1553,5 +1553,22 @@
  "Отменено": "Cancelled",
  "Работа на паузе: проверьте VPN": "Work paused: check the VPN",
  "Уже не актуально": "No longer relevant",
- "Это ваш VPN? Работа на паузе": "Your VPN? Work is paused"
+ "Это ваш VPN? Работа на паузе": "Your VPN? Work is paused",
+ "Claude прочитал контекст заново (%@ тыс. токенов). Такое бывает после обновления Claude Code или смены модели.": "Claude read the context again (%@k tokens). This happens after a Claude Code update or a model change.",
+ "«%@»: кэш остынет в %@": "“%@”: cache goes cold at %@",
+ "«Продлить» отправит в сессию одно короткое «ok»: кэш проживёт ещё час.": "“Keep warm” sends one short “ok” into the session: the cache lives another hour.",
+ "За 15 минут до того, как кэш большой сессии остынет, карточка предложит его продлить. Иначе при возвращении Claude прочитает весь контекст заново, а это в десятки раз дороже короткого сообщения. Нужны хуки.": "15 minutes before a big session’s cache goes cold, a card offers to keep it warm. Otherwise, when you come back, Claude reads the whole context again, which costs dozens of times more than a short message. Needs the hooks.",
+ "Контекст — %@ тыс. токенов. Если вернётесь к сессии после %@, Claude прочитает его заново целиком, а это в десятки раз дороже короткого сообщения.": "Context: %@k tokens. If you come back after %@, Claude reads it all again, which costs dozens of times more than a short message.",
+ "Кэш Claude скоро остынет": "Claude’s cache goes cold soon",
+ "Не удалось продлить": "Couldn’t keep it warm",
+ "Предупреждать, что кэш остынет": "Warn before the cache goes cold",
+ "Продлеваю: кэш проживёт ещё час.": "Keeping it warm: the cache lives another hour.",
+ "Продление не попало в кэш": "Keeping warm missed the cache",
+ "Продлить": "Keep warm",
+ "Пусть остынет": "Let it cool",
+ "Сессия закрыта или началась до того, как Cooldown смог её продлевать.": "The session is closed or started before Cooldown could keep it warm.",
+ "Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час.": "The session is closed or started before Cooldown could keep it warm. Write anything in it and the cache lives another hour.",
+ "Хорошо, пусть остынет.": "OK, letting it cool.",
+ "Чтобы продлить, напишите в сессию что-нибудь до %@.": "To keep it warm, write anything in the session before %@.",
+ "Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.": "The session did not answer. If you still need it, write anything in it and the cache lives another hour."
 }

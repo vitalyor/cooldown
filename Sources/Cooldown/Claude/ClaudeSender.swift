@@ -397,6 +397,39 @@ enum ClaudeSender {
         return titles
     }
 
+    /// Diagnostics (`--claude-sidebar`): each sidebar chat row and what is inside it, one line per
+    /// element: role, subrole, description, value and the page's own class names.
+    static func sidebarDump() -> String {
+        guard let app = claudeApp, let window = window(of: app) else { return "Claude is not running" }
+        var out: [String] = []
+        func line(_ element: AXUIElement, _ depth: Int) {
+            let v = values(element, [kAXRoleAttribute, kAXSubroleAttribute, kAXDescriptionAttribute, kAXValueAttribute,
+                                     kAXTitleAttribute, "AXDOMClassList", kAXHelpAttribute, kAXURLAttribute])
+            let classes = (v[5] as? [String])?.joined(separator: ".") ?? ""
+            let parts = [v[0] as? String, v[1] as? String, (v[2] as? String).map { "desc=\($0)" },
+                         (v[3] as? String).map { "value=\($0.prefix(40))" }, (v[4] as? String).map { "title=\($0.prefix(40))" },
+                         classes.isEmpty ? nil : "class=\(classes.prefix(160))", (v[6] as? String).map { "help=\($0)" },
+                         (v[7] as? URL).map { "url=\($0.path)" }]
+            out.append(String(repeating: "  ", count: depth) + parts.compactMap { $0 }.joined(separator: " "))
+            guard depth < 6 else { return }
+            for child in children(element) { line(child, depth + 1) }
+        }
+        var stack = [window]
+        var visited = 0
+        while let element = stack.popLast(), visited < 6000 {
+            visited += 1
+            if value(element, kAXRoleAttribute) as? String == "AXButton", let title = value(element, kAXTitleAttribute) as? String,
+               !title.isEmpty, labelled(element, title) {
+                out.append("== row")
+                // The row's parent too: a marker may sit beside the button rather than inside it.
+                if let parent = self.element(value(element, kAXParentAttribute)) { line(parent, 0) } else { line(element, 0) }
+                continue
+            }
+            stack.append(contentsOf: children(element).reversed())
+        }
+        return out.joined(separator: "\n")
+    }
+
     // MARK: Reading Claude's window
 
     /// Is there unsent text in the open chat's message box? nil when it cannot be read.

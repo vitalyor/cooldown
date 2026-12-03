@@ -57,6 +57,14 @@ enum Entry {
             RunLoop.main.run()
             exit(0)
         }
+        if arguments.contains("--claude-sidebar") {
+            // Diagnostic: Claude's sidebar rows as Accessibility sees them (what marks a chat at work).
+            MainActor.assumeIsolated {
+                guard ClaudeSender.hasPermission else { print("no Accessibility permission"); exit(1) }
+                print(ClaudeSender.sidebarDump())
+            }
+            exit(0)
+        }
         if arguments.contains("--claude-usage") {
             // Diagnostic: prints what Cooldown reads from Claude Code's /usage screen.
             // The reader reports to the main thread, so the main run loop keeps going meanwhile.

@@ -355,6 +355,8 @@ final class AppModel: ObservableObject {
         if AgentHooks.Agent.allCases.contains(where: { AgentHooks.status($0) != .off }) { try? AgentHooks.writeScript() }
         // Hooks from an earlier version get the newer events (Claude Code's permission cards).
         if AgentHooks.needsUpdate(.claude) { try? AgentHooks.install(.claude) }
+        // The hook behind "Продлить" on the cache card: with Claude Code's hooks and the setting.
+        Task { await ClaudeCacheWatch.syncHook() }
         ClaudeAsks.shared.start()
         ClaudeAutoContinue.shared.recover()
         claude.importSamples(ClaudeDesktopUsage.samples(fitting: claude.samples))
