@@ -80,6 +80,10 @@ public struct LinkCard: Codable, Equatable, Identifiable, Sendable {
     public var expires: Date?
     /// False when only an answer may take the card away (closing it would leave work held).
     public var closable: Bool?
+    /// Notifications (collapse ids) of cards answered or gone lately: the phone's notification
+    /// extension, which runs for every card that comes in, takes them away. A silent removal push
+    /// alone is often held back by iOS, and an answered card stayed in the list.
+    public var resolved: [String]?
     public var id: String { key }
 
     public init(key: String, kind: String, provider: String?, title: String, body: String,

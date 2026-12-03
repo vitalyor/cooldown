@@ -10,6 +10,13 @@ extension PhoneLink {
     @discardableResult
     func send(_ box: LinkBox, to phones: [String]? = nil, ttl: TimeInterval = 600, keep: String? = nil, push: LinkPush?) -> [String] {
         guard let session, let client, let account else { return [] }
+        var box = box
+        // Every card that goes out carries the cards answered lately (see LinkCard.resolved).
+        if var card = box.card {
+            let recent = recentlyResolved.filter { Date().timeIntervalSince($0.at) < 12 * 3600 }.map(\.id)
+            card.resolved = recent.isEmpty ? nil : recent
+            box.card = card
+        }
         var push = push
         if push != nil { push?.badge = liveCards.filter { !$0.card.actions.filter { $0.input != true }.isEmpty }.count }
         var ids: [String] = []
@@ -328,6 +335,11 @@ extension PhoneLink {
     func resolve(_ key: String, by: String = "mac") {
         ClaudeChatList.shared.cardClosed(key)
         guard let item = cards.removeValue(forKey: key) else { return }
+        if item.pushed {
+            recentlyResolved.removeAll { $0.id == item.card.collapseID || Date().timeIntervalSince($0.at) > 12 * 3600 }
+            recentlyResolved.append((item.card.collapseID, Date()))
+            if recentlyResolved.count > 40 { recentlyResolved.removeFirst(recentlyResolved.count - 40) }
+        }
         send(.resolve(key, by: by), ttl: 12 * 3600,
              push: item.pushed ? LinkPush(remove: [item.card.collapseID], silent: true) : nil)
         scheduleState()

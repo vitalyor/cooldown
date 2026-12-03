@@ -127,6 +127,9 @@ final class PhoneLink: ObservableObject {
     /// between turns do not end it, so the Live Activity does not flicker.
     var streaks: [String: (since: Date, last: Date, count: Int)] = [:]
     var endSent = false
+    /// Pushed cards answered or gone lately (collapse id, when): carried on the next cards, so the
+    /// phone clears their notifications even if the silent removal push never came.
+    var recentlyResolved: [(id: String, at: Date)] = []
 
     var paired: Bool { !(account?.peers.isEmpty ?? true) }
     var relay: URL { Self.defaultRelay }
