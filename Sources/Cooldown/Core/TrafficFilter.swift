@@ -56,6 +56,7 @@ final class TrafficFilter: NSObject, ObservableObject {
     private var lastAnswer = Date()
     private var listFetched = Date.distantPast
     private var deactivating = false
+    private var activationChecked = false
 
     var bundle: Bundle? {
         let folder = Bundle.main.bundleURL.appendingPathComponent("Contents/Library/SystemExtensions")
@@ -146,7 +147,18 @@ final class TrafficFilter: NSObject, ObservableObject {
         let manager = NEFilterManager.shared()
         guard (try? await manager.loadFromPreferences()) != nil else { return }
         let on = manager.isEnabled && manager.providerConfiguration != nil
-        if on, status != .on { status = .on; poll() }
+        if on, status != .on {
+            status = .on
+            poll()
+            // After an update the extension inside the app may be newer than the running one: macOS
+            // replaces it on an activation request (nothing to approve again for the same team).
+            if let identifier = bundle?.bundleIdentifier, !activationChecked {
+                activationChecked = true
+                let request = OSSystemExtensionRequest.activationRequest(forExtensionWithIdentifier: identifier, queue: .main)
+                request.delegate = self
+                OSSystemExtensionManager.shared.submitRequest(request)
+            }
+        }
         if !on, status == .on { status = .off; stopPolling(); AgentActivity.trace("filter: switched off outside Cooldown") }
     }
 
@@ -186,7 +198,19 @@ final class TrafficFilter: NSObject, ObservableObject {
             return
         }
         lastAnswer = Date()
-        for line in report.lines { AgentActivity.trace(line) }
+        // Each flow into filter.log (busy: dozens a minute while agents work); the filter's own
+        // events into the activity log. Lines come stamped by the extension.
+        for line in report.lines {
+            let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
+            let stamped = parts.count == 2 && parts[0].first?.isNumber == true
+            let text = stamped ? parts[1] : line
+            if text.contains(" → ") {
+                // ponytail: two files of 16 MB, a few days at the busiest; enough for a week of watching.
+                LogFile.append((stamped ? line : Date().ISO8601Format() + " " + line) + "\n", to: "filter", limit: 16 << 20)
+            } else {
+                AgentActivity.trace(text)
+            }
+        }
         lastLine = report.last
         let config = Self.config()
         if !report.configured || pushed != config, await push(config) { pushed = config }
@@ -311,7 +335,9 @@ final class TrafficFilter: NSObject, ObservableObject {
             let id = columns[3].split(separator: " ").first.map(String.init) ?? columns[3]
             guard id != identifier else { continue }
             let name = columns[4].replacingOccurrences(of: " Network Extension", with: "")
-            names.append(name.isEmpty || name.lowercased() == "extension" ? id : name)
+            // A generic name ("extension"): the meaningful part of the bundle id (….ProxyBridge.extension → ProxyBridge).
+            let fromID = id.split(separator: ".").last { !["extension", "networkextension", "filter", "provider", "systemextension"].contains($0.lowercased()) }
+            names.append(name.isEmpty || name.lowercased() == "extension" ? fromID.map(String.init) ?? id : name)
         }
         return names
     }
@@ -335,6 +361,8 @@ extension TrafficFilter: OSSystemExtensionRequestDelegate {
                 filter.deactivating = false
                 AgentActivity.trace("filter: extension removed")
                 filter.status = .off
+            } else if filter.status == .on {
+                AgentActivity.trace("filter: extension up to date")
             } else {
                 AgentActivity.trace("filter: extension active")
                 filter.status = .starting

@@ -75,7 +75,7 @@ struct Source {
         let pid = token.withUnsafeBytes { $0.load(fromByteOffset: 20, as: pid_t.self) } // audit_token_t.val[5]
         guard pid > 0, pid != getpid() else { ownCheck = pid == getpid(); return }
         let path = Self.path(pid)
-        name = Self.name(path)
+        name = FilterDecision.appName(path)
         if path == "/usr/bin/curl" {
             var info = proc_bsdinfo()
             if proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 {
@@ -87,13 +87,6 @@ struct Source {
     static func path(_ pid: pid_t) -> String {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
         return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""
-    }
-
-    /// "/Applications/Claude.app/…/Claude Helper" → "Claude"; "…/versions/2.1.3/claude" → "claude".
-    static func name(_ path: String) -> String {
-        let parts = path.split(separator: "/")
-        if let app = parts.first(where: { $0.hasSuffix(".app") }) { return String(app.dropLast(4)) }
-        return parts.last.map(String.init) ?? "?"
     }
 }
 
@@ -177,11 +170,18 @@ final class Watch: @unchecked Sendable {
 
     // MARK: Log and the app
 
+    private let clock: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    /// A line for the app's logs, stamped with the time it happened (the app fetches every 5 s).
     func note(_ line: String) {
         logger.log("\(line, privacy: .public)")
         lock.lock()
         last += 1
-        lines.append((last, line))
+        lines.append((last, clock.string(from: Date()) + " " + line))
         if lines.count > 1000 { lines.removeFirst(lines.count - 1000) }
         lock.unlock()
     }

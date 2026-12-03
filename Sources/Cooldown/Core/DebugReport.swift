@@ -82,6 +82,9 @@ enum DebugReport {
             .compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
         out.append(redact(activity.components(separatedBy: "\n").suffix(2000).joined(separator: "\n")))
 
+        section("Traffic filter log (last 300 lines)")
+        out.append(tail(of: Settings.appSupport.appendingPathComponent("filter.log"), lines: 300))
+
         section("Phone delivery log (last 150 lines)")
         out.append(tail(of: Settings.appSupport.appendingPathComponent("phone-delivery.log"), lines: 150))
 

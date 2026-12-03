@@ -96,6 +96,15 @@ public enum FilterDecision {
     }
 
     public static func after(_ verdict: RouteVerdict) -> FilterPlan { verdict == .ok ? .allow : .drop(verdict.rawValue) }
+
+    /// The app a process belongs to, for the log: "/Applications/Claude.app/…/Claude Helper" → "Claude";
+    /// "~/.local/share/claude/versions/2.1.335" (Claude Code names its binary after its version) → "claude".
+    public static func appName(_ path: String) -> String {
+        let parts = path.split(separator: "/")
+        if let app = parts.first(where: { $0.hasSuffix(".app") }) { return String(app.dropLast(4)) }
+        let named = parts.reversed().first { !($0.first?.isNumber ?? true) && $0 != "versions" && $0 != "bin" }
+        return named.map(String.init) ?? parts.last.map(String.init) ?? "?"
+    }
 }
 
 /// Zero-window checks: a flow waits for a check that started after it arrived; flows arriving

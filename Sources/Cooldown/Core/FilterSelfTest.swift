@@ -119,6 +119,11 @@ enum FilterSelfTest {
                    "an empty update removes nothing")
         }
 
+        // App names in the log.
+        expect(FilterDecision.appName("/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper") == "Claude"
+               && FilterDecision.appName("/Users/x/.local/share/claude/versions/2.1.335") == "claude"
+               && FilterDecision.appName("/opt/homebrew/bin/codex") == "codex" && FilterDecision.appName("/usr/bin/curl") == "curl", "app names")
+
         // Other network extensions (Little Snitch and the like).
         let listed = """
         3 extension(s)
@@ -131,7 +136,7 @@ enum FilterSelfTest {
         --- com.apple.system_extension.cmio (Go to 'System Settings > General > Login Items & Extensions > Camera Extensions' to modify these system extension(s))
         \t*\t2MMRE5MTB8\tcom.obsproject.obs-studio.mac-camera-extension (33.0.1/40954849292)\tOBS Virtual Camera\t[activated enabled]
         """
-        expect(TrafficFilter.otherExtensions(listed, except: "com.vitalyor.cooldown.filter") == ["com.interceptsuite.ProxyBridge.extension", "Little Snitch"],
+        expect(TrafficFilter.otherExtensions(listed, except: "com.vitalyor.cooldown.filter") == ["ProxyBridge", "Little Snitch"],
                "other network extensions found")
         return failures
     }
