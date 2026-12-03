@@ -148,6 +148,9 @@ struct RouteExit: Codable, Equatable {
 struct RouteTrace: Equatable {
     var direct: RouteExit?
     var viaProxy: RouteExit?
+    /// Of the requests this check made, how many got an answer (for the log).
+    var asked = 0
+    var answered = 0
     var proxied = false
     /// The usual path's answer (the first host over IPv4, or IPv6 where there is no IPv4), the one
     /// asked about when new: a fallback answer while that one timed out is not a new exit.
@@ -506,6 +509,7 @@ final class RouteGuard: ObservableObject {
         // Online or offline is a change by itself; anything else the system reports (roaming, a
         // new flag) counts only if the network's fingerprint moved.
         guard online != wasOnline else { netEvent(); return }
+        AgentActivity.trace("guard: network \(online ? "online" : "offline")")
         // Time offline is not time spent waiting for a VPN: the minute starts over.
         unsettledSince = nil
         lastFingerprint = NetWatch.fingerprint()
@@ -518,6 +522,7 @@ final class RouteGuard: ObservableObject {
         guard Self.live(Date()) else { return }
         let fingerprint = NetWatch.fingerprint()
         guard fingerprint != lastFingerprint else { return }
+        AgentActivity.trace("guard: network changed (\(NetWatch.describe(lastFingerprint)) → \(NetWatch.describe(fingerprint)))")
         lastFingerprint = fingerprint
         networkChanged()
     }
@@ -556,6 +561,7 @@ final class RouteGuard: ObservableObject {
     /// Awake: the apps pause at once and go on after the first check (the VPN usually
     /// reconnects a few seconds after the Mac does).
     func woke() {
+        AgentActivity.trace("guard: woke")
         sleeping = false
         networkChanged(check: false)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Task { await RouteGuard.shared.round() } }
@@ -626,6 +632,7 @@ final class RouteGuard: ObservableObject {
             return
         }
         checking = true
+        let roundStart = Date()
         timer?.invalidate()
         writeHookFiles()
         var started = generation
@@ -648,6 +655,8 @@ final class RouteGuard: ObservableObject {
             }
         } while (rerun || started != generation) && passes < 3 && Self.live(Date())
         checking = false
+        let took = Date().timeIntervalSince(roundStart)
+        if took > 8 || passes > 1 { AgentActivity.trace(String(format: "guard: round took %.1f s, %d passes", took, passes)) }
         // Paced by what must be caught quickly: the apps' route, and the direct one unless a proxy
         // carries the apps (a terminal going direct through Clash is not a reason to slow down).
         let all = GuardService.watched.allSatisfy { service in
@@ -733,8 +742,9 @@ final class RouteGuard: ObservableObject {
         let refused = Set(Settings.guardRefused)
         let hasIPv4 = answers.keys.contains { $0 % 3 == 0 }
         return RouteTrace(direct: worst(direct, forbidden: forbidden, refused: refused),
-                          viaProxy: proxied ? worst(viaProxy, forbidden: forbidden, refused: refused) : nil, proxied: proxied,
-                          primary: hasIPv4 ? answers[0] : answers[1], primaryProxy: answers[2])
+                          viaProxy: proxied ? worst(viaProxy, forbidden: forbidden, refused: refused) : nil,
+                          asked: service.hosts.count * (proxied ? 3 : 2), answered: answers.values.compactMap { $0 }.count,
+                          proxied: proxied, primary: hasIPv4 ? answers[0] : answers[1], primaryProxy: answers[2])
     }
 
     /// The exit to judge by: a forbidden one wins, then IPv4 (the usual path), then IPv6.
@@ -860,6 +870,7 @@ final class RouteGuard: ObservableObject {
         }
         let reading = RouteReading(verdict: verdict, exit: trace.direct, appVerdict: appVerdict, appExit: appExit, at: Date(),
                                    proxied: trace.proxied, misses: misses)
+        Self.log(service, reading, trace, before: readings[service])
         readings[service] = reading
         Self.state.set(service, reading)
         writeState(service, reading)
@@ -869,6 +880,24 @@ final class RouteGuard: ObservableObject {
             noteExit(service, exit)
         }
         enforce()
+    }
+
+    /// The journal (activity.log): every check that is not plainly fine, and every change. No
+    /// addresses: the country, the Cloudflare site and whether the exit is one already known.
+    private static func log(_ service: GuardService, _ reading: RouteReading, _ trace: RouteTrace, before: RouteReading?) {
+        let changed = before.map { $0.verdict != reading.verdict || $0.appVerdict != reading.appVerdict || $0.exit?.ip != reading.exit?.ip
+            || $0.appExit?.ip != reading.appExit?.ip } ?? true
+        guard changed || reading.verdict != .ok || reading.appVerdict != .ok else { return }
+        func exit(_ exit: RouteExit?) -> String {
+            guard let exit else { return "none" }
+            let known = Settings.guardExits.values.contains { $0[exit.ip] != nil }
+            return "\(exit.country)\(exit.colo.isEmpty ? "" : "/" + exit.colo) \(known ? "known" : "new")"
+        }
+        var line = "guard: \(service.rawValue) \(reading.verdict.rawValue) \(exit(reading.exit))"
+        if reading.proxied { line += ", apps \(reading.appVerdict.rawValue) \(exit(reading.appExit))" }
+        line += ", answers \(trace.answered)/\(trace.asked)"
+        if reading.misses > 0 { line += ", misses \(reading.misses)" }
+        AgentActivity.trace(line)
     }
 
     // MARK: Exits
@@ -1092,10 +1121,10 @@ final class RouteGuard: ObservableObject {
                                  body: L("%@ в Терминале без прокси пошёл бы напрямую — его сообщения задерживаются. Задайте HTTPS_PROXY в Терминале, и хук пропустит их.", tools),
                                  actions: [.openSettings(.vpn)], life: .auto(12)), notify: false)
         }
-        // A new address waiting for an answer has its own card (with the answers): no alarm here.
-        let blocked = self.blocked.filter { !waitsForAnswer($0) }
+        let blocked = self.blocked.filter(alarming)
         guard !blocked.isEmpty, online else {
-            if episode != nil, online {
+            if let started = episode, online {
+                AgentActivity.trace(String(format: "guard: back to normal after %.0f s%@", Date().timeIntervalSince(started), announced ? "" : " (no card shown)"))
                 episode = nil
                 lastCard = ""
                 dismiss("route-guard")
@@ -1107,7 +1136,10 @@ final class RouteGuard: ObservableObject {
             }
             return
         }
-        if episode == nil { episode = Date() }
+        if episode == nil {
+            episode = Date()
+            AgentActivity.trace("guard: alarm for \(blocked.map(\.rawValue).joined(separator: ", "))")
+        }
         let content = card(blocked)
         guard content.title + content.body != lastCard else { return }
         lastCard = content.title + content.body
@@ -1116,11 +1148,21 @@ final class RouteGuard: ObservableObject {
 
     /// Once per episode, when the round is over: the feed and the phone get the whole picture.
     private func announce() {
-        // A new address alone is asked about on its own card (with the answers), not alarmed about here.
-        let alarming = blocked.filter { !waitsForAnswer($0) }
+        let alarming = blocked.filter(alarming)
         guard episode != nil, !announced, online, !alarming.isEmpty else { return }
         announced = true
         present(card(alarming), notify: true)
+    }
+
+    /// Whether a held service is worth an alarm card. A new address alone is asked about on its
+    /// own card (with the answers). Answers lost twice in a row hold the work quietly: a VPN
+    /// that stalls for a few seconds is common and over before a card could say anything; from
+    /// the third (about 15 s without an answer) the card says it.
+    private func alarming(_ service: GuardService) -> Bool {
+        guard !waitsForAnswer(service) else { return false }
+        guard let reading = readings[service], reading.at != .distantPast,
+              [reading.verdict, reading.appVerdict].allSatisfy({ $0 == .ok || $0 == .unchecked }) else { return true }
+        return reading.misses >= 3
     }
 
     /// Held only because its address is new and waits for the person's answer.

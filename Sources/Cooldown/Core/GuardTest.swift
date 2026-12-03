@@ -113,14 +113,22 @@ enum GuardTest {
         expect(running(), "VPN back: app thawed")
         expect(guardian.shown["route-guard"] == nil && guardian.shown["route-ok"] != nil, "VPN back: warning gone, 'back' card shown")
 
-        // 6. One lost answer holds requests but neither freezes nor warns; the second does.
+        // 6. One lost answer holds requests but neither freezes nor warns; the second freezes
+        //    quietly (a VPN stalling for a few seconds); the third warns.
+        guardian.dismissForTest("route-ok")
         answers[.anthropic] = direct(nil)
         await guardian.round()
         expect(!RouteGuard.allows(.claude), "one lost answer: requests held")
         expect(running() && guardian.shown["route-guard"] == nil, "one lost answer: no freeze, no card")
         await guardian.round()
-        expect(frozen(), "two lost answers: frozen")
-        expect(guardian.shown["route-guard"]?.title.contains(L("Не удалось проверить маршрут к %@", "Claude")) ?? false, "two lost answers: 'could not check' card")
+        expect(frozen() && guardian.shown["route-guard"] == nil, "two lost answers: frozen, no card yet")
+        answers[.anthropic] = direct(us)
+        await guardian.round()
+        expect(running() && guardian.shown["route-guard"] == nil && guardian.shown["route-ok"] == nil, "a short stall: thawed, no cards at all")
+        answers[.anthropic] = direct(nil)
+        for _ in 0..<3 { await guardian.round() }
+        expect(frozen(), "three lost answers: frozen")
+        expect(guardian.shown["route-guard"]?.title.contains(L("Не удалось проверить маршрут к %@", "Claude")) ?? false, "three lost answers: 'could not check' card")
         answers[.anthropic] = direct(us)
         await guardian.round()
         expect(running(), "answers back: thawed")

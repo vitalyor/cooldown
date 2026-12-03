@@ -93,6 +93,18 @@ enum NetWatch {
         return entries.sorted().joined(separator: ",") + "|" + primary() + "|" + proxyMark()
     }
 
+    /// A fingerprint for the log, without its addresses: the interfaces, the one the default route
+    /// takes, a proxy, and a short tag that tells two fingerprints apart.
+    static func describe(_ fingerprint: String?) -> String {
+        guard let fingerprint else { return "none" }
+        let parts = fingerprint.components(separatedBy: "|")
+        let names = parts[0].split(separator: ",").compactMap { $0.split(separator: "=").first.map(String.init) }
+        let primary = parts.count > 1 ? parts[1].split(separator: ";").compactMap { $0.split(separator: ">", omittingEmptySubsequences: false).first.map(String.init) }.filter { !$0.isEmpty } : []
+        let proxy = parts.count > 2 && parts[2].split(separator: ";").contains("1") ? " proxy" : ""
+        let tag = String(format: "%04x", UInt16(truncatingIfNeeded: fingerprint.hashValue))
+        return (names.isEmpty ? "no network" : names.joined(separator: " ")) + " via " + (primary.first ?? "?") + proxy + " #" + tag
+    }
+
     /// Where the default routes go (IPv4 and IPv6): an exit node or a full/split tunnel switched
     /// with the addresses unchanged moves these.
     private static let store = SCDynamicStoreCreate(nil, "Cooldown VPN guard fingerprint" as CFString, nil, nil)
