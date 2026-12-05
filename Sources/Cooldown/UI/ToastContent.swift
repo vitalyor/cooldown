@@ -44,6 +44,16 @@ enum ToastAction: Equatable {
     /// The traffic filter off (when it stopped answering).
     case filterOff
 
+    /// The address of the chat this action opens, when it opens one (for a system notification).
+    var link: URL? {
+        switch self {
+        case .openClaudeCode(let session): return ClaudeApp.codeLink(session)
+        case .openClaudeChat(let chat) where !chat.id.isEmpty: return URL(string: "claude://claude.ai/chat/\(chat.id)")
+        case .openCodexThread(let id): return URL(string: "codex://threads/\(id.lowercased())")
+        default: return nil
+        }
+    }
+
     /// The agent's own app: where a chat or task about it can actually be looked at.
     static func app(_ provider: ProviderID) -> ToastAction { provider == .codex ? .openCodex : .openClaude }
 

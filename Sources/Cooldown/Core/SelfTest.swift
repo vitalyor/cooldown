@@ -408,6 +408,12 @@ enum SelfTest {
             expect(running([shell, agent, shellDone, agentStopped]).isEmpty, "background: a stopped task counts as over")
             try? FileManager.default.removeItem(at: file)
         }
+        // A card's open button and a click on its system notification lead to the very chat.
+        expect(ToastAction.openClaudeCode("local_ab-1").link?.absoluteString == "claude://code/continue?session=local_ab-1&source=os_open"
+               && ToastAction.openClaudeChat(ClaudeChat(id: "c-1", title: "T")).link?.absoluteString == "claude://claude.ai/chat/c-1"
+               && ToastAction.openCodexThread("AB-1").link?.absoluteString == "codex://threads/ab-1"
+               && ToastAction.openClaudeChat(ClaudeChat(id: "", title: "T")).link == nil && ToastAction.openClaude.link == nil,
+               "open links: a Code session, a chat and a Codex thread by their own address") // l10n:skip
         expect(ClaudeCacheWatch.newEnough("2.1.303") && ClaudeCacheWatch.newEnough("2.2.0") && !ClaudeCacheWatch.newEnough("2.1.299")
                && !ClaudeCacheWatch.newEnough("1.9.400"), "cache hook: only for a Claude Code that runs it in the background")
         let long = ToastContent(key: "finished-codex:x", kind: .finished, provider: .codex, title: "T", body: String(repeating: "ж", count: 5000)) // l10n:skip

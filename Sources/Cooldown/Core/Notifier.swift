@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import UserNotifications
 
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
@@ -56,6 +56,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         if opensClaude {
             content.userInfo = ["open": "claude", "demo": demo]
             content.categoryIdentifier = Self.claudeCategory
+        } else if let link = toast?.actions.lazy.compactMap({ $0.link }).first {
+            // A click on it opens the chat the card is about, as the card's own button does.
+            content.userInfo = ["link": link.absoluteString]
         }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
@@ -129,6 +132,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             } else {
                 DispatchQueue.main.async { ClaudeApp.open() }
             }
+        } else if let link = (response.notification.request.content.userInfo["link"] as? String).flatMap(URL.init(string:)) {
+            DispatchQueue.main.async { NSWorkspace.shared.open(link) }
         }
         completionHandler()
     }
