@@ -179,6 +179,7 @@ private struct HeroRings: View {
     let now: Date
     let render: Bool
     @State private var shown: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The week's ring (or its line in the legend) under the pointer: the big number shows the week.
     @State private var weekFocused = false
 
@@ -252,6 +253,8 @@ private struct HeroRings: View {
 
     private func animateIn() {
         guard !render else { return }
+        // Reduce Motion: the rings are simply full, without the spring.
+        guard !reduceMotion else { shown = 1; return }
         shown = 0
         withAnimation(.spring(response: 1.1, dampingFraction: 0.85).delay(0.08)) { shown = 1 }
     }

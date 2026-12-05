@@ -257,19 +257,23 @@ private struct StatusDot: View {
     let enabled: Bool
     let tint: Color
     @State private var breathing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle()
             .fill(color)
             .frame(width: 8, height: 8)
-            .opacity(waiting && breathing ? 0.35 : 1)
-            .onAppear {
-                guard waiting else { return }
-                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { breathing = true }
-            }
+            .opacity(breathing ? 0.35 : 1)
+            // Repeats only while breathing; turning it off replaces the endless animation.
+            .animation(breathing ? .easeInOut(duration: 1.4).repeatForever(autoreverses: true) : .default, value: breathing)
+            .onAppear { breathing = pulses }
+            // The task starts or stops waiting while the row is shown: the pulse follows.
+            .onChange(of: pulses) { _, now in breathing = now }
     }
 
     private var waiting: Bool { enabled && status == "waiting_quota" }
+    /// Waiting for the limit breathes, unless motion is reduced.
+    private var pulses: Bool { waiting && !reduceMotion }
 
     private var color: Color {
         guard enabled else { return .secondary.opacity(0.5) }
