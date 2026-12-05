@@ -2,7 +2,6 @@ import Charts
 import SwiftUI
 
 struct LimitsTab: View {
-    @EnvironmentObject private var model: AppModel
     @ObservedObject var store: ProviderStore
     @Binding var screen: Screen
     let render: Bool
@@ -594,7 +593,6 @@ private struct SourceLine: View {
 
 /// Shown on the Claude side until its limits have a source.
 private struct ClaudeConnect: View {
-    @EnvironmentObject private var model: AppModel
     @State private var message: String?
     @State private var failed = false
 
