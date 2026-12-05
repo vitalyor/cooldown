@@ -60,6 +60,68 @@ enum FilterSelfTest {
         expect(FilterDecision.judge(nil, config) == .unchecked && FilterDecision.after(.unchecked) == .drop("unchecked"), "no answer: dropped")
         expect(FilterDecision.after(.ok) == .allow, "a good exit: allowed")
 
+        // What the guard tells the filter: "only now" addresses, the guard off, paused or off for one agent.
+        do {
+            var once = config
+            once.allowedOnce = ["anthropic": ["7.7.7.7"]]
+            let seven = RouteExit(ip: "7.7.7.7", country: "US", colo: "")
+            expect(FilterDecision.judge(seven, once, service: "anthropic") == .ok && FilterDecision.judge(seven, once, service: "openai") == .unknown
+                   && FilterDecision.judge(seven, once) == .unknown, "allowed once: for its own service only")
+            let now = Date()
+            expect(config.guards("anthropic", now: now), "no word from the app: guarded")
+            var state = config
+            state.guardOn = false
+            expect(!state.guards("anthropic", now: now), "guard off: not guarded")
+            state.guardOn = true
+            state.pausedUntil = now.addingTimeInterval(60)
+            expect(!state.guards("anthropic", now: now) && state.guards("anthropic", now: now.addingTimeInterval(61)), "paused, and the pause ends by itself")
+            state.pausedUntil = nil
+            state.off = ["google"]
+            expect(state.guards("anthropic", now: now) && !state.guards("google", now: now), "off for one agent")
+            // Older apps and extensions: the new fields are optional both ways.
+            struct Old: Codable, Equatable { var forbidden: [String]; var refused: [String]; var known: [String]; var holdNew: Bool; var list: Data? }
+            let old = Old(forbidden: ["RU"], refused: [], known: ["1.1.1.1"], holdNew: true, list: nil)
+            let fromOld = try? JSONDecoder().decode(FilterConfig.self, from: JSONEncoder().encode(old))
+            expect(fromOld?.known == ["1.1.1.1"] && fromOld?.guards("openai") == true && fromOld?.allowedOnce == nil, "a config from an older app")
+            let toOld = try? JSONDecoder().decode(Old.self, from: JSONEncoder().encode(state))
+            expect(toOld?.forbidden == state.forbidden && toOld?.known == state.known, "a config for an older extension")
+            let back = try? JSONDecoder().decode(FilterConfig.self, from: JSONEncoder().encode(once))
+            expect(back == once, "a config round trip")
+        }
+
+        // The list's networks parsed once answer as the list does.
+        do {
+            let matcher = AIMatcher(list)
+            for (ip, name) in [("160.79.104.10", nil), ("198.18.0.65", "chatgpt.com"), ("198.18.0.65", nil), ("104.18.32.47", nil),
+                               ("142.250.74.10", "cloudcode-pa.googleapis.com"), ("93.184.216.34", nil), ("2607:6bc0::7", nil),
+                               ("::ffff:198.19.1.1", "claude.ai"), ("not an address", nil)] as [(String, String?)] {
+                let slow = FilterDecision.classify(ip: ip, name: name, list: list)
+                expect(FilterDecision.classify(ip: ip, name: name, matcher: matcher) == slow, "parsed list: \(ip)")
+            }
+            expect(CIDR("10.0.0.0/8")?.contains(bytes: [10, 1, 2, 3]) == true && CIDR("10.0.0.0/8")?.contains(bytes: [10, 1]) == false, "networks by bytes")
+        }
+
+        // filter.log: routine allows summed per minute, the rest line by line.
+        do {
+            expect(FlowTally.routine(.ok, delay: 0.3) && !FlowTally.routine(.ok, delay: 0.7) && !FlowTally.routine(.unknown, delay: 0.1), "routine allows")
+            var tally = FlowTally()
+            let start = Date()
+            tally.add(app: "claude", service: "anthropic", via: "utun4 tunnel", delay: 0.2, now: start)
+            tally.add(app: "claude", service: "anthropic", via: "utun4 tunnel", delay: 0.4, now: start.addingTimeInterval(5))
+            tally.add(app: "Codex", service: "openai", via: "en0 physical", delay: 0.1, now: start.addingTimeInterval(9))
+            expect(tally.flush(now: start.addingTimeInterval(30)).isEmpty, "a minute not over: nothing yet")
+            let lines = tally.flush(now: start.addingTimeInterval(61))
+            expect(lines.count == 2 && lines[0].hasPrefix("filter: Codex → openai via en0 physical: 1 allowed")
+                   && lines[1].contains("claude → anthropic via utun4 tunnel: 2 allowed") && lines[1].hasSuffix("slowest 0.40 s"), "a minute summed: \(lines)")
+            expect(tally.flush(now: start.addingTimeInterval(200)).isEmpty, "nothing counted: nothing said")
+        }
+
+        // Route lookups: one per /24 or /64.
+        expect(RouteLookup.cacheKey("160.79.104.10") == "160.79.104/24" && RouteLookup.cacheKey("160.79.104.200") == RouteLookup.cacheKey("160.79.104.10")
+               && RouteLookup.cacheKey("2607:6bc0:0:1::5") == "26076bc000000001/64" && RouteLookup.cacheKey("nonsense") == nil, "route cache keys")
+        expect(RouteLookup.interface(for: "127.0.0.2") == "lo0" && RouteLookup.interface(for: "127.0.0.1") == "lo0", "route lookup, cached")
+        expect(RouteLookup.interface(for: "::1") == "lo0", "route lookup over IPv6")
+
         // Zero window: a flow waits for a check that started after it arrived; a burst shares one.
         do {
             var finish: [(Int) -> Void] = []

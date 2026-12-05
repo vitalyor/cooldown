@@ -81,6 +81,32 @@ public struct AIList: Codable, Equatable, Sendable {
     public func isShared(_ ip: String) -> Bool { shared.contains { CIDR($0)?.contains(ip) == true } }
 }
 
+/// A list with its networks parsed once: the filter asks it about every flow, and the list
+/// changes only with an update.
+public struct AIMatcher: Sendable {
+    public let list: AIList
+    private let networks: [(service: String, cidrs: [CIDR])]
+    private let shared: [CIDR]
+    private let fake: [CIDR]
+
+    public init(_ list: AIList) {
+        self.list = list
+        networks = list.networks.sorted { $0.key < $1.key }.map { ($0.key, $0.value.compactMap(CIDR.init)) }
+        shared = list.shared.compactMap(CIDR.init)
+        fake = list.fake.compactMap(CIDR.init)
+    }
+
+    public func service(forName name: String) -> String? { list.service(forName: name) }
+
+    /// An address as bytes (`CIDR.bytes`), parsed once per flow.
+    public func service(forAddress bytes: [UInt8]) -> String? {
+        networks.first { $0.cidrs.contains { $0.contains(bytes: bytes) } }?.service
+    }
+
+    public func isFake(_ bytes: [UInt8]) -> Bool { fake.contains { $0.contains(bytes: bytes) } }
+    public func isShared(_ bytes: [UInt8]) -> Bool { shared.contains { $0.contains(bytes: bytes) } }
+}
+
 /// "160.79.104.0/21" or "2607:6bc0::/48".
 public struct CIDR: Equatable, Sendable {
     public let address: String
@@ -95,7 +121,11 @@ public struct CIDR: Equatable, Sendable {
     }
 
     public func contains(_ ip: String) -> Bool {
-        guard let other = CIDR.bytes(ip), other.count == bytes.count else { return false }
+        CIDR.bytes(ip).map(contains(bytes:)) ?? false
+    }
+
+    public func contains(bytes other: [UInt8]) -> Bool {
+        guard other.count == bytes.count else { return false }
         var left = prefix
         for (a, b) in zip(bytes, other) where left > 0 {
             let mask: UInt8 = left >= 8 ? 0xFF : ~(0xFF >> UInt8(left))
@@ -106,7 +136,7 @@ public struct CIDR: Equatable, Sendable {
     }
 
     /// 4 bytes for IPv4 (an IPv4-mapped IPv6 address counts as IPv4), 16 for IPv6.
-    static func bytes(_ ip: String) -> [UInt8]? {
+    public static func bytes(_ ip: String) -> [UInt8]? {
         var v4 = in_addr()
         if inet_pton(AF_INET, ip, &v4) == 1 { return withUnsafeBytes(of: &v4) { Array($0) } }
         var v6 = in6_addr()

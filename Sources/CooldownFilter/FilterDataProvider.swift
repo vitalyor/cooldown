@@ -32,22 +32,25 @@ final class FilterDataProvider: NEFilterDataProvider {
             Watch.shared.canarySeen()
             return .drop()
         }
-        let source = Source(flow.sourceAppAuditToken)
-        if source.ownCheck { return .allow() }
-        let seen = Seen(id: flow.identifier, at: Date(), app: source.name, ip: ip, port: port,
+        // Classified first: most flows on the shared fronts are not AI, and need nothing more.
+        let seen = Seen(id: flow.identifier, at: Date(), token: flow.sourceAppAuditToken, ip: ip, port: port,
                         udp: socket.socketProtocol == IPPROTO_UDP, name: socket.remoteHostname)
-        if seen.name == nil, !seen.udp, FilterDecision.classify(ip: ip, name: nil, list: Watch.shared.list) == nil {
+        let destination = FilterDecision.classify(ip: ip, name: seen.name, matcher: Watch.shared.matcher)
+        if destination == nil, seen.name == nil, !seen.udp {
             // A shared front or a fake address: the name in the TLS handshake decides.
             Watch.shared.waiting(seen)
             return .filterDataVerdict(withFilterInbound: false, peekInboundBytes: 0, filterOutbound: true, peekOutboundBytes: 4096)
         }
-        Watch.shared.judge(seen, name: seen.name)
+        if let destination, destination.kind != .other { Watch.shared.judge(seen, destination, name: seen.name) }
         return .allow()
     }
 
     override func handleOutboundData(from flow: NEFilterFlow, readBytesStartOffset offset: Int, readBytes: Data) -> NEFilterDataVerdict {
         if let seen = Watch.shared.peeked(flow.identifier) {
-            Watch.shared.judge(seen, name: TLSHello.serverName(readBytes) ?? "")
+            let name = TLSHello.serverName(readBytes) ?? ""
+            if let destination = FilterDecision.classify(ip: seen.ip, name: name, matcher: Watch.shared.matcher), destination.kind != .other {
+                Watch.shared.judge(seen, destination, name: name)
+            }
         }
         return .allow()
     }
@@ -93,7 +96,8 @@ struct Source {
 struct Seen {
     var id: UUID
     var at: Date
-    var app: String
+    /// The app's audit token: which app it is is worked out only for AI flows.
+    var token: Data?
     var ip: String
     var port: UInt16
     var udp: Bool
@@ -110,9 +114,15 @@ final class Watch: @unchecked Sendable {
 
     weak var provider: NEFilterDataProvider?
     private var current = AIList.base
+    private var currentMatcher = AIMatcher(AIList.base)
     var list: AIList {
         lock.lock(); defer { lock.unlock() }
         return current
+    }
+    /// The list with its networks parsed (once per list change, not per flow).
+    var matcher: AIMatcher {
+        lock.lock(); defer { lock.unlock() }
+        return currentMatcher
     }
     private var config: FilterConfig?
     private var pending: [UUID: Seen] = [:]
@@ -121,6 +131,9 @@ final class Watch: @unchecked Sendable {
     private var canary: Date?
     private let started = Date()
     private var batches: [String: ProbeBatcher<RouteExit?>] = [:]
+    /// Route lookups and app names, off the flow callbacks.
+    private let lookups = DispatchQueue(label: "cooldown.filter.lookups", qos: .utility)
+    private var tallied = FlowTally()
 
     // MARK: Flows (called on the provider's queue; quick, the work goes to `queue`)
 
@@ -141,29 +154,49 @@ final class Watch: @unchecked Sendable {
         lock.lock(); canary = Date(); lock.unlock()
     }
 
-    func judge(_ seen: Seen, name: String?) {
-        let list = self.list
-        guard let destination = FilterDecision.classify(ip: seen.ip, name: name, list: list), destination.kind != .other else { return }
-        let interface = RouteLookup.interface(for: seen.ip)
-        let path = PathKind(interface: interface)
-        let plan = FilterDecision.plan(destination, path: path, udp: seen.udp)
-        let head = "filter: \(seen.app) → \(name.map { $0.isEmpty ? "(no name)" : $0 } ?? "-") (\(seen.ip):\(seen.port) \(seen.udp ? "udp" : "tcp")) "
-            + "\(destination.kind.rawValue) \(destination.service ?? "?") via \(interface ?? "?") \(path.rawValue)"
-        guard plan == .probe, let service = destination.service else {
-            note(head + ": would \(plan.text) at once")
-            return
-        }
-        queue.async { [self] in
-            let batcher = batches[service] ?? ProbeBatcher { done in Probe.run(service) { exit in self.queue.async { done(exit) } } }
-            batches[service] = batcher
-            let number = batcher.started + 1
-            batcher.join { [self] exit in
-                let config = lockedConfig()
-                let verdict = FilterDecision.judge(exit, config ?? FilterConfig(forbidden: [], refused: [], known: [], holdNew: false, list: nil))
-                let seenExit = exit.map { "\($0.country)\($0.colo.isEmpty ? "" : "/" + $0.colo) \(config?.known.contains($0.ip) == true ? "known" : "new")" } ?? "no answer"
-                let delay = String(format: "%.2f", Date().timeIntervalSince(seen.at))
-                note(head + ": check #\(number) \(seenExit) \(verdict.rawValue)\(config == nil ? " (no settings from Cooldown yet)" : "")"
-                     + " → would \(FilterDecision.after(verdict).text) after \(delay) s")
+    /// An AI flow. Its app is named here, while the process surely runs (the guard's own curl
+    /// checks are left alone); the route and the check go off the flow callback (in stage 1 they
+    /// only feed the log).
+    func judge(_ seen: Seen, _ destination: Destination, name: String?) {
+        let source = Source(seen.token)
+        if source.ownCheck { return }
+        lookups.async { [self] in
+            let config = lockedConfig()
+            // The guard is off, paused or off for this agent: the filter lets it go too.
+            if let service = destination.service, let config, !config.guards(service) {
+                tally(source.name, service, "any route, guard off", delay: 0)
+                return
+            }
+            let interface = RouteLookup.interface(for: seen.ip)
+            let path = PathKind(interface: interface)
+            let via = "\(interface ?? "?") \(path.rawValue)"
+            let head = "filter: \(source.name) → \(name.map { $0.isEmpty ? "(no name)" : $0 } ?? "-") (\(seen.ip):\(seen.port) \(seen.udp ? "udp" : "tcp")) "
+                + "\(destination.kind.rawValue) \(destination.service ?? "?") via \(via)"
+            let plan = FilterDecision.plan(destination, path: path, udp: seen.udp)
+            guard plan == .probe, let service = destination.service else {
+                flow(head + ": would \(plan.text) at once")
+                return
+            }
+            queue.async { [self] in
+                let batcher = batches[service] ?? ProbeBatcher { done in Probe.run(service) { exit in self.queue.async { done(exit) } } }
+                batches[service] = batcher
+                let number = batcher.started + 1
+                batcher.join { [self] exit in
+                    let config = lockedConfig()
+                    let verdict = FilterDecision.judge(exit, config ?? FilterConfig(forbidden: [], refused: [], known: [], holdNew: false, list: nil), service: service)
+                    let delay = Date().timeIntervalSince(seen.at)
+                    if config != nil, FlowTally.routine(verdict, delay: delay) {
+                        tally(source.name, service, via, delay: delay)
+                        return
+                    }
+                    let label = exit.map { exit -> String in
+                        let known = config?.known.contains(exit.ip) == true ? "known"
+                            : config?.allowedOnce?[service]?.contains(exit.ip) == true ? "allowed once" : "new"
+                        return "\(exit.country)\(exit.colo.isEmpty ? "" : "/" + exit.colo) \(known)"
+                    } ?? "no answer"
+                    flow(head + ": check #\(number) \(label) \(verdict.rawValue)\(config == nil ? " (no settings from Cooldown yet)" : "")"
+                         + " → would \(FilterDecision.after(verdict).text) after \(String(format: "%.2f", delay)) s")
+                }
             }
         }
     }
@@ -176,13 +209,32 @@ final class Watch: @unchecked Sendable {
         return f
     }()
 
-    /// A line for the app's logs, stamped with the time it happened (the app fetches every 5 s).
+    /// A lifecycle line: to the system log and the app's activity log.
     func note(_ line: String) {
         logger.log("\(line, privacy: .public)")
+        flow(line)
+    }
+
+    /// A line for the app's logs, stamped with the time it happened (the app fetches every 5 s).
+    /// Flows only go here: dozens a minute would flood the system log.
+    func flow(_ line: String) {
         lock.lock()
+        append(line)
+        lock.unlock()
+    }
+
+    /// Under the lock.
+    private func append(_ line: String, at date: Date = Date()) {
         last += 1
-        lines.append((last, clock.string(from: Date()) + " " + line))
+        lines.append((last, clock.string(from: date) + " " + line))
         if lines.count > 1000 { lines.removeFirst(lines.count - 1000) }
+    }
+
+    private func tally(_ app: String, _ service: String, _ via: String, delay: TimeInterval) {
+        lock.lock()
+        let now = Date()
+        tallied.add(app: app, service: service, via: via, delay: delay, now: now)
+        tallied.flush(now: now).forEach { append($0, at: now) }
         lock.unlock()
     }
 
@@ -198,6 +250,7 @@ final class Watch: @unchecked Sendable {
         config = new
         let changed = merged != current
         current = merged
+        if changed { currentMatcher = AIMatcher(merged) }
         lock.unlock()
         guard changed, let provider else { return }
         note("filter: list \(merged.seq) in use")
@@ -208,6 +261,9 @@ final class Watch: @unchecked Sendable {
 
     func report(after seq: Int) -> FilterReport {
         lock.lock(); defer { lock.unlock() }
+        // The minute's routine allows, once it is over (the app asks every 5 s).
+        let now = Date()
+        tallied.flush(now: now).forEach { append($0, at: now) }
         return FilterReport(lines: lines.filter { $0.0 > seq }.map(\.1), last: last, canary: canary, listSeq: current.seq,
                             started: started, configured: config != nil)
     }
