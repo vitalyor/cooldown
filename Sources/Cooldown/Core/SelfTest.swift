@@ -69,6 +69,7 @@ enum SelfTest {
             expect(RouteGuard.worst(nil, nil, forbidden: forbidden) == nil, "guard: no answer on either family")
             expect(AgentHooks.guardCommand("anthropic", "prompt").contains("[ -x"), "guard: missing script lets the agent go")
             expect(!AgentHooks.guardCommand("anthropic", "prompt").contains(AgentHooks.marker), "guard: hook kept apart from the others")
+            failures += guardPacing()
         }
         // A permission card goes away once Claude got its answer in its own window: the result of
         // that very call is in the transcript (another call's result is not enough).
@@ -461,6 +462,43 @@ enum SelfTest {
                    "the answer to a Codex question is the app's own reply, and it is recognised as answered")
         }
         expect(PhoneLink.card(long).body.count <= PhoneLink.maxBody, "a card fits inside the push, so the phone needs no network to show it")
+        return failures
+    }
+
+    /// The VPN guard's pace and its files: when the hooks' state is rewritten, what the log says,
+    /// a hook's touch, and which IPv6 addresses count.
+    static func guardPacing() -> [String] {
+        var failures: [String] = []
+        func expect(_ condition: Bool, _ name: String) { if !condition { failures.append(name) } }
+        // The hooks' state file: rewritten on another word, on aging and every 10 s, not more.
+        let due = RouteGuard.stateDue
+        expect(due(nil, "ok", 100) && due(("ok", 100), "block", 100) && due(("ok", 100), "ok", 0) && due(("ok", 0), "ok", 100),
+               "guard: state written on a new word or aging")
+        expect(!due(("ok", 100), "ok", 109) && due(("ok", 100), "ok", 110) && due(("ok", 100), "ok", 90), "guard: same word rewritten every 10 s (or clock back)")
+        // The log: a change is said, the same wrong state counted and said every 10 minutes.
+        let now = Date()
+        let ru = RouteExit(ip: "198.51.100.23", country: "RU", colo: "")
+        func reading(_ verdict: RouteVerdict, _ exit: RouteExit?, misses: Int = 0, at: Date = now) -> RouteReading {
+            RouteReading(verdict: verdict, exit: exit, appVerdict: verdict, appExit: exit, at: at, misses: misses)
+        }
+        let step = RouteGuard.logStep
+        let wrong = reading(.forbidden, ru)
+        expect(step(nil, wrong, nil, now) == .line && step(reading(.ok, nil), wrong, nil, now) == .line, "guard log: a change is written")
+        expect(step(wrong, wrong, (now, 3), now) == .count, "guard log: the same wrong state only counted")
+        expect(step(wrong, wrong, (now.addingTimeInterval(-601), 40), now) == .still(41), "guard log: said again every 10 minutes")
+        expect(step(reading(.ok, ru), reading(.ok, ru), nil, now) == .none, "guard log: a fine route says nothing")
+        expect(step(reading(.unchecked, nil, misses: 1), reading(.unchecked, nil, misses: 2), (now, 0), now) == .line
+               && step(reading(.unchecked, nil, misses: 3), reading(.unchecked, nil, misses: 4), (now, 0), now) == .count,
+               "guard log: lost answers said up to the third")
+        expect(step(reading(.forbidden, ru, at: .distantPast), wrong, (now, 5), now) == .line, "guard log: still wrong after a network change is said")
+        // A hook's touch counts for a minute.
+        expect(RouteGuard.recent(now.addingTimeInterval(-59), now: now) && !RouteGuard.recent(now.addingTimeInterval(-61), now: now)
+               && !RouteGuard.recent(now.addingTimeInterval(120), now: now), "guard: a hook's call counts for a minute")
+        // IPv6 that can leave: global or unique-local, not link-local or loopback.
+        func v6(_ text: String) -> [UInt8] { var a = in6_addr(); inet_pton(AF_INET6, text, &a); return withUnsafeBytes(of: &a) { Array($0) } }
+        expect(NetWatch.routableIPv6(v6("2a02:6b8::1")) && NetWatch.routableIPv6(v6("fd00::5")), "guard: global and ULA IPv6 count")
+        expect(!NetWatch.routableIPv6(v6("fe80::1")) && !NetWatch.routableIPv6(v6("febf::1")) && !NetWatch.routableIPv6(v6("::1"))
+               && !NetWatch.routableIPv6(v6("::")) && NetWatch.routableIPv6(v6("fec0::1")), "guard: link-local and loopback IPv6 do not")
         return failures
     }
 }

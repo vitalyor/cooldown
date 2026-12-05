@@ -200,6 +200,15 @@ final class RouteGuard: ObservableObject {
     /// is out of date, its results are dropped, and a new round follows.
     private var generation = 0
     private var rerun = false
+    /// Services to ask again in an extra pass of this round, the others' answers being fresh
+    /// (another service saw a new country: only Google, asked more rarely, is behind).
+    private var followUp: Set<GuardService> = []
+    /// What the hooks' state files say now (they are rewritten only when that must change).
+    private var stateWritten: [GuardService: (word: String, at: Int)] = [:]
+    /// The hook files as last written: a round rewrites them only when something changed.
+    private var hookSignature = ""
+    /// Checks of a service in the same state not logged since this time (see `log`).
+    private var logQuiet: [GuardService: (since: Date, count: Int)] = [:]
     private var episode: Date?
     private var announced = false
     private var lastCard = ""
@@ -464,6 +473,10 @@ final class RouteGuard: ObservableObject {
         settlingSince = nil
         unsettledSince = nil
         rerun = false
+        followUp = []
+        stateWritten = [:]
+        hookSignature = ""
+        logQuiet = [:]
         pending = [:]
         cliNoted = false
         forgetReadings()
@@ -621,17 +634,26 @@ final class RouteGuard: ObservableObject {
             scheduleNext(allGood: true)
             return
         }
+        // Offline every probe fails: none is started and no timer set; coming back online starts
+        // a round (pathChanged). Readings were aged when the network went, so nothing is let out.
+        if !online {
+            releaseWaiters()
+            timer?.invalidate()
+            timer = nil
+            return
+        }
         checking = true
         let roundStart = Date()
         timer?.invalidate()
-        writeHookFiles()
+        writeHookFiles(force: false)
         var started = generation
         var passes = 0
+        var services = GuardService.watched.filter(due)
         repeat {
             rerun = false
+            followUp = []
             started = generation
             passes += 1
-            let services = GuardService.watched.filter(due)
             // A network that changes faster than a pass takes would throw every answer away: from
             // the third pass on, the answers count anyway (they are as fresh as any could be).
             let keep = passes >= 3
@@ -643,7 +665,11 @@ final class RouteGuard: ObservableObject {
                     record(service, trace)
                 }
             }
-        } while (rerun || started != generation) && passes < 3 && Self.live(Date())
+            // The network moved (or an answer asks for it): everything again. Otherwise only the
+            // services a pass asked to follow up (the others' answers are fresh).
+            services = rerun || started != generation ? GuardService.watched.filter(due)
+                : GuardService.watched.filter { followUp.contains($0) && due($0) }
+        } while !services.isEmpty && passes < 3 && Self.live(Date())
         checking = false
         // The network moved during the last pass: its answers counted, but they may be from before
         // the change. Checked again at once rather than at the next timer.
@@ -676,7 +702,8 @@ final class RouteGuard: ObservableObject {
     /// change or a new exit for another service, which age its reading.
     private func due(_ service: GuardService) -> Bool {
         guard service == .google, let reading = readings[service] else { return true }
-        let running = NSWorkspace.shared.runningApplications.contains { service.apps.contains($0.bundleIdentifier ?? "") }
+        // Antigravity CLI works with the app closed: its hook's calls count as running too.
+        let running = Self.usedRecently(service) || NSWorkspace.shared.runningApplications.contains { service.apps.contains($0.bundleIdentifier ?? "") }
         let every: TimeInterval
         if reading.verdict == .unchecked || reading.appVerdict == .unchecked {
             // One lost answer is asked again soon (a dropped VPN often looks just like that from
@@ -704,10 +731,19 @@ final class RouteGuard: ObservableObject {
         let wrongFor = problemSince.map { Date().timeIntervalSince($0) } ?? 0
         let base: TimeInterval = allGood ? (Self.agentsBusy ? 5 : 15) : (wrongFor < 60 ? 5 : 15)
         var wait = base * Double.random(in: 0.8...1.2)
+        // The hooks trust Cooldown's word for 30 s and it is rewritten only every 10 s or so (see
+        // writeState): the next round, late by the timer's tolerance and as long as a round can
+        // take, must still come in time, or the hooks would check on their own meanwhile.
+        let now = Date()
+        let written = GuardService.watched.filter { $0 != .google }.compactMap { stateWritten[$0] }
+            .filter { $0.at > 0 && $0.word != "unchecked" }.map { now.timeIntervalSince1970 - Double($0.at) }
+        if let oldest = written.max() { wait = min(wait, max(4, (30 - 8 - oldest) / 1.2)) }
         if let until = Settings.guardPausedUntil, until > Date() { wait = max(wait, until.timeIntervalSinceNow + 1) }
         let next = Timer(timeInterval: wait, repeats: false) { _ in
             Task { @MainActor in await RouteGuard.shared.round() }
         }
+        // Lets macOS group wake-ups (the pace above is random anyway).
+        next.tolerance = wait * 0.2
         // In the common modes: an open menu or a dragged window must not hold the checks up.
         RunLoop.main.add(next, forMode: .common)
         timer = next
@@ -716,8 +752,24 @@ final class RouteGuard: ObservableObject {
     private static var agentsBusy: Bool {
         if quiet { return false }
         if ProviderID.agents.contains(where: { !AgentActivity.shared.working($0).isEmpty }) { return true }
+        // A hook called within the minute: an agent works (Antigravity CLI is not seen otherwise).
+        if GuardService.allCases.contains(where: { usedRecently($0) }) { return true }
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
         return GuardService.allCases.contains { $0.apps.contains(front) }
+    }
+
+    /// The hooks touch `used-<service>` on every call: an agent of that service at work, even
+    /// with its app closed (Antigravity CLI, a terminal agent).
+    static func usedRecently(_ service: GuardService, now: Date = Date()) -> Bool {
+        var info = stat()
+        guard stat(dir.appendingPathComponent("used-" + service.rawValue).path, &info) == 0 else { return false }
+        return recent(Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec)), now: now)
+    }
+
+    /// A touch less than a minute old (and not from the future: a clock set back).
+    nonisolated static func recent(_ touched: Date, now: Date) -> Bool {
+        let age = now.timeIntervalSince(touched)
+        return age >= -1 && age < 60
     }
 
     // MARK: Checking a route
@@ -726,13 +778,16 @@ final class RouteGuard: ObservableObject {
     /// with a system proxy set, the route the apps take through it.
     nonisolated static func trace(_ service: GuardService) async -> RouteTrace {
         let proxied = systemProxy
+        // No IPv6 address that could reach the internet (only link-local ones): nothing can leave
+        // over IPv6, and a curl for it would only fail.
+        let v6 = NetWatch.hasIPv6()
         let forbidden = Settings.guardForbidden
         // Per host, in order: IPv4, IPv6, the system proxy. The order picks which exit is shown
         // and learned when all are fine: the first host's IPv4, the usual path.
         let answers = await withTaskGroup(of: (Int, RouteExit?).self) { group in
             for (index, host) in service.hosts.enumerated() {
                 group.addTask { (index * 3, await traceOnce(service, host, family: "-4")) }
-                group.addTask { (index * 3 + 1, await traceOnce(service, host, family: "-6")) }
+                if v6 { group.addTask { (index * 3 + 1, await traceOnce(service, host, family: "-6")) } }
                 if proxied { group.addTask { (index * 3 + 2, await traceThroughSystem(service, host)) } }
             }
             var all: [Int: RouteExit] = [:]
@@ -745,7 +800,7 @@ final class RouteGuard: ObservableObject {
         let refused = Set(Settings.guardRefused)
         return RouteTrace(direct: worst(direct, forbidden: forbidden, refused: refused),
                           viaProxy: proxied ? worst(viaProxy, forbidden: forbidden, refused: refused) : nil,
-                          asked: service.hosts.count * (proxied ? 3 : 2), answered: answers.values.compactMap { $0 }.count,
+                          asked: service.hosts.count * (1 + (v6 ? 1 : 0) + (proxied ? 1 : 0)), answered: answers.values.compactMap { $0 }.count,
                           proxied: proxied, answers: direct.compactMap { $0 }, proxyAnswers: viaProxy.compactMap { $0 })
     }
 
@@ -869,11 +924,12 @@ final class RouteGuard: ObservableObject {
             google.at = min(google.at, Date().addingTimeInterval(-60))
             readings[.google] = google
             Self.state.set(.google, google)
-            rerun = true
+            // Google alone is behind: the others were just asked.
+            followUp.insert(.google)
         }
         let reading = RouteReading(verdict: verdict, exit: trace.direct, appVerdict: appVerdict, appExit: appExit, at: Date(),
                                    proxied: trace.proxied, misses: misses)
-        Self.log(service, reading, trace, before: readings[service])
+        log(service, reading, trace, before: readings[service])
         readings[service] = reading
         Self.state.set(service, reading)
         writeState(service, reading)
@@ -890,22 +946,52 @@ final class RouteGuard: ObservableObject {
         enforce()
     }
 
-    /// The journal (activity.log): every check that is not plainly fine, and every change. No
-    /// addresses: the country, the Cloudflare site and whether the exit is one already known.
-    private static func log(_ service: GuardService, _ reading: RouteReading, _ trace: RouteTrace, before: RouteReading?) {
+    /// The journal (activity.log): every change (lost answers counted up to the third), and while
+    /// a service stays wrong a line every 10 minutes with the checks made meanwhile. No addresses:
+    /// the country, the Cloudflare site and whether the exit is one already known.
+    private func log(_ service: GuardService, _ reading: RouteReading, _ trace: RouteTrace, before: RouteReading?) {
+        let ok = reading.verdict == .ok && reading.appVerdict == .ok
+        switch Self.logStep(before: before, reading: reading, quiet: logQuiet[service], now: Date()) {
+        case .line:
+            logQuiet[service] = ok ? nil : (Date(), 0)
+            AgentActivity.trace("guard: \(service.rawValue) " + Self.describe(reading, trace))
+        case .still(let count):
+            logQuiet[service] = (Date(), 0)
+            AgentActivity.trace("guard: \(service.rawValue) still " + Self.describe(reading, trace) + ", \(count) checks in 10 min")
+        case .count:
+            logQuiet[service] = (logQuiet[service]?.since ?? Date(), (logQuiet[service]?.count ?? 0) + 1)
+        case .none:
+            logQuiet[service] = nil
+        }
+    }
+
+    enum LogStep: Equatable { case line, still(Int), count, none }
+
+    /// What one check writes: a line when anything changed (after a network change, a wrong
+    /// route is said again), otherwise a count while wrong, said every 10 minutes.
+    nonisolated static func logStep(before: RouteReading?, reading: RouteReading, quiet: (since: Date, count: Int)?, now: Date) -> LogStep {
+        let ok = reading.verdict == .ok && reading.appVerdict == .ok
         let changed = before.map { $0.verdict != reading.verdict || $0.appVerdict != reading.appVerdict || $0.exit?.ip != reading.exit?.ip
-            || $0.appExit?.ip != reading.appExit?.ip } ?? true
-        guard changed || reading.verdict != .ok || reading.appVerdict != .ok else { return }
+            || $0.appExit?.ip != reading.appExit?.ip || ($0.misses != reading.misses && reading.misses <= 3)
+            || (!ok && $0.at == .distantPast) } ?? true
+        if changed { return .line }
+        if ok { return .none }
+        let count = (quiet?.count ?? 0) + 1
+        if let since = quiet?.since, now.timeIntervalSince(since) >= 600 { return .still(count) }
+        return .count
+    }
+
+    private static func describe(_ reading: RouteReading, _ trace: RouteTrace) -> String {
         func exit(_ exit: RouteExit?) -> String {
             guard let exit else { return "none" }
             let known = Settings.guardExits.values.contains { $0[exit.ip] != nil }
             return "\(exit.country)\(exit.colo.isEmpty ? "" : "/" + exit.colo) \(known ? "known" : "new")"
         }
-        var line = "guard: \(service.rawValue) \(reading.verdict.rawValue) \(exit(reading.exit))"
+        var line = "\(reading.verdict.rawValue) \(exit(reading.exit))"
         if reading.proxied { line += ", apps \(reading.appVerdict.rawValue) \(exit(reading.appExit))" }
         line += ", answers \(trace.answered)/\(trace.asked)"
         if reading.misses > 0 { line += ", misses \(reading.misses)" }
-        AgentActivity.trace(line)
+        return line
     }
 
     // MARK: Exits
@@ -969,6 +1055,16 @@ final class RouteGuard: ObservableObject {
         guard known.values.contains(where: { !$0.isEmpty }) else { return false }
         if known.values.contains(where: { $0[exit.ip] != nil }) { return false }
         return !allowedNow.contains("\(service.rawValue)|\(exit.ip)")
+    }
+
+    /// Addresses allowed "only now", by service (the traffic filter judges with them too).
+    var allowedOnce: [String: [String]] {
+        var result: [String: [String]] = [:]
+        for key in allowedNow.sorted() {
+            let parts = key.split(separator: "|", maxSplits: 1).map(String.init)
+            if parts.count == 2 { result[parts[0], default: []].append(parts[1]) }
+        }
+        return result
     }
 
     /// What a card asking about exits is about: an answer applies only to exactly these.
@@ -1315,61 +1411,80 @@ final class RouteGuard: ObservableObject {
 
     /// `on` (holding this app's path: a deleted Cooldown leaves the hooks inert) while the guard
     /// works, the countries and addresses refused, and the words a hook shows, in the person's language.
-    func writeHookFiles() {
+    /// `force: false` (each round): written only when something in them changed, or `on` went missing.
+    func writeHookFiles(force: Bool = true) {
         let dir = Self.dir
         let fm = FileManager.default
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let files = hookFiles()
         let on = dir.appendingPathComponent("on")
-        // The path tells the hooks whether Cooldown was deleted. Run from a disk image or from
-        // where macOS moved a downloaded app (App Translocation), that path vanishes by itself, and
-        // the guard would quietly go off: no path then, the guard stays on until Cooldown says so.
-        let path = Bundle.main.bundlePath
-        let app = path.contains("/AppTranslocation/") || path.hasPrefix("/Volumes/") ? "" : path
-        // Written last: the hooks see it only once the rest (countries, messages) is in place.
-        defer {
-            // This run's process on the third line: if it is gone (a crash), the hooks no longer
-            // take its last answer and check by themselves.
-            if Self.live(Date()) {
-                Self.write(app + "\n\n\(getpid())\n", to: on)
-            } else if Settings.guardEnabled, let until = Settings.guardPausedUntil, until > Date() {
-                // Paused: the end of the pause on the second line, so the hooks come back on time by
-                // themselves even if Cooldown is closed meanwhile.
-                Self.write(app + "\n" + "\(Int(until.timeIntervalSince1970))\n\(getpid())\n", to: on)
-            } else {
-                try? fm.removeItem(at: on)
-            }
+        let signature = files.map { "\($0.name)\u{1}\($0.text ?? "\u{2}")" }.joined(separator: "\u{3}")
+        let onWanted = files.last?.text != nil
+        if !force, signature == hookSignature, onWanted == fm.fileExists(atPath: on.path) { return }
+        hookSignature = signature
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        for file in files {
+            let url = dir.appendingPathComponent(file.name)
+            if let text = file.text { Self.write(text, to: url) } else { try? fm.removeItem(at: url) }
         }
-        Self.write(Settings.guardForbidden.sorted().joined(separator: " ") + "\n", to: dir.appendingPathComponent("forbidden"))
-        Self.write(Settings.guardRefused.joined(separator: "\n") + "\n", to: dir.appendingPathComponent("refused"))
+    }
+
+    /// The hook files' names and contents (nil: no such file), `on` last: the hooks see it only
+    /// once the rest (countries, messages) is in place.
+    private func hookFiles() -> [(name: String, text: String?)] {
+        var files: [(name: String, text: String?)] = []
+        files.append(("forbidden", Settings.guardForbidden.sorted().joined(separator: " ") + "\n"))
+        files.append(("refused", Settings.guardRefused.joined(separator: "\n") + "\n"))
         // New addresses hold work: the hook compares with every address already allowed (any agent).
-        let strict = dir.appendingPathComponent("known")
         let allowed = Set(Settings.guardExits.values.flatMap(\.keys)).union(allowedNow.map { String($0.split(separator: "|").last ?? "") })
-        if Settings.guardHoldNew, !allowed.isEmpty {
-            Self.write(allowed.sorted().joined(separator: "\n") + "\n", to: strict)
-        } else {
-            try? fm.removeItem(at: strict)
-        }
+        files.append(("known", Settings.guardHoldNew && !allowed.isEmpty ? allowed.sorted().joined(separator: "\n") + "\n" : nil))
         func clean(_ text: String) -> String {
             text.replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\\", with: "/").replacingOccurrences(of: "\n", with: " ")
         }
         for service in GuardService.allCases {
             // Switched off for this agent: its hook lets everything through.
-            let skip = dir.appendingPathComponent("skip-" + service.rawValue)
-            if service.off { Self.write("off\n", to: skip) } else { try? fm.removeItem(at: skip) }
+            files.append(("skip-" + service.rawValue, service.off ? "off\n" : nil))
             let block = L("Cooldown: %@ сейчас видит вас не через VPN. Запрос не отправлен — повторите, когда VPN заработает.", service.name)
             let unchecked = L("Cooldown: не удалось проверить маршрут к %@. Запрос не отправлен — проверьте VPN и повторите.", service.name)
-            Self.write(clean(block), to: dir.appendingPathComponent("msg-\(service.rawValue)-block"))
-            Self.write(clean(unchecked), to: dir.appendingPathComponent("msg-\(service.rawValue)-unchecked"))
             let new = L("Cooldown: маршрут к %@ идёт через новый адрес. Запрос не отправлен — разрешите адрес в Cooldown, если это ваш VPN.", service.name)
-            Self.write(clean(new), to: dir.appendingPathComponent("msg-\(service.rawValue)-new"))
+            files.append(("msg-\(service.rawValue)-block", clean(block)))
+            files.append(("msg-\(service.rawValue)-unchecked", clean(unchecked)))
+            files.append(("msg-\(service.rawValue)-new", clean(new)))
         }
+        // The path tells the hooks whether Cooldown was deleted. Run from a disk image or from
+        // where macOS moved a downloaded app (App Translocation), that path vanishes by itself, and
+        // the guard would quietly go off: no path then, the guard stays on until Cooldown says so.
+        let path = Bundle.main.bundlePath
+        let app = path.contains("/AppTranslocation/") || path.hasPrefix("/Volumes/") ? "" : path
+        // This run's process on the third line: if it is gone (a crash), the hooks no longer
+        // take its last answer and check by themselves.
+        if Self.live(Date()) {
+            files.append(("on", app + "\n\n\(getpid())\n"))
+        } else if Settings.guardEnabled, let until = Settings.guardPausedUntil, until > Date() {
+            // Paused: the end of the pause on the second line, so the hooks come back on time by
+            // themselves even if Cooldown is closed meanwhile.
+            files.append(("on", app + "\n" + "\(Int(until.timeIntervalSince1970))\n\(getpid())\n"))
+        } else {
+            files.append(("on", nil))
+        }
+        return files
     }
 
-    /// The direct route's verdict: the hooks run where the command-line agents do.
+    /// The direct route's verdict: the hooks run where the command-line agents do. Rewritten when
+    /// the word changes, and otherwise only once the time in it is 10 s old: the hooks trust it
+    /// for 30 s, and scheduleNext keeps the next round within that.
     private func writeState(_ service: GuardService, _ reading: RouteReading) {
         let word = reading.verdict == .ok ? "ok" : reading.verdict == .unchecked ? "unchecked" : reading.verdict == .unknown ? "new" : "block"
         let at = reading.at == .distantPast ? 0 : Int(reading.at.timeIntervalSince1970)
+        guard Self.stateDue(last: stateWritten[service], word: word, at: at) else { return }
+        stateWritten[service] = (word, at)
         Self.write("\(word) \(at)\n", to: Self.dir.appendingPathComponent(service.rawValue))
+    }
+
+    /// Whether a hook's state file must be rewritten: another word, aged (0) or no longer aged,
+    /// a clock set back, or the time in it 10 s old.
+    nonisolated static func stateDue(last: (word: String, at: Int)?, word: String, at: Int) -> Bool {
+        guard let last else { return true }
+        return last.word != word || (last.at == 0) != (at == 0) || at < last.at || at - last.at >= 10
     }
 
     /// Written only when it changed: these files are rewritten on every check otherwise.
