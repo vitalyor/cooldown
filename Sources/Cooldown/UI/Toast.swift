@@ -18,6 +18,14 @@ final class ToastController: ObservableObject {
         let panel: GlassPanel
         let model: CardModel
         var hideTask: Task<Void, Never>?
+        /// When the card last showed new content: the second click of a double-click must not
+        /// land on buttons that just appeared (the next question of a multi-step request).
+        var changedAt = Date()
+        /// Leaving: a click during the fade-out must not run its action again.
+        var removed = false
+        /// Clicks this soon after new content are ignored.
+        static let settle: TimeInterval = 0.4
+        var settled: Bool { !removed && Date().timeIntervalSince(changedAt) >= Self.settle }
         init(content: ToastContent, panel: GlassPanel, model: CardModel) {
             self.content = content; self.panel = panel; self.model = model
         }
@@ -128,6 +136,7 @@ final class ToastController: ObservableObject {
         }
         if let card = cards.first(where: { $0.content.key == content.key }) {
             card.content = content
+            card.changedAt = Date()
             card.model.content = content
             card.model.busy = false
             card.model.problem = nil
@@ -155,9 +164,14 @@ final class ToastController: ObservableObject {
         let panel = GlassPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         let card = Card(content: content, panel: panel, model: model)
         let view = ToastView(model: model,
-                             act: { [weak self, weak card] action in if let card { self?.perform(action, from: card) } },
+                             act: { [weak self, weak card] action in
+                                 guard let card, card.settled else { return }
+                                 self?.perform(action, from: card)
+                             },
                              choose: { [weak card] choice in
-                                 guard let card, let key = card.content.requestKey else { return }
+                                 // Typed answers come from the keyboard, not a stray second click.
+                                 guard let card, card.settled || (!card.removed && choice.id.hasPrefix("text:")),
+                                       let key = card.content.requestKey else { return }
                                  if choice.id == "__more" {
                                      card.model.showExtra = true
                                      DispatchQueue.main.async { ToastController.shared.resize(card) }
@@ -252,13 +266,18 @@ final class ToastController: ObservableObject {
         card.model.remaining = 1
         card.hideTask = Task { [weak self, weak card] in
             var left = seconds
+            var step = 0.25
             while left > 0 {
                 // Four redraws a second are enough for a countdown bar and much cheaper than ten.
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(for: .seconds(step))
                 guard !Task.isCancelled, let card else { return }
                 // Nobody at the Mac: keep the card until they are back, so it is not missed.
-                if !card.model.paused && Self.idleSeconds < 60 { left -= 0.25 }
-                card.model.remaining = max(0, left / seconds)
+                let running = !card.model.paused && Self.idleSeconds < 60
+                if running { left -= step }
+                // Paused or away: look again a second later instead of redrawing four times a second.
+                step = running ? 0.25 : 1
+                let remaining = max(0, left / seconds)
+                if remaining != card.model.remaining { card.model.remaining = remaining }
             }
             if let card {
                 // Gone from the Mac by itself: gone from the phone too (its buttons, the badge).
@@ -272,7 +291,10 @@ final class ToastController: ObservableObject {
         card.hideTask?.cancel()
         guard let index = cards.firstIndex(where: { $0.id == card.id }) else { return }
         cards.remove(at: index)
+        card.removed = true
         let panel = card.panel
+        // Clicks during the fade go to whatever is under the card, not to its buttons again.
+        panel.ignoresMouseEvents = true
         let frame = panel.frame
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.2
@@ -286,6 +308,8 @@ final class ToastController: ObservableObject {
     }
 
     private func perform(_ action: ToastAction, from card: Card) {
+        // Already answered (a double-click, or the card left meanwhile): never act twice.
+        guard !card.removed, cards.contains(where: { $0.id == card.id }) else { return }
         // Checking again does not close the alarm: it goes by itself once the route is fine, and
         // stays (here and on the phone) while work is still held.
         if case .guardCheck = action {
@@ -486,7 +510,8 @@ private struct ToastView: View {
                             .accessibilityLabel(L("Закрыть"))
                         }
                     }
-                    Text(content.title).font(.system(size: 14, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    // A thread title may be a whole first message: two lines, the rest in the window.
+                    Text(content.title).font(.system(size: 14, weight: .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     if !content.body.isEmpty {
                         Text(content.body).font(.callout).foregroundStyle(.secondary)
                             // A card that waits for an answer may list several things (a guard card does): room for them.
