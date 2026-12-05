@@ -889,6 +889,7 @@
 "Ответ не дошёл. Откройте чат на Mac и ответьте там." = "Die Antwort kam nicht an. Öffne den Chat auf dem Mac und antworte dort.";
 "Ответ не ушёл в Codex" = "Die Antwort hat Codex nicht erreicht";
 "Ответ отправлен: «%@»." = "Antwort gesendet: „%@“.";
+"Ответ уйдёт в Codex, когда он закончит ход: «%@»." = "Die Antwort geht an Codex, sobald es seinen Durchlauf beendet: „%@“.";
 "Ответить" = "Antworten";
 "Ответить в чате" = "Im Chat antworten";
 "Ответить там" = "Dort antworten";

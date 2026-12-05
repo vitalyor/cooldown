@@ -287,6 +287,9 @@ enum AgentHooks {
     state=""; at=0
     [ -f "$dir/$service" ] && read -r state at < "$dir/$service"
     case "$at" in ''|*[!0-9]*) at=0;; esac
+    # Cooldown gone without a word (a crash): its last answer no longer counts.
+    pid=$(sed -n 3p "$dir/on" 2>/dev/null)
+    case "$pid" in ''|*[!0-9]*) ;; *) kill -0 "$pid" 2>/dev/null || { state=""; at=0; };; esac
     # A fresh answer from Cooldown counts; "unchecked" (a network just changed) is checked here,
     # and so is everything when this terminal names a proxy the agent itself takes: its route is
     # not Cooldown's. Claude Code (Node) follows only HTTPS_PROXY, and not a SOCKS one; Codex

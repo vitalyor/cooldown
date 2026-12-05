@@ -234,7 +234,14 @@ final class Watch: @unchecked Sendable {
 /// Google's view of the address. The filter does not see its own connections, so a check here
 /// takes the same path as the flows it is for.
 enum Probe {
+    /// One try more when the first gets no answer: a TLS handshake through the VPN now and then
+    /// stalls for seconds (seen on ~5 % of checks) while the route itself is fine; one lost answer
+    /// must not drop a burst of the agent's connections.
     static func run(_ service: String, _ done: @escaping (RouteExit?) -> Void) {
+        once(service) { exit in exit != nil ? done(exit) : once(service, done) }
+    }
+
+    private static func once(_ service: String, _ done: @escaping (RouteExit?) -> Void) {
         // ponytail: Google is asked at youtube.com, not along googleapis' own address (the guard's
         // curl --connect-to); under per-site VPN rules that may be another route. Fine for watching.
         let google = service == "google"

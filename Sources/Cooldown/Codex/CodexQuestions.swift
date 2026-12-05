@@ -64,7 +64,7 @@ enum CodexQuestions {
                 throw CodexIPCError.app(L("Ответы не совпадают с вопросами."))
             }
             let text = reply(call: call, questions: questions, answers: answers)
-            await deliver(thread: thread, text: text, key: key)
+            try await deliver(thread: thread, text: text, key: key)
         }
     }
 
@@ -74,8 +74,16 @@ enum CodexQuestions {
     }
 
     static func resolve(thread: String, calls: [String]) {
-        for call in calls { RequestCenter.shared.resolved(key(thread, call)) }
+        for call in calls {
+            RequestCenter.shared.resolved(key(thread, call))
+            answered.insert(key(thread, call))
+        }
     }
+
+    /// Answers waiting for Codex's turn to end, by card key: the card is closed, the answer not sent yet.
+    private(set) static var queued = Set<String>()
+    /// Questions seen answered in Codex itself: a queued answer to them is not sent any more.
+    private static var answered = Set<String>()
 
     /// The words of each answer: the option picked, or what was typed.
     nonisolated static func texts(_ questions: [Question], _ picks: [RequestAnswer]) -> [String]? {
@@ -107,12 +115,11 @@ enum CodexQuestions {
     }
 
     /// Into the running turn at once, as the app does. If Codex does not take it that way, the
-    /// answer goes as a message once the turn is over (up to fifteen minutes).
-    private static func deliver(thread: String, text: String, key: String) async {
+    /// answer goes as a message once the turn is over (up to fifteen minutes), unless the question
+    /// is answered in Codex meanwhile. Throws when it surely did not go: the card stays with why.
+    private static func deliver(thread: String, text: String, key: String) async throws {
         if CodexLink.isBroken {
-            Notifier.shared.post(id: "codexq-failed-\(key)", title: L("Ответ не ушёл в Codex"),
-                                 body: L("Codex перестал отвечать Cooldown. Ответьте в самом Codex или перезапустите его."))
-            return
+            throw CodexIPCError.app(L("Codex перестал отвечать Cooldown. Ответьте в самом Codex или перезапустите его."))
         }
         do {
             try await AutoResume.shared.answerQuestion(thread, text: text)
@@ -130,13 +137,23 @@ enum CodexQuestions {
             }
             guard retryable else {
                 AgentActivity.trace("codex question \(key): answer failed (\(error.localizedDescription))")
-                Notifier.shared.post(id: "codexq-failed-\(key)", title: L("Ответ не ушёл в Codex"), body: error.localizedDescription)
-                return
+                throw error
             }
             AgentActivity.trace("codex question \(key): not taken at once (\(error.localizedDescription)); waiting for the turn to end")
         }
+        queued.insert(key)
+        Task { await sendLater(thread: thread, text: text, key: key) }
+    }
+
+    private static func sendLater(thread: String, text: String, key: String) async {
+        defer { queued.remove(key) }
         let deadline = Date().addingTimeInterval(15 * 60)
         while Date() < deadline {
+            // Answered in Codex while this one waited: a second answer would be one too many.
+            if answered.contains(key) {
+                AgentActivity.trace("codex question \(key): answered in Codex meanwhile, queued answer dropped")
+                return
+            }
             do {
                 try await AutoResume.shared.reply(thread, text: text)
                 AgentActivity.trace("codex question \(key): answer sent")

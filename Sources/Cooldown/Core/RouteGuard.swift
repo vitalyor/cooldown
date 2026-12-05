@@ -1327,12 +1327,14 @@ final class RouteGuard: ObservableObject {
         let app = path.contains("/AppTranslocation/") || path.hasPrefix("/Volumes/") ? "" : path
         // Written last: the hooks see it only once the rest (countries, messages) is in place.
         defer {
+            // This run's process on the third line: if it is gone (a crash), the hooks no longer
+            // take its last answer and check by themselves.
             if Self.live(Date()) {
-                Self.write(app + "\n", to: on)
+                Self.write(app + "\n\n\(getpid())\n", to: on)
             } else if Settings.guardEnabled, let until = Settings.guardPausedUntil, until > Date() {
                 // Paused: the end of the pause on the second line, so the hooks come back on time by
                 // themselves even if Cooldown is closed meanwhile.
-                Self.write(app + "\n" + "\(Int(until.timeIntervalSince1970))\n", to: on)
+                Self.write(app + "\n" + "\(Int(until.timeIntervalSince1970))\n\(getpid())\n", to: on)
             } else {
                 try? fm.removeItem(at: on)
             }

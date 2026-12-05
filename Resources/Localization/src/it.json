@@ -1594,5 +1594,6 @@
  "Фильтр трафика": "Filtro del traffico",
  "Фильтр трафика (наблюдение)": "Filtro del traffico (osservazione)",
  "Фильтр трафика не отвечает": "Il filtro del traffico non risponde",
- "Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите.": "Cosa farebbe il filtro con ogni connessione finisce nel registro di Cooldown (Impostazioni → Diagnostica). La disattivazione ha effetto subito; l’estensione resta installata finché non la rimuovi."
+ "Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите.": "Cosa farebbe il filtro con ogni connessione finisce nel registro di Cooldown (Impostazioni → Diagnostica). La disattivazione ha effetto subito; l’estensione resta installata finché non la rimuovi.",
+ "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "La risposta andrà a Codex quando avrà finito il suo turno: «%@»."
 }

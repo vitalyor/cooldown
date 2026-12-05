@@ -171,6 +171,9 @@ extension PhoneLink {
             for _ in 0..<20 {
                 try? await Task.sleep(for: .milliseconds(500))
                 if !RequestCenter.shared.isPending(requestKey) {
+                    if CodexQuestions.queued.contains(requestKey) {
+                        return LinkResult(cmd: cmd.id, code: "ok", text: L("Ответ уйдёт в Codex, когда он закончит ход: «%@».", "\(choice.title)"))
+                    }
                     return LinkResult(cmd: cmd.id, code: "ok", text: L("Ответ отправлен: «%@».", "\(choice.title)"))
                 }
             }
