@@ -504,6 +504,39 @@ enum SelfTest {
             let also = AgentActivity.alsoStopped(["A", "B", "C", "D", "E"]) ?? ""
             expect(also.contains("E") && also.contains("C") && !also.contains("B") && also.contains("2"), "limit: three names and how many more")
         }
+        // A watched Claude Code task: a tool still running or a result going back is work, not a finished turn.
+        do {
+            let now = Date(timeIntervalSince1970: 1_796_400_000)
+            func state(_ entry: [String: Any], quiet: TimeInterval) -> ClaudeSessionState {
+                ClaudeTaskManager.state(ClaudeTaskManager.tail(entry) ?? .init(last: .none), modified: now.addingTimeInterval(-quiet), now: now)
+            }
+            let toolUse: [String: Any] = ["type": "assistant", "message": ["stop_reason": "tool_use", "content": [["type": "tool_use"]]]]
+            let result: [String: Any] = ["type": "user", "message": ["content": [["type": "tool_result", "tool_use_id": "t1"]]]]
+            let answer: [String: Any] = ["type": "assistant", "message": ["stop_reason": "end_turn", "content": [["type": "text", "text": "ok"]]]]
+            let prompt: [String: Any] = ["type": "user", "message": ["content": "go on"]] // l10n:skip
+            let interrupted: [String: Any] = ["type": "user", "message": ["content": [["type": "text", "text": "[Request interrupted by user]"]]]] // l10n:skip
+            expect(state(toolUse, quiet: 600) == .running, "claude task: a long tool call is still work")
+            expect(state(result, quiet: 600) == .running, "claude task: a tool result going back is still work")
+            expect(state(prompt, quiet: 600) == .running, "claude task: a prompt sent is still work")
+            expect(state(toolUse, quiet: 7 * 3600) == .idle, "claude task: a tool call left for hours is a closed session")
+            expect(state(answer, quiet: 600) == .idle && state(answer, quiet: 30) == .running, "claude task: an answer is finished after a quiet")
+            expect(state(interrupted, quiet: 600) == .idle, "claude task: an interrupted turn is finished")
+            expect(ClaudeTaskManager.tail(["type": "user", "isSidechain": true, "message": ["content": "x"]]) == nil
+                   && ClaudeTaskManager.tail(["type": "system"]) == nil, "claude task: subagent and system lines are not the session's latest")
+            expect(ClaudeTaskManager.state(.init(last: .none), modified: now, now: now) == .unknown, "claude task: nothing read is unknown")
+            let stop: [String: Any] = ["type": "assistant", "uuid": "s1", "timestamp": "2026-12-04T15:20:00.000Z",
+                                       "message": ["model": "<synthetic>", "content": [["type": "text", "text": "You hit your limit · resets 3pm"]]]] // l10n:skip
+            if case .limited(let id, _, _) = state(stop, quiet: 600) { expect(id == "s1", "claude task: the limit stop keeps its id") }
+            else { expect(false, "claude task: a limit stop is recognized") }
+            // The title comes from the newest custom title, the folder from the newest line that has one.
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-desc-\(UUID().uuidString).jsonl")
+            let lines = [#"{"type":"custom-title","customTitle":"Old"}"#, #"{"type":"user","cwd":"/a"}"#, #"{"type":"custom-title","customTitle":"New"}"#, // l10n:skip
+                         #"{"type":"last-prompt","lastPrompt":"later"}"#, #"{"type":"user","cwd":"/b","message":{"content":"\"cwd\" in text"}}"#, #"{"type":"system","text":"\"cwd\""}"#] // l10n:skip
+            try? lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+            let info = ClaudeTaskManager.describe(file)
+            expect(info.title == "New" && info.cwd == "/b" && !info.empty, "claude task: title and folder from the transcript's end") // l10n:skip
+            try? FileManager.default.removeItem(at: file)
+        }
         return failures
     }
 }

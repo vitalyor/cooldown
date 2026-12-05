@@ -107,8 +107,12 @@ final class ClaudeTaskManager: ObservableObject {
     private func update(_ id: String, _ change: (inout ClaudeTask) -> Void) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         let before = tasks[index].status
-        change(&tasks[index])
-        tasks[index].updated = Date()
+        var task = tasks[index]
+        change(&task)
+        // The minute's check mostly finds nothing new: no write, no redraw of the panel then.
+        guard task != tasks[index] else { return }
+        task.updated = Date()
+        tasks[index] = task
         save()
         if tasks[index].status != before { onChange?(tasks[index], before) }
     }
@@ -123,11 +127,13 @@ final class ClaudeTaskManager: ObservableObject {
         sessions = await Task.detached(priority: .userInitiated) { Self.discover(root: root) }.value
     }
 
-    nonisolated static func discover(root: URL) -> [ClaudeSession] {
+    /// Sessions changed since `since` (30 days by default). `keep` sees each one's state before its
+    /// title is read, so a caller after only some states reads no more than it needs.
+    nonisolated static func discover(root: URL, since: Date = Date().addingTimeInterval(-30 * 86400),
+                                     keep: (ClaudeSessionState) -> Bool = { _ in true }) -> [ClaudeSession] {
         let fm = FileManager.default
         guard let projects = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return [] }
         var result: [ClaudeSession] = []
-        let cutoff = Date().addingTimeInterval(-30 * 86400)
         let own = ClaudeUsageCLI.transcriptFolder.standardizedFileURL.path
         for project in projects where project.standardizedFileURL.path != own {
             guard let files = try? fm.contentsOfDirectory(at: project, includingPropertiesForKeys: [.contentModificationDateKey]) else { continue }
@@ -135,13 +141,14 @@ final class ClaudeTaskManager: ObservableObject {
             // one of its sessions (and a name like "--flag" must never reach the command line).
             for file in files where file.pathExtension == "jsonl" && UUID(uuidString: file.deletingPathExtension().lastPathComponent) != nil {
                 guard let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-                      modified >= cutoff else { continue }
+                      modified >= since else { continue }
+                let state = state(of: file, modified: modified)
+                guard keep(state) else { continue }
                 let info = describe(file)
                 // Sessions where nothing was ever asked (no prompt, no title) are leftovers such as /usage runs.
                 if info.empty { continue }
                 result.append(ClaudeSession(id: file.deletingPathExtension().lastPathComponent, title: info.title,
-                                            cwd: info.cwd, transcript: file.path, updated: modified,
-                                            state: state(of: file, modified: modified)))
+                                            cwd: info.cwd, transcript: file.path, updated: modified, state: state))
             }
         }
         return result.sorted { $0.updated > $1.updated }
@@ -151,27 +158,89 @@ final class ClaudeTaskManager: ObservableObject {
     nonisolated static func describe(_ file: URL) -> (title: String, cwd: String, empty: Bool) {
         var title: String?
         var prompt: String?
-        var cwd = ""
-        for object in lines(of: file, tailBytes: 2 << 20) {
-            if let custom = object["customTitle"] as? String, !custom.isEmpty { title = custom }
-            if let last = object["lastPrompt"] as? String, !last.isEmpty { prompt = last }
-            if let folder = object["cwd"] as? String, !folder.isEmpty { cwd = folder }
+        var cwd: String?
+        // From the end, and only lines that carry a wanted key are parsed: the latest of each wins.
+        let keys: [(bytes: Data, name: String)] = ["customTitle", "lastPrompt", "cwd"].map { (Data("\"\($0)\"".utf8), $0) }
+        for line in rawLines(of: file, tailBytes: 2 << 20).reversed() {
+            let wanted = keys.filter { key in
+                switch key.name {
+                case "customTitle": return title == nil
+                case "lastPrompt": return title == nil && prompt == nil
+                default: return cwd == nil
+                }
+            }
+            if wanted.isEmpty { break }
+            guard wanted.contains(where: { line.range(of: $0.bytes) != nil }),
+                  let object = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any] else { continue }
+            if title == nil, let custom = object["customTitle"] as? String, !custom.isEmpty { title = custom }
+            if prompt == nil, let last = object["lastPrompt"] as? String, !last.isEmpty { prompt = last }
+            if cwd == nil, let folder = object["cwd"] as? String, !folder.isEmpty { cwd = folder }
         }
         let text = title ?? prompt.map { $0.replacingOccurrences(of: "\n", with: " ") } ?? L("Сессия %@", "\(file.deletingPathExtension().lastPathComponent.prefix(8))")
-        return (String(text.prefix(120)), cwd, title == nil && prompt == nil)
+        return (String(text.prefix(120)), cwd ?? "", title == nil && prompt == nil)
     }
 
-    nonisolated static func state(of file: URL, modified: Date) -> ClaudeSessionState {
-        let entries = lines(of: file, tailBytes: 512 << 10).filter {
-            let type = $0["type"] as? String
-            return type == "assistant" || type == "user"
+    /// What the end of a transcript says, independent of the clock: kept while the file is unchanged.
+    struct Tail: Equatable {
+        enum Last: Equatable {
+            case none
+            /// The turn ended: an answer with end_turn, an interruption, a local command.
+            case finished
+            /// A request is out or a tool runs: a tool call, its result, a prompt.
+            case inFlight
         }
-        guard let last = entries.last else { return .unknown }
-        if last["type"] as? String == "assistant", let stop = limitStop(last) { return stop }
-        if Date().timeIntervalSince(modified) < 90 { return .running }
-        if last["type"] as? String == "user" { return .idle }
-        let message = last["message"] as? [String: Any]
-        if message?["stop_reason"] as? String == "tool_use" { return .idle }
+        var last: Last
+        var limit: ClaudeSessionState?
+    }
+
+    /// A finished-looking session is only let go after this much quiet: a background task's
+    /// report can still wake it.
+    static let finishedQuiet: TimeInterval = 5 * 60
+    /// A tool call left this long without a result is a session closed mid-turn, not work.
+    nonisolated static let inFlightQuiet: TimeInterval = 6 * 3600
+
+    nonisolated static func state(of file: URL, modified: Date) -> ClaudeSessionState {
+        state(tail(of: file), modified: modified, now: Date())
+    }
+
+    nonisolated static func tail(of file: URL) -> Tail {
+        // From the end: only the latest prompt or answer matters, so a few lines are parsed, not all.
+        for line in rawLines(of: file, tailBytes: 512 << 10).reversed() {
+            guard let entry = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any] else { continue }
+            if let tail = tail(entry) { return tail }
+        }
+        return Tail(last: .none)
+    }
+
+    /// One transcript entry as the latest of its session; nil for entries that are not a prompt or answer.
+    nonisolated static func tail(_ entry: [String: Any]) -> Tail? {
+        let type = entry["type"] as? String
+        guard type == "assistant" || type == "user", entry["isSidechain"] as? Bool != true else { return nil }
+        let message = entry["message"] as? [String: Any]
+        if type == "assistant" {
+            if let stop = limitStop(entry) { return Tail(last: .finished, limit: stop) }
+            let reason = message?["stop_reason"] as? String
+            return Tail(last: ["end_turn", "stop_sequence", "refusal"].contains(reason ?? "") ? .finished : .inFlight)
+        }
+        // A tool's result goes back to the model at once; a prompt starts a request.
+        let content = message?["content"]
+        if let blocks = content as? [[String: Any]], blocks.contains(where: { $0["type"] as? String == "tool_result" }) {
+            return Tail(last: .inFlight)
+        }
+        let text = (content as? String) ?? (content as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: " ") ?? ""
+        // Written by Claude Code itself, not a request: Esc pressed, or a slash command's output.
+        let ended = ["[Request interrupted", "<local-command", "<command-name>", "<command-message>"] // l10n:skip
+        if entry["isMeta"] as? Bool == true || ended.contains(where: { text.hasPrefix($0) }) { return Tail(last: .finished) }
+        return Tail(last: .inFlight)
+    }
+
+    nonisolated static func state(_ tail: Tail, modified: Date, now: Date) -> ClaudeSessionState {
+        if let limit = tail.limit { return limit }
+        if tail.last == .none { return .unknown }
+        let quiet = now.timeIntervalSince(modified)
+        if quiet < 90 { return .running }
+        // A tool still running (a long build, a permission waiting) or a result going back: at work.
+        if tail.last == .inFlight && quiet < inFlightQuiet { return .running }
         return .idle
     }
 
@@ -209,7 +278,8 @@ final class ClaudeTaskManager: ObservableObject {
         return date
     }
 
-    nonisolated static func lines(of file: URL, tailBytes: Int) -> [[String: Any]] {
+    /// The tail's whole lines, unparsed (the first one is cut when the tail starts mid-file).
+    nonisolated static func rawLines(of file: URL, tailBytes: Int) -> [Data.SubSequence] {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return [] }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
@@ -218,7 +288,7 @@ final class ClaudeTaskManager: ObservableObject {
         guard let data = try? handle.readToEnd() else { return [] }
         var parts = data.split(separator: 0x0A, omittingEmptySubsequences: true)
         if start > 0, !parts.isEmpty { parts.removeFirst() }
-        return parts.compactMap { (try? JSONSerialization.jsonObject(with: Data($0))) as? [String: Any] }
+        return parts
     }
 
     // MARK: Tasks
@@ -259,10 +329,10 @@ final class ClaudeTaskManager: ObservableObject {
         let root = ClaudePaths.projects
         let known = Set(tasks.map(\.id))
         Task {
+            // Only the last day's transcripts, and only stopped ones get their titles read.
             let found = await Task.detached(priority: .utility) {
-                Self.discover(root: root).filter { session in
-                    guard session.updated > now.addingTimeInterval(-24 * 3600) else { return false }
-                    if case .limited = session.state { return true }
+                Self.discover(root: root, since: now.addingTimeInterval(-24 * 3600)) { state in
+                    if case .limited = state { return true }
                     return false
                 }
             }.value
@@ -277,17 +347,25 @@ final class ClaudeTaskManager: ObservableObject {
     func tick(limits: LimitSnapshot?) {
         let now = Date()
         adoptStoppedSessions(now: now)
+        let watched = Set(tasks.filter(\.enabled).map(\.transcript))
+        tails = tails.filter { watched.contains($0.key) }
         for task in tasks where task.enabled {
             if running[task.id] != nil {
                 update(task.id) { $0.status = "resumed"; $0.reason = L("Claude продолжает работу в фоне.") }
                 continue
             }
             let file = URL(fileURLWithPath: task.transcript)
-            let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
-            switch Self.state(of: file, modified: modified) {
+            let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+            let modified = values?.contentModificationDate ?? now
+            switch Self.state(tail(of: file, size: values?.fileSize, modified: modified), modified: modified, now: now) {
             case .running:
                 update(task.id) { $0.status = "watching"; $0.reason = L("Задача выполняется.") }
-            case .idle, .unknown:
+            case .unknown:
+                // Unreadable for now (being rewritten, moved): nothing is decided on that.
+                continue
+            case .idle:
+                // A finished turn is let go only after a longer quiet: a background task may wake it.
+                if now.timeIntervalSince(modified) < Self.finishedQuiet { continue }
                 update(task.id) {
                     $0.enabled = false
                     $0.status = "stopped"
@@ -321,6 +399,16 @@ final class ClaudeTaskManager: ObservableObject {
                 resume(task, stopID: stopID)
             }
         }
+    }
+
+    /// Transcript tails by path, with the size and time they were read at: an unchanged file is not read again.
+    private var tails: [String: (size: Int?, modified: Date, tail: Tail)] = [:]
+
+    private func tail(of file: URL, size: Int?, modified: Date) -> Tail {
+        if let known = tails[file.path], known.size == size, known.modified == modified { return known.tail }
+        let tail = Self.tail(of: file)
+        tails[file.path] = (size, modified, tail)
+        return tail
     }
 
     /// nil when the limit is back; otherwise why to keep waiting.
