@@ -51,7 +51,11 @@ final class SetupWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         let closing = notification.object as? NSWindow
-        DispatchQueue.main.async { AppWindows.leftClosed(closing) }
+        DispatchQueue.main.async {
+            AppWindows.leftClosed(closing)
+            // Let the content go, so its permission checks stop with the window.
+            if let closing, closing === self.window, !closing.isVisible { self.window = nil }
+        }
     }
 }
 

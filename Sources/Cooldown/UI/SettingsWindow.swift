@@ -60,7 +60,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         // Back to a menu bar app: no Dock icon once the last window is gone.
         let closing = notification.object as? NSWindow
-        DispatchQueue.main.async { AppWindows.leftClosed(closing) }
+        DispatchQueue.main.async {
+            AppWindows.leftClosed(closing)
+            // Let the content go: a closed window's panes must not keep polling (hook files, route
+            // ticks). The next show builds it again where it was (pane and frame are remembered).
+            if let closing, closing === self.window, !closing.isVisible { self.window = nil }
+        }
     }
 }
 
@@ -415,14 +420,17 @@ private final class ReadinessState: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()
-                self?.notifications = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-                self?.accessibility = ClaudeSender.hasPermission
+                // The pane went away without onDisappear (its window was released): stop looking.
+                guard let self else { return }
+                self.notifications = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+                self.accessibility = ClaudeSender.hasPermission
                 try? await Task.sleep(for: .seconds(2))
             }
         }
     }
 
     func stop() { task?.cancel() }
+    deinit { task?.cancel() }
 }
 
 // MARK: Строка меню
