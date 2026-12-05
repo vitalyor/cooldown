@@ -360,6 +360,8 @@ final class ToastController: ObservableObject {
             }
         case .openClaude:
             ClaudeApp.open()
+        case .openClaudeCode(let session):
+            ClaudeApp.open(code: session)
         case .openClaudeChat(let chat):
             Task { await ClaudeSender.reveal(chat) }
         case .continueAllClaude(let chats):

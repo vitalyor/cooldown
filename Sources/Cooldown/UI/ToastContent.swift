@@ -8,6 +8,8 @@ enum ToastAction: Equatable {
     case open(PanelPlace)
     case openSettings(SettingsPane)
     case openClaude
+    /// A Claude Code session in Claude Desktop's Code tab, by its Desktop id ("local_…").
+    case openClaudeCode(String)
     case openCodex
     case openCodexThread(String)
     case continueClaude(demo: Bool)
@@ -71,7 +73,7 @@ enum ToastAction: Equatable {
         case .continueClaudeChat: return L("Продолжить")
         case .continueAllClaude(let chats): return L("Продолжить все (%@)", "\(chats.count)")
         case .openPanel: return L("Открыть Cooldown")
-        case .openClaude, .openClaudeChat: return L("Открыть Claude")
+        case .openClaude, .openClaudeChat, .openClaudeCode: return L("Открыть Claude")
         case .openCodex, .openCodexThread: return L("Открыть Codex")
         case .continueClaude: return L("Продолжить")
         }

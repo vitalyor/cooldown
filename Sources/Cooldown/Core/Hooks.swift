@@ -604,7 +604,8 @@ final class HookEventReader {
     private var timer: Timer?
     private var watch: FileGrowthWatch?
     private var codexThreads: [String: String] = [:]      // transcript path → conversation id
-    private var claudeTitles: [String: (title: String, desktop: Bool)] = [:]
+    /// Claude Code session → its name and, for a Code tab session, its Desktop id ("local_…").
+    private var claudeTitles: [String: (title: String, desktop: String?)] = [:]
     private var claudeTitlesRead = Date.distantPast
     /// Whether events came recently, per agent: then hooks are the live source.
     private(set) var lastEvent: [AgentHooks.Agent: Date] = [:]
@@ -684,13 +685,58 @@ final class HookEventReader {
         return String(match)
     }
 
+    /// Background work a Claude Code turn left running: shell commands and agents started in the
+    /// background (or moved there by a timeout) that have not reported back yet. Their ids, oldest first.
+    nonisolated static func backgroundRunning(_ path: String?, now: Date = Date()) -> [String] {
+        guard let path, let handle = FileHandle(forReadingAtPath: path) else { return [] }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        // ponytail: the last 8 MB only; a launch further back is not looked for.
+        try? handle.seek(toOffset: size > 8 << 20 ? size - (8 << 20) : 0)
+        guard let data = try? handle.readToEnd() else { return [] }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var running: [String: Date] = [:]
+        var done = Set<String>()
+        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+            guard line.contains("backgroundTaskId") || line.contains("async_launched") || line.contains("task-notification")
+                    || line.contains("\"task_id\""),
+                  let object = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+                  object["isSidechain"] as? Bool != true else { continue }
+            if object["type"] as? String == "user", let result = object["toolUseResult"] as? [String: Any] {
+                let at = (object["timestamp"] as? String).flatMap { iso.date(from: $0) } ?? now
+                if let id = result["backgroundTaskId"] as? String { running[id] = at }
+                if result["status"] as? String == "async_launched", let id = result["agentId"] as? String { running[id] = at }
+                if let id = result["task_id"] as? String, (result["message"] as? String)?.hasPrefix("Successfully stopped") == true { done.insert(id) }
+            }
+            // "It ended": the session's next message, or one queued for its next turn.
+            let content = (object["message"] as? [String: Any])?["content"]
+            let notice = (content as? String)
+                ?? (content as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n")
+                ?? ((object["attachment"] as? [String: Any])?["prompt"] as? String) ?? ""
+            for block in notice.components(separatedBy: "<task-notification>").dropFirst() {
+                if let id = tag("task-id", block), tag("status", block) != "running" { done.insert(id) }
+            }
+        }
+        // ponytail: a task that never reports (Claude Code restarted under it) would hold the card for
+        // good, so a launch older than 3 hours no longer counts.
+        return running.filter { !done.contains($0.key) && now.timeIntervalSince($0.value) < 3 * 3600 }
+            .sorted { $0.value < $1.value }.map(\.key)
+    }
+
+    private nonisolated static func tag(_ name: String, _ text: String) -> String? {
+        guard let open = text.range(of: "<\(name)>"),
+              let close = text.range(of: "</\(name)>", range: open.upperBound..<text.endIndex) else { return nil }
+        return text[open.upperBound..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private func claude(_ p: [String: Any], at time: Date) {
         guard p["agent_id"] == nil, let session = p["session_id"] as? String else { return }   // subagents: the main turn speaks
         // Cooldown's own /usage reads run Claude Code too; they are not the person's work.
         if let cwd = p["cwd"] as? String, cwd.hasPrefix(Settings.appSupport.path) { return }
         let event = p["hook_event_name"] as? String ?? ""
         let info = claudeInfo(session, cwd: p["cwd"] as? String)
-        let opener: AgentActivity.Opener = info.desktop ? .claudeApp : .none
+        let opener: AgentActivity.Opener = info.desktop.map { .claudeCode($0) } ?? .none
         let activity = AgentActivity.shared
         let cache = ClaudeCacheWatch.shared
         // The "ok" turn that "Продлить" woke is Cooldown's, not the person's work: no "working", no
@@ -704,6 +750,14 @@ final class HookEventReader {
         case "Stop":
             cache.stopped(session, title: info.title, transcript: p["transcript_path"] as? String, at: time)
             guard !ownWake else { return }
+            // The turn handed work to the background (a shell command, an agent): the session wakes
+            // when that reports back, and the end of that turn is the real one. Shown at work till then.
+            let running = Self.backgroundRunning(p["transcript_path"] as? String, now: time)
+            if !running.isEmpty {
+                AgentActivity.trace("claude \(session): \(running.count) background task(s) still running, no «finished» yet")
+                activity.started(.claude, key: session, title: info.title, source: .hook, at: time)
+                return
+            }
             activity.finished(.claude, key: session, title: info.title, message: p["last_assistant_message"] as? String ?? "",
                               duration: nil, source: .hook, opener: opener, at: time,
                               project: p["cwd"] as? String, model: Self.lastModel(p["transcript_path"] as? String))
@@ -726,14 +780,14 @@ final class HookEventReader {
     }
 
     /// A Claude Code session's name: the one Claude Desktop gave it (Code tab), else its folder.
-    private func claudeInfo(_ session: String, cwd: String?) -> (title: String, desktop: Bool) {
+    private func claudeInfo(_ session: String, cwd: String?) -> (title: String, desktop: String?) {
         if claudeTitles[session] == nil, Date().timeIntervalSince(claudeTitlesRead) > 20 {
             claudeTitlesRead = Date()
             loadDesktopTitles()
         }
         if let known = claudeTitles[session] { return known }
         let folder = cwd.map { ($0 as NSString).lastPathComponent } ?? ""
-        return (folder.isEmpty ? "Claude Code" : folder, false)
+        return (folder.isEmpty ? "Claude Code" : folder, nil)
     }
 
     private func loadDesktopTitles() {
@@ -745,7 +799,9 @@ final class HookEventReader {
                   let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let cli = object["cliSessionId"] as? String else { continue }
             let title = (object["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Claude Code"
-            claudeTitles[cli] = (title, true)
+            let desktop = object["sessionId"] as? String ?? url.deletingPathExtension().lastPathComponent
+            // After a compaction or a restart the same Desktop session runs under a new CLI id.
+            for id in [cli] + (object["priorCliSessionIds"] as? [String] ?? []) { claudeTitles[id] = (title, desktop) }
         }
     }
 

@@ -177,6 +177,15 @@ enum ClaudeApp {
             NSWorkspace.shared.open(url)
         }
     }
+
+    /// A Code tab session by its Desktop id ("local_…"): the app's own link shows that very
+    /// session, not whichever one was open last.
+    static func open(code session: String) {
+        guard let id = session.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "_-"))),
+              let url = URL(string: "claude://code/continue?session=\(id)&source=os_open"),
+              NSWorkspace.shared.urlForApplication(toOpen: url) != nil else { return open() }
+        NSWorkspace.shared.open(url)
+    }
 }
 
 private struct TaskRow: View {

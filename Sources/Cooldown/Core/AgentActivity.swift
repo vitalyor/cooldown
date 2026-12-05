@@ -33,6 +33,8 @@ final class AgentActivity: ObservableObject {
         case codexThread(String)
         case claudeChat(ClaudeChat)
         case claudeApp
+        /// A Code tab session in Claude Desktop, by its Desktop id ("local_…").
+        case claudeCode(String)
         case none
     }
 
@@ -330,7 +332,7 @@ final class AgentActivity: ObservableObject {
         if provider == .claude, ClaudeSender.pendingChat == nil {
             switch opener {
             case .claudeChat(let chat): ClaudeSender.rememberChatForReset(chat)
-            case .claudeApp: ClaudeSender.rememberChatForReset()
+            case .claudeApp, .claudeCode: ClaudeSender.rememberChatForReset()
             case .codexThread, .none: break
             }
         }
@@ -483,6 +485,7 @@ final class AgentActivity: ObservableObject {
         case .codexThread(let id): return .openCodexThread(id)
         case .claudeChat(let chat): return .openClaudeChat(chat)
         case .claudeApp: return .openClaude
+        case .claudeCode(let session): return .openClaudeCode(session)
         case .none: return .app(provider)
         }
     }

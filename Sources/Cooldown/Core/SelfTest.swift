@@ -386,6 +386,28 @@ enum SelfTest {
             expect(ClaudeCacheWatch.read(tailFile)?.context == 180_402, "cache: a tail cut inside a multi-byte letter still reads")
             try? FileManager.default.removeItem(at: tailFile)
         }
+        // A turn that left a shell command and an agent running in the background is not finished
+        // until both report back (or are stopped); a launch older than 3 hours no longer holds it.
+        do {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-bg-\(UUID().uuidString).jsonl")
+            let now = Date(timeIntervalSince1970: 1_796_400_000)
+            let at = "2026-12-04T15:20:00.000Z" // l10n:skip
+            let shell = #"{"type":"user","timestamp":"\#(at)","toolUseResult":{"backgroundTaskId":"b1"}}"# // l10n:skip
+            let agent = #"{"type":"user","timestamp":"\#(at)","toolUseResult":{"status":"async_launched","agentId":"a1"}}"# // l10n:skip
+            let old = #"{"type":"user","timestamp":"2026-12-04T10:00:00.000Z","toolUseResult":{"backgroundTaskId":"b0"}}"# // l10n:skip
+            let shellDone = #"{"type":"attachment","attachment":{"type":"queued_command","prompt":"<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>"}}"# // l10n:skip
+            let agentDone = #"{"type":"user","message":{"role":"user","content":"<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n</task-notification>"}}"# // l10n:skip
+            let agentStopped = #"{"type":"user","toolUseResult":{"message":"Successfully stopped task: a1","task_id":"a1"}}"# // l10n:skip
+            func running(_ lines: [String]) -> [String] {
+                try? lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+                return HookEventReader.backgroundRunning(file.path, now: now)
+            }
+            expect(running([old, shell, agent]) == ["b1", "a1"] || running([old, shell, agent]) == ["a1", "b1"], "background: both launches still running")
+            expect(running([shell, agent, shellDone]) == ["a1"], "background: the shell command reported, the agent did not")
+            expect(running([shell, agent, shellDone, agentDone]).isEmpty, "background: all reported, the turn is over")
+            expect(running([shell, agent, shellDone, agentStopped]).isEmpty, "background: a stopped task counts as over")
+            try? FileManager.default.removeItem(at: file)
+        }
         expect(ClaudeCacheWatch.newEnough("2.1.303") && ClaudeCacheWatch.newEnough("2.2.0") && !ClaudeCacheWatch.newEnough("2.1.299")
                && !ClaudeCacheWatch.newEnough("1.9.400"), "cache hook: only for a Claude Code that runs it in the background")
         let long = ToastContent(key: "finished-codex:x", kind: .finished, provider: .codex, title: "T", body: String(repeating: "ж", count: 5000)) // l10n:skip
