@@ -77,10 +77,21 @@ final class CodexRequestWatcher: @unchecked Sendable {
     private func follow(on connection: CodexIPCConnection) throws {
         var unavailableNoted = Set<String>()
         var followed: [String: Followed] = [:]
-        var states: [String: [String: Any]] = [:]
         defer {
             for (id, entry) in followed { try? connection.setFollowing(id, owner: entry.owner, false) }
             for id in followed.keys { setOpen(id, nil) }
+            // Cards of conversations no longer followed (turn over, Codex quit) would otherwise stay
+            // forever; those still wanted keep theirs until the next connection refreshes them.
+            let wanted = currentWanted(), running = CodexApp.isRunning
+            let gone = followed.keys.filter { !running || !wanted.contains($0) }
+            if !gone.isEmpty {
+                lock.lock()
+                for key in firstSeen.keys where gone.contains(where: { key.hasPrefix(Self.prefix($0)) }) { firstSeen[key] = nil }
+                lock.unlock()
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { for id in gone { RequestCenter.shared.resolveAll(prefix: Self.prefix(id), except: []) } }
+                }
+            }
         }
         connection.onBroadcast = { message in
             guard message["method"] as? String == "thread-stream-state-changed",
@@ -91,7 +102,6 @@ final class CodexRequestWatcher: @unchecked Sendable {
             switch change["type"] as? String {
             case "snapshot":
                 if let state = change["conversationState"] as? [String: Any], state["id"] as? String == thread {
-                    states[thread] = state
                     AgentActivity.trace("codex requests: snapshot \(thread.prefix(8)), \((state["requests"] as? [Any])?.count ?? 0) waiting")
                     entry.lastSnapshot = Date()
                     entry.wantsSnapshot = false
@@ -110,9 +120,15 @@ final class CodexRequestWatcher: @unchecked Sendable {
         // A conversation no window has (a terminal or `codex exec` session) is asked about again
         // after a while, not every round: each such question costs the app seconds.
         var askAgain: [String: Date] = [:]
+        // Asking for the running apps is not free; once a second is enough while messages stream in.
+        var running = true, runningChecked = Date.distantPast
         while true {
             let wanted = currentWanted()
-            if wanted.isEmpty || !CodexApp.isRunning { break }
+            if Date().timeIntervalSince(runningChecked) >= 1 {
+                running = CodexApp.isRunning
+                runningChecked = Date()
+            }
+            if wanted.isEmpty || !running { break }
             // Start following new conversations; let go of finished ones.
             for id in wanted where followed[id] == nil && (askAgain[id] ?? .distantPast) <= Date() {
                 do {
@@ -130,7 +146,6 @@ final class CodexRequestWatcher: @unchecked Sendable {
             for (id, entry) in followed where !wanted.contains(id) {
                 try? connection.setFollowing(id, owner: entry.owner, false)
                 followed[id] = nil
-                states[id] = nil
                 setOpen(id, nil)
                 DispatchQueue.main.async { MainActor.assumeIsolated { RequestCenter.shared.resolveAll(prefix: Self.prefix(id), except: []) } }
             }
@@ -388,7 +403,8 @@ final class CodexRequestWatcher: @unchecked Sendable {
         let connection = CodexIPCConnection(timeout: 8)
         try connection.open()
         defer { connection.close() }
-        let state = try connection.snapshot(thread)
+        let owner = try connection.discoverOwner(thread)
+        let state = try connection.snapshot(thread, owner: owner)
         let current = (state["requests"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
         guard let live = current.first(where: { JSON.canonical(["id": $0["id"] ?? NSNull()]) == JSON.canonical(["id": shown["id"] ?? NSNull()]) }),
               JSON.canonical(live) == JSON.canonical(shown) else {
@@ -451,6 +467,6 @@ final class CodexRequestWatcher: @unchecked Sendable {
             throw CodexIPCError.app(L("Такой ответ здесь не поддерживается."))
         }
         AgentActivity.trace("codex request \(thread): \(command) \(choice.id)")
-        try connection.answer(command, params: base)
+        try connection.answer(command, params: base, owner: owner)
     }
 }

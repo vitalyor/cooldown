@@ -159,6 +159,13 @@ enum CodexIPCError: LocalizedError {
         case .unsafe, .app: return false
         }
     }
+
+    /// The app answered in a form Cooldown does not understand: most often an update of Codex.
+    /// Worth waiting out (longer), never worth switching a watch off for.
+    var isOdd: Bool {
+        if case .app = self { return true }
+        return false
+    }
 }
 
 /// One connection to the Codex app's local socket, speaking its framed JSON messages. Cooldown
@@ -262,9 +269,10 @@ final class CodexIPCConnection {
     }
 
     /// A command to the window that owns the conversation; it must come back with `ok`.
-    func answer(_ method: String, params: [String: Any]) throws {
+    /// A known owner saves a second discovery (each can take the app seconds).
+    func answer(_ method: String, params: [String: Any], owner known: String? = nil) throws {
         guard let thread = params["conversationId"] as? String else { throw CodexIPCError.app(L("Не указан диалог.")) }
-        let owner = try discoverOwner(thread)
+        let owner = try known ?? discoverOwner(thread)
         let reply = try request(method, params: params, version: 1, target: owner)
         guard JSON.bool((reply["result"] as? [String: Any])?["ok"]) == true else {
             throw CodexIPCError.app(L("Codex не подтвердил ответ."))
