@@ -178,6 +178,50 @@ enum ResumeSelfTest {
         expect(other1.claim(thread), "a released conversation can be claimed")
         other1.release(thread)
 
+        // A reply from the phone: allowed whenever Codex stands still, a failed turn included.
+        expect(ResumeRules.canReply(state(["turnId": "t", "status": "failed", "error": ["codexErrorInfo": "other"]]), thread: thread)
+               && ResumeRules.canReply(state(limitFailure), thread: thread)
+               && ResumeRules.canReply(state(["turnId": "t", "status": "completed"]), thread: thread), "a reply goes into a stopped or failed chat")
+        expect(!ResumeRules.canReply(state(["turnId": "t", "status": "inProgress"]), thread: thread)
+               && !ResumeRules.canReply(state(limitFailure) { $0["requests"] = [["id": 1]] }, thread: thread), "a reply never goes into a working or waiting chat")
+        // Stale limit readings are asked for less and less often, at most every ten minutes.
+        expect(ResumeRules.staleDelay(60, readings: 1) == 60 && ResumeRules.staleDelay(60, readings: 3) == 240
+               && ResumeRules.staleDelay(60, readings: 50) == 600, "stale limits back off up to ten minutes")
+
+        // The app-server's answers: a line of many megabytes in small chunks is found whole, and
+        // the lines after it too.
+        var lines = LineBuffer()
+        let chunk = Data(repeating: UInt8(ascii: "x"), count: 64 << 10)
+        var early = false
+        for _ in 0..<128 {
+            lines.append(chunk)
+            if lines.next() != nil { early = true }
+        }
+        lines.append(Data("x\n{}\nrest".utf8))
+        let big = lines.next(), small = lines.next(), partial = lines.next()
+        lines.append(Data("\n".utf8))
+        expect(!early && big?.count == (128 << 16) + 1 && small == Data("{}".utf8) && partial == nil && lines.next() == Data("rest".utf8),
+               "a huge app-server line is read whole, the next ones too")
+
+        // A session event line whose head ends in the middle of a Cyrillic letter is still seen.
+        let head = "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"last_agent_message\":\"" // l10n:skip
+        let padded = head + String(repeating: "a", count: 155 - head.utf8.count) + "Готово, всё сделано\"}}" // l10n:skip
+        expect(CodexFinishWatcher.eventKind(Data(padded.utf8)) == "complete", "an event line cut inside a letter is not dropped")
+        expect(CodexFinishWatcher.eventKind(Data("{\"type\":\"response_item\"}".utf8)) == nil, "other lines are not events") // l10n:skip
+
+        // Scheduled tasks: two Cooldown copies keep each other's changes.
+        let first = ScheduledTask(prompt: "a", folder: "/tmp", canEdit: false), second = ScheduledTask(prompt: "b", folder: "/tmp", canEdit: false)
+        var ranElsewhere = first
+        ranElsewhere.state = .done
+        var cancelledHere = second
+        cancelledHere.state = .cancelled
+        let added = ScheduledTask(prompt: "c", folder: "/tmp", canEdit: false)
+        let merged = ScheduledRunner.merge(disk: [ranElsewhere, second], base: [first, second], mine: [added, first, cancelledHere])
+        expect(merged.map(\.id) == [added.id, first.id, second.id] && merged[1].state == .done && merged[2].state == .cancelled,
+               "scheduled tasks: changes of the other copy and of this one are both kept")
+        expect(ScheduledRunner.merge(disk: [first, second], base: [first, second], mine: [first]).map(\.id) == [first.id],
+               "scheduled tasks: a removed task stays removed")
+
         // Small helpers the other parts rely on.
         expect(JSON.isBool(true as NSNumber) && !JSON.isBool(1 as NSNumber), "booleans are not numbers")
         expect(JSON.canonical(["b": 1, "a": 2]) == JSON.canonical(["a": 2, "b": 1]), "stable serialisation")
