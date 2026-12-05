@@ -278,7 +278,9 @@ enum ClaudeSender {
         if let chat, !chat.matches(await currentChatOffMain(Self.window(of: app) ?? window)) { throw SendError.chatNotOpened(chat.title) }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier else { throw SendError.notFront }
         try requireEmptyInput(inputText(input))
-        type(message, to: app.processIdentifier)
+        // Typed from a background thread: a long reply paces its chunks without stalling the app.
+        let pid = app.processIdentifier
+        await Task.detached(priority: .userInitiated) { type(message, to: pid) }.value
         try await Task.sleep(for: .milliseconds(300))
         if let chat, !chat.matches(await currentChatOffMain(Self.window(of: app) ?? window)) { throw SendError.chatNotOpened(chat.title) }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier else { throw SendError.notFront }
@@ -345,17 +347,19 @@ enum ClaudeSender {
             NSWorkspace.shared.open(url)
             if await waitOpen() { return }
         }
-        if let window = window(of: app), let button = sidebarButton(titled: chat.title, in: window) {
+        if let window = window(of: app), let button = await findOffMain(window, { sidebarButton(titled: chat.title, in: $0) }) {
             AXUIElementPerformAction(button, kAXPressAction as CFString)
             if await waitOpen() { return }
         }
         // Claude Desktop's own words (its button), not Cooldown's: not translated.
         let showAll = ["Показать все", "Show all"] // l10n:skip
-        if let window = window(of: app), let all = showAll.lazy.compactMap({ button(described: $0, in: window, last: true) }).first {
+        if let window = window(of: app),
+           let all = await findOffMain(window, { window in showAll.lazy.compactMap { button(described: $0, in: window, last: true) }.first }) {
             AXUIElementPerformAction(all, kAXPressAction as CFString)
             for _ in 0..<15 {
                 try await Task.sleep(for: .milliseconds(200))
-                if let window = Self.window(of: app), let button = sidebarButton(titled: chat.title, in: window, anyRole: true) {
+                if let window = Self.window(of: app),
+                   let button = await findOffMain(window, { sidebarButton(titled: chat.title, in: $0, anyRole: true) }) {
                     AXUIElementPerformAction(button, kAXPressAction as CFString)
                     if await waitOpen() { return }
                     break
@@ -364,13 +368,8 @@ enum ClaudeSender {
         }
     }
 
-    /// Chat titles listed in Claude's sidebar (pinned, projects and recent), in order.
-    static func sidebarTitles() -> [String] {
-        guard hasPermission, let app = claudeApp, let window = window(of: app) else { return [] }
-        return sidebarTitles(in: window)
-    }
-
-    /// The same walk, off the main thread; used by the picker.
+    /// Chat titles listed in Claude's sidebar (pinned, projects and recent), in order; the walk
+    /// runs off the main thread. Used by the picker.
     static func sidebarTitlesOffMain() async -> [String] {
         guard hasPermission, let app = claudeApp, let window = window(of: app) else { return [] }
         let handle = AXHandle(window)
@@ -519,7 +518,7 @@ enum ClaudeSender {
         return ClaudeChat(id: id, title: title.isEmpty ? L("Чат Claude") : title)
     }
 
-    private static func sidebarButton(titled title: String, in window: AXUIElement, anyRole: Bool = false) -> AXUIElement? {
+    nonisolated private static func sidebarButton(titled title: String, in window: AXUIElement, anyRole: Bool = false) -> AXUIElement? {
         var stack = [window]
         var visited = 0
         while let element = stack.popLast(), visited < 6000 {
@@ -533,7 +532,7 @@ enum ClaudeSender {
         return nil
     }
 
-    private static func button(described description: String, in window: AXUIElement, last: Bool) -> AXUIElement? {
+    nonisolated private static func button(described description: String, in window: AXUIElement, last: Bool) -> AXUIElement? {
         var stack = [window]
         var visited = 0
         var found: AXUIElement?
@@ -569,11 +568,16 @@ enum ClaudeSender {
     }
 
     private nonisolated static func findInputOffMain(_ window: AXUIElement) async -> AXUIElement? {
-        let handle = AXHandle(window)
-        return await Task.detached(priority: .userInitiated) { findInput(in: handle.value).map { AXHandle($0) } }.value?.value
+        await findOffMain(window) { findInput(in: $0) }
     }
 
-    private static func type(_ text: String, to pid: pid_t) {
+    /// A walk of the window (thousands of AX calls) on a background thread; the element found comes back.
+    private nonisolated static func findOffMain(_ window: AXUIElement, _ find: @escaping @Sendable (AXUIElement) -> AXUIElement?) async -> AXUIElement? {
+        let handle = AXHandle(window)
+        return await Task.detached(priority: .userInitiated) { find(handle.value).map { AXHandle($0) } }.value?.value
+    }
+
+    nonisolated private static func type(_ text: String, to pid: pid_t) {
         let source = CGEventSource(stateID: .hidSystemState)
         let units = Array(text.utf16)
         var index = 0
