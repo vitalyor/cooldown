@@ -141,28 +141,34 @@ private struct ResetPlan: View {
                     Text(L("Через %@.", "\(Format.duration(max(60, reset.timeIntervalSince(now))))")).font(.callout).foregroundStyle(.secondary)
                 }
             }
-            HStack(spacing: 8) {
-                if let reminder {
-                    Button { ResetReminder.cancel(provider); self.reminder = nil } label: {
-                        Label(L("Напомню в %@", "\(Format.clock(reminder))"), systemImage: "bell.fill")
-                    }
-                    .buttonStyle(.glass)
-                    .help(L("Нажмите, чтобы отменить"))
-                } else if ResetReminder.possible(before: reset) {
-                    Button {
-                        ResetReminder.set(provider, reset: reset)
-                        reminder = ResetReminder.when(provider)
-                    } label: { Label(L("Напомнить за 10 минут"), systemImage: "bell") }
-                    .buttonStyle(.glass)
-                }
-                if provider == .codex {
-                    Button { screen = .schedule } label: { Label(L("Задача на момент сброса"), systemImage: "calendar.badge.clock") }
-                        .buttonStyle(.glass)
-                }
+            // Side by side when they fit; one under the other in longer languages.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons }
+                VStack(alignment: .leading, spacing: 8) { buttons }
             }
             .font(.callout)
         }
         .onAppear { reminder = ResetReminder.when(provider) }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if let reminder {
+            Button { ResetReminder.cancel(provider); self.reminder = nil } label: {
+                Label(L("Напомню в %@", "\(Format.clock(reminder))"), systemImage: "bell.fill")
+            }
+            .buttonStyle(.glass)
+            .help(L("Нажмите, чтобы отменить"))
+        } else if ResetReminder.possible(before: reset) {
+            Button {
+                ResetReminder.set(provider, reset: reset)
+                reminder = ResetReminder.when(provider)
+            } label: { Label(L("Напомнить за 10 минут"), systemImage: "bell") }
+            .buttonStyle(.glass)
+        }
+        if provider == .codex {
+            Button { screen = .schedule } label: { Label(L("Задача на момент сброса"), systemImage: "calendar.badge.clock") }
+                .buttonStyle(.glass)
+        }
     }
 }
 

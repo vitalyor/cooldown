@@ -254,6 +254,12 @@ struct RouteScreen: View {
             .sorted { ($0.service.rawValue, $0.exit.ip) < ($1.service.rawValue, $1.exit.ip) }
     }
 
+    @ViewBuilder private func exitAnswers(_ key: String) -> some View {
+        Button(L("Разрешить и запомнить")) { route.answerExit(.remember, key: key) }.buttonStyle(.glassProminent).tint(Theme.mint)
+        Button(L("Только сейчас")) { route.answerExit(.once, key: key) }.buttonStyle(.glass)
+        Button(L("Запретить")) { route.answerExit(.refuse, key: key) }.buttonStyle(.glass)
+    }
+
     private var newExitWell: some View {
         let key = route.pendingKey
         return Well(padding: 12) {
@@ -273,10 +279,10 @@ struct RouteScreen: View {
             }
             Footnote(text: Settings.guardHoldNew ? L("Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN.")
                                                  : L("Работа не остановлена: страна разрешена. Запомните адрес, если это ваш VPN."))
-            HStack(spacing: 8) {
-                Button(L("Разрешить и запомнить")) { route.answerExit(.remember, key: key) }.buttonStyle(.glassProminent).tint(Theme.mint)
-                Button(L("Только сейчас")) { route.answerExit(.once, key: key) }.buttonStyle(.glass)
-                Button(L("Запретить")) { route.answerExit(.refuse, key: key) }.buttonStyle(.glass)
+            // Three answers side by side when they fit; one under the other in longer languages.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { exitAnswers(key) }
+                VStack(alignment: .leading, spacing: 8) { exitAnswers(key) }
             }
             .font(.callout)
         }
