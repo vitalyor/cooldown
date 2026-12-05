@@ -99,17 +99,25 @@ extension PhoneLink {
                           locked: ToastController.screenLocked, language: AppLanguage.code)
         // At the Mac for a while: nothing for the Lock Screen (it comes back when you leave). Sent as
         // "no Live Activity", so a phone whose one was missed by the end push closes it too.
-        let live = atMacLongEnough ? nil : liveState(limits: limits, agents: agents, watches: watches, cards: open)
+        var live = atMacLongEnough ? nil : liveState(limits: limits, agents: agents, watches: watches, cards: open)
+        // The phone compares this with its Live Activity to tell which is newer.
+        live?.updated = now.timeIntervalSince1970
         return LinkState(limits: limits, agents: agents, watches: watches, cards: open, mac: mac, live: live, at: now)
     }
 
     func publishState(now force: Bool = false) {
         guard paired, !DemoController.shared.active else { return }
         catchUp()
-        var state = currentState()
+        let fit = Self.fitted(currentState())
+        var state = fit.state
+        if fit.size > Self.stateBudget {
+            AgentActivity.trace("phone: STATE TOO BIG — \(fit.size) bytes after trimming (limit \(Self.stateBudget)); the relay will refuse it")
+            NSLog("Cooldown: phone state too big (%d bytes) even after trimming", fit.size)
+        }
         // Only real changes go out; the time alone is not news.
         if !force, var last = lastState {
             last.at = state.at
+            last.live?.updated = state.live?.updated ?? 0
             // The same state; the Live Activity may still need to start (you just left the Mac).
             if last == state { live(last); return }
         }
@@ -117,6 +125,36 @@ extension PhoneLink {
         lastState = state
         send(.state(state), ttl: 86400, keep: "state", push: nil)
         live(state)
+    }
+
+    /// What one sealed box may hold: the relay takes 48 KB of base64, the seal adds a little.
+    static let stateBudget = 48 * 1024 * 3 / 4 - 1024
+
+    /// The state made small enough for one box. Each card also travels in full in its own
+    /// envelope, so the list may lose detail: long bodies are cut first, then the oldest cards,
+    /// then the watched chats. Gives the size it came to.
+    static func fitted(_ state: LinkState) -> (state: LinkState, size: Int) {
+        func size(_ s: LinkState) -> Int { (try? LinkJSON.encoder.encode(LinkBox.state(s)).count) ?? Int.max }
+        var s = state
+        var n = size(s)
+        guard n > stateBudget else { return (s, n) }
+        s.cards = s.cards.map { card in
+            var card = card
+            if card.body.count > 200 { card.body = String(card.body.prefix(199)) + "…" }
+            return card
+        }
+        n = size(s)
+        // Newest first: the oldest go.
+        s.cards.sort { $0.created > $1.created }
+        while n > stateBudget, !s.cards.isEmpty {
+            s.cards.removeLast(max(1, s.cards.count / 4))
+            n = size(s)
+        }
+        while n > stateBudget, !s.watches.isEmpty {
+            s.watches.removeLast(max(1, s.watches.count / 4))
+            n = size(s)
+        }
+        return (s, n)
     }
 
     /// News that came while you were still at the Mac and is still open when you leave: the phone

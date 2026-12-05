@@ -1595,5 +1595,6 @@
  "Фильтр трафика (наблюдение)": "Filtro de tráfico (observación)",
  "Фильтр трафика не отвечает": "El filtro de tráfico no responde",
  "Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите.": "Lo que el filtro haría con cada conexión queda en el registro de Cooldown (Ajustes → Diagnóstico). Desactivarlo actúa al instante; la extensión sigue instalada hasta que la elimines.",
- "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "La respuesta irá a Codex cuando termine su turno: «%@»."
+ "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "La respuesta irá a Codex cuando termine su turno: «%@».",
+ "Часы iPhone спешат на %@ мин относительно Mac, поэтому команда не выполнена. Включите на iPhone «Настройки → Основные → Дата и время → Автоматически».": "El reloj del iPhone va %@ min adelantado respecto al Mac, así que la orden no se ejecutó. En el iPhone, activa Ajustes → General → Fecha y hora → Ajuste automático."
 }

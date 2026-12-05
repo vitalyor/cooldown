@@ -1339,6 +1339,7 @@
 "Часовой пояс" = "Fuseau horaire";
 "Часовой пояс Mac — %@, а VPN выходит в стране «%@». Приложения и сайты видят и то и другое, и несовпадение заметно." = "Le fuseau horaire du Mac est %@, mais le VPN sort en %@. Les apps et les sites voient les deux, et l'écart se remarque.";
 "Часовой пояс выдаёт VPN" = "Le fuseau horaire trahit le VPN";
+"Часы iPhone спешат на %@ мин относительно Mac, поэтому команда не выполнена. Включите на iPhone «Настройки → Основные → Дата и время → Автоматически»." = "L’horloge de l’iPhone avance de %@ min sur celle du Mac, la commande n’a donc pas été exécutée. Sur l’iPhone, activez Réglages → Général → Date et heure → Réglage automatique.";
 "Чат Claude" = "Chat Claude";
 "Чат для продолжения" = "Chat à reprendre";
 "Чаты Claude — продолжение после сброса" = "Chats Claude — reprendre après la réinitialisation";
