@@ -58,14 +58,20 @@ public enum FilterDecision {
     /// handshake; nil when neither is known yet: then the answer is nil, and the flow's first
     /// bytes are to be read for the name.
     public static func classify(ip: String, name: String?, list: AIList) -> Destination? {
-        let byName = name.flatMap(list.service(forName:))
-        if list.isFake(ip) {
+        classify(ip: ip, name: name, matcher: AIMatcher(list))
+    }
+
+    /// The same with the list's networks parsed beforehand (the filter, for every flow).
+    public static func classify(ip: String, name: String?, matcher: AIMatcher) -> Destination? {
+        let byName = name.flatMap(matcher.service(forName:))
+        let bytes = CIDR.bytes(ip) ?? []
+        if matcher.isFake(bytes) {
             guard let name else { return nil }
             return byName.map { Destination(.fakeip, $0) } ?? Destination(.other, name.isEmpty ? nil : name)
         }
-        if let owner = list.service(forAddress: ip) { return Destination(.realAI, owner) }
+        if let owner = matcher.service(forAddress: bytes) { return Destination(.realAI, owner) }
         if let byName { return Destination(.shared, byName) }
-        if name == nil, list.isShared(ip) { return nil }
+        if name == nil, matcher.isShared(bytes) { return nil }
         return Destination(.other)
     }
 
@@ -89,9 +95,11 @@ public enum FilterDecision {
 
     /// The guard's own judgement of a check, plus "a new address waits for an answer" when the
     /// person asked for that and some addresses are known already.
-    public static func judge(_ exit: RouteExit?, _ config: FilterConfig) -> RouteVerdict {
+    /// An address allowed "only now" for this service counts as known for it (as in the guard).
+    public static func judge(_ exit: RouteExit?, _ config: FilterConfig, service: String? = nil) -> RouteVerdict {
         let verdict = RouteVerdict.judge(exit, forbidden: Set(config.forbidden), refused: Set(config.refused))
-        if verdict == .ok, config.holdNew, !config.known.isEmpty, let exit, !config.known.contains(exit.ip) { return .unknown }
+        if verdict == .ok, config.holdNew, !config.known.isEmpty, let exit, !config.known.contains(exit.ip),
+           !(service.flatMap { config.allowedOnce?[$0] }?.contains(exit.ip) ?? false) { return .unknown }
         return verdict
     }
 
@@ -134,5 +142,38 @@ public final class ProbeBatcher<Result> {
             if !next.isEmpty { start() }
             batch.forEach { $0(result) }
         }
+    }
+}
+
+/// The routine allows (a quick check that said ok) summed per app, service and path for a
+/// minute: one line in filter.log instead of dozens. Drops, other verdicts and slow checks keep
+/// their own lines. Not thread-safe: the caller locks.
+public struct FlowTally: Sendable {
+    struct Key: Hashable, Sendable { var app: String, service: String, via: String }
+    private var counts: [Key: (count: Int, slowest: Double)] = [:]
+    private var since: Date?
+
+    public init() {}
+
+    /// A check this quick and fine is routine (a hold of up to half a second goes unnoticed).
+    public static func routine(_ verdict: RouteVerdict, delay: TimeInterval) -> Bool { verdict == .ok && delay <= 0.5 }
+
+    public mutating func add(app: String, service: String, via: String, delay: TimeInterval, now: Date) {
+        if since == nil { since = now }
+        let key = Key(app: app, service: service, via: via)
+        let old = counts[key] ?? (0, 0)
+        counts[key] = (old.count + 1, max(old.slowest, delay))
+    }
+
+    /// The lines for a minute gone by since the first flow counted (none before that).
+    public mutating func flush(now: Date, every: TimeInterval = 60) -> [String] {
+        guard let since, now.timeIntervalSince(since) >= every || now < since else { return [] }
+        let lines = counts.sorted { ($0.key.app, $0.key.service, $0.key.via) < ($1.key.app, $1.key.service, $1.key.via) }.map { key, value in
+            "filter: \(key.app) → \(key.service) via \(key.via): \(value.count) allowed in \(max(0, Int(now.timeIntervalSince(since).rounded()))) s, "
+                + String(format: "slowest %.2f s", value.slowest)
+        }
+        counts = [:]
+        self.since = nil
+        return lines
     }
 }

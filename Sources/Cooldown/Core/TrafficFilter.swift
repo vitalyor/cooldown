@@ -203,42 +203,62 @@ final class TrafficFilter: NSObject, ObservableObject {
     }
 
     private func tick() async {
-        guard status == .on else { return }
+        // Off (or failed) by another way: no more polling, no card about a filter that is not on.
+        guard status == .on else { stopPolling(); return }
         if Date().timeIntervalSince(listFetched) > 6 * 3600 { listFetched = Date(); await fetchList() }
         guard let report = await report() else {
+            // No answer: the filter may have been switched off in System Settings (then the link
+            // fails for good). macOS is asked before calling the filter silent.
+            await refresh(every: 30)
+            guard status == .on else { return }
             if Date().timeIntervalSince(lastAnswer) > 30 { judge(.silent) }
             return
         }
         lastAnswer = Date()
-        // Each flow into filter.log (busy: dozens a minute while agents work); the filter's own
-        // events into the activity log. Lines come stamped by the extension.
+        // Flows into filter.log, in one write per tick; the filter's own events into the activity
+        // log. Lines come stamped by the extension.
+        var flows = ""
         for line in report.lines {
             let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
             let stamped = parts.count == 2 && parts[0].first?.isNumber == true
             let text = stamped ? parts[1] : line
             if text.contains(" → ") {
-                // ponytail: two files of 16 MB, a few days at the busiest; enough for a week of watching.
-                LogFile.append((stamped ? line : Date().ISO8601Format() + " " + line) + "\n", to: "filter", limit: 16 << 20)
+                flows += (stamped ? line : Date().ISO8601Format() + " " + line) + "\n"
             } else {
                 AgentActivity.trace(text)
             }
         }
+        // ponytail: two files of 16 MB, a few days at the busiest; enough for a week of watching.
+        if !flows.isEmpty { LogFile.append(flows, to: "filter", limit: 16 << 20) }
         lastLine = report.last
         let config = Self.config()
         if !report.configured || pushed != config, await push(config) { pushed = config }
         // The canary: sent once a minute; seen within 15 s, or the filter no longer sees flows.
         if let sent = canarySent {
             if let seen = report.canary, seen >= sent { judge(.ok(seen)); canarySent = nil }
-            else if Date().timeIntervalSince(sent) > 15 { judge(.silent); canarySent = nil }
+            else if Date().timeIntervalSince(sent) > 15 {
+                canarySent = nil
+                await refresh(every: 30)
+                if status == .on { judge(.silent) }
+            }
         } else if Date().timeIntervalSince(lastCanary) > 60 {
             lastCanary = Date()
             canarySent = Date()
             Self.sendCanary()
-            await refresh()
+            await refresh(every: 0)
         }
     }
 
     private var lastCanary = Date.distantPast
+    private var lastRefresh = Date.distantPast
+
+    /// `refresh()`, at most once per `every` seconds. Switched off meanwhile: polling stops and
+    /// the "not answering" card goes (see `refresh`).
+    private func refresh(every: TimeInterval) async {
+        guard Date().timeIntervalSince(lastRefresh) >= every || lastRefresh > Date() else { return }
+        lastRefresh = Date()
+        await refresh()
+    }
 
     private func judge(_ new: Health) {
         let was = health
@@ -262,10 +282,14 @@ final class TrafficFilter: NSObject, ObservableObject {
         DispatchQueue.global().asyncAfter(deadline: .now() + 3) { connection.cancel() }
     }
 
+    /// The guard's settings and state, so the filter judges as the guard does: addresses allowed
+    /// "only now", the guard off, paused or off for one agent.
     static func config() -> FilterConfig {
-        FilterConfig(forbidden: Settings.guardForbidden.sorted(), refused: Settings.guardRefused,
-                     known: Set(Settings.guardExits.values.flatMap(\.keys)).sorted(), holdNew: Settings.guardHoldNew,
-                     list: Settings.filterList)
+        let paused = Settings.guardPausedUntil.flatMap { $0 > Date() ? $0 : nil }
+        return FilterConfig(forbidden: Settings.guardForbidden.sorted(), refused: Settings.guardRefused,
+                            known: Set(Settings.guardExits.values.flatMap(\.keys)).sorted(), holdNew: Settings.guardHoldNew,
+                            list: Settings.filterList, allowedOnce: RouteGuard.shared.allowedOnce, guardOn: Settings.guardEnabled,
+                            pausedUntil: paused, off: Settings.guardOff.sorted())
     }
 
     // MARK: The link

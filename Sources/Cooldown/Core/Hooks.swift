@@ -280,19 +280,22 @@ enum AgentHooks {
     [ -f "$dir/on" ] || pass
     # Turned off for this agent in Cooldown.
     [ -f "$dir/skip-$service" ] && pass
+    # An agent of this service at work: Cooldown checks its route more often. A builtin (no
+    # fork), and not `:`: a failed redirection on a special builtin would end the script.
+    true 2>/dev/null > "$dir/used-$service"
+    # Cooldown's path, the end of a pause, Cooldown's process: one read of the file, no forks.
+    app=""; until=""; pid=""
+    { IFS= read -r app; read -r until; read -r pid; } 2>/dev/null < "$dir/on"
     # Cooldown moved to the Trash or deleted: the guard is gone, nothing is held.
-    app=$(head -n 1 "$dir/on" 2>/dev/null)
     if [ -n "$app" ] && [ ! -d "$app" ]; then pass; fi
     now=$(date +%s)
     # Paused (in Cooldown, on a card or from the phone): until the time on the second line, even
     # if Cooldown is closed meanwhile.
-    until=$(sed -n 2p "$dir/on" 2>/dev/null)
     case "$until" in ''|*[!0-9]*) ;; *) [ "$now" -lt "$until" ] && pass;; esac
     state=""; at=0
     [ -f "$dir/$service" ] && read -r state at < "$dir/$service"
     case "$at" in ''|*[!0-9]*) at=0;; esac
     # Cooldown gone without a word (a crash): its last answer no longer counts.
-    pid=$(sed -n 3p "$dir/on" 2>/dev/null)
     case "$pid" in ''|*[!0-9]*) ;; *) kill -0 "$pid" 2>/dev/null || { state=""; at=0; };; esac
     # A fresh answer from Cooldown counts; "unchecked" (a network just changed) is checked here,
     # and so is everything when this terminal names a proxy the agent itself takes: its route is

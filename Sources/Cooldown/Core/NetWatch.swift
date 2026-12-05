@@ -93,6 +93,34 @@ enum NetWatch {
         return entries.sorted().joined(separator: ",") + "|" + primary() + "|" + proxyMark()
     }
 
+    /// Whether any interface that is up has an IPv6 address able to reach past its own link (a
+    /// global one, or a unique-local one a VPN's tunnel carries out). Without one nothing leaves
+    /// over IPv6, so the guard need not ask over it.
+    static func hasIPv6() -> Bool {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return true } // unknown: ask anyway
+        defer { freeifaddrs(first) }
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+        while let entry = cursor?.pointee {
+            cursor = entry.ifa_next
+            guard let address = entry.ifa_addr, address.pointee.sa_family == UInt8(AF_INET6),
+                  entry.ifa_flags & UInt32(IFF_UP) != 0, entry.ifa_flags & UInt32(IFF_LOOPBACK) == 0 else { continue }
+            let bytes = address.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { pointer in
+                withUnsafeBytes(of: pointer.pointee.sin6_addr) { Array($0) }
+            }
+            if routableIPv6(bytes) { return true }
+        }
+        return false
+    }
+
+    /// Not link-local (fe80::/10), loopback or unspecified.
+    static func routableIPv6(_ bytes: [UInt8]) -> Bool {
+        guard bytes.count == 16 else { return false }
+        if bytes[0] == 0xFE && bytes[1] & 0xC0 == 0x80 { return false }
+        if bytes.dropLast().allSatisfy({ $0 == 0 }) && (bytes[15] == 0 || bytes[15] == 1) { return false }
+        return true
+    }
+
     /// A fingerprint for the log, without its addresses: the interfaces, the one the default route
     /// takes, a proxy, and a short tag that tells two fingerprints apart.
     static func describe(_ fingerprint: String?) -> String {

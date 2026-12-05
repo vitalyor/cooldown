@@ -382,7 +382,8 @@ enum GuardTest {
         expect(calls.isEmpty, "paused: nothing checked")
         expect(RouteGuard.allows(.claude) && RouteGuard.allows(.codex), "paused: allowed")
         expect(hook("anthropic", "prompt").0 == 0, "paused: hooks let prompts out")
-        expect((try? String(contentsOf: on, encoding: .utf8))?.split(separator: "\n").count == 2, "paused: the end of the pause is written for the hooks")
+        // Cooldown's path, the end of the pause, Cooldown's process.
+        expect((try? String(contentsOf: on, encoding: .utf8))?.split(separator: "\n").count == 3, "paused: the end of the pause is written for the hooks")
         expect(running() && guardian.shown["route-guard"] == nil, "paused: thawed, no warning")
         guardian.pause(nil)
         await guardian.round()

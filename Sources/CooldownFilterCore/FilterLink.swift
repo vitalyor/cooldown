@@ -18,9 +18,29 @@ public struct FilterConfig: Codable, Equatable, Sendable {
     public var holdNew: Bool
     /// The last signed list update the app fetched (verified again in the extension).
     public var list: Data?
+    // Added later, optional both ways: an older extension ignores them, and from an older app
+    // they are missing (the guard taken as on, nothing allowed once).
+    /// Service → addresses the person allowed "only now" (until Cooldown restarts).
+    public var allowedOnce: [String: [String]]?
+    /// The VPN guard is switched on in Cooldown.
+    public var guardOn: Bool?
+    /// The guard is paused until then (the extension sees the pause end by itself).
+    public var pausedUntil: Date?
+    /// Services the guard is switched off for.
+    public var off: [String]?
 
-    public init(forbidden: [String], refused: [String], known: [String], holdNew: Bool, list: Data?) {
+    public init(forbidden: [String], refused: [String], known: [String], holdNew: Bool, list: Data?,
+                allowedOnce: [String: [String]]? = nil, guardOn: Bool? = nil, pausedUntil: Date? = nil, off: [String]? = nil) {
         (self.forbidden, self.refused, self.known, self.holdNew, self.list) = (forbidden, refused, known, holdNew, list)
+        (self.allowedOnce, self.guardOn, self.pausedUntil, self.off) = (allowedOnce, guardOn, pausedUntil, off)
+    }
+
+    /// Whether the guard checks `service` now: on, not paused, not switched off for it. Without
+    /// a word from the app, it does.
+    public func guards(_ service: String, now: Date = Date()) -> Bool {
+        if guardOn == false { return false }
+        if let until = pausedUntil, now < until { return false }
+        return !(off ?? []).contains(service)
     }
 }
 
