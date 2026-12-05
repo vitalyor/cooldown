@@ -461,6 +461,49 @@ enum SelfTest {
                    "the answer to a Codex question is the app's own reply, and it is recognised as answered")
         }
         expect(PhoneLink.card(long).body.count <= PhoneLink.maxBody, "a card fits inside the push, so the phone needs no network to show it")
+        // A hook event cut at 64 KB: its first fields are still read, the long answer as far as it goes.
+        do {
+            let answer = String(repeating: "ж", count: 40_000) // l10n:skip
+            let whole = #"{"agent":"claude","t":1796400000,"p":{"session_id":"s-1","transcript_path":"/tmp/a b.jsonl","cwd":"/Users/x/p","hook_event_name":"Stop","last_assistant_message":"Done \"ok\" \#(answer)"}}"# // l10n:skip
+            let cut = Data(whole.utf8).prefix(65_536 - 40)
+            let event = HookEventReader.parse(cut)
+            expect(event?.agent == .claude && event?.time == Date(timeIntervalSince1970: 1_796_400_000)
+                   && event?.payload["hook_event_name"] as? String == "Stop" && event?.payload["session_id"] as? String == "s-1"
+                   && event?.payload["transcript_path"] as? String == "/tmp/a b.jsonl" && event?.payload["cwd"] as? String == "/Users/x/p"
+                   && (event?.payload["last_assistant_message"] as? String)?.hasPrefix("Done \"ok\" жж") == true, // l10n:skip
+                   "hooks: an event cut at 64 KB still reads")
+            let cutEscape = Data(#"{"agent":"codex","t":5,"p":{"hook_event_name":"Stop","session_id":"c","last_assistant_message":"a\u04"#.utf8)
+            expect(HookEventReader.parse(cutEscape)?.payload["last_assistant_message"] as? String == "a", "hooks: a cut inside an escape still reads")
+            expect(HookEventReader.parse(Data(#"{"agent":"claude","t":5,"p":{"session_id":"s"#.utf8)) == nil, "hooks: a cut line without its event is skipped")
+            expect(HookEventReader.parse(Data(whole.utf8))?.payload["last_assistant_message"] as? String == "Done \"ok\" " + answer, "hooks: a whole event reads as JSON")
+        }
+        // Start times carried over a restart serve only the turn going on then.
+        do {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-now-\(UUID().uuidString).json")
+            try? Data(#"[{"agent":"codex","key":"k1","since":"2026-12-04T10:00:00Z"},{"agent":"claude","key":"k2","since":"2026-12-04T10:00:00Z"}]"#.utf8).write(to: file) // l10n:skip
+            var carried = AgentActivity.Carried.load(file)
+            let since = Date(timeIntervalSince1970: 1_796_378_400), later = since.addingTimeInterval(3600)
+            expect(carried.take("codex:k1", at: later) == since && carried.take("codex:k1", at: later) == later, "carried: used once, by the first turn")
+            carried.forget("claude:k2")
+            expect(carried.take("claude:k2", at: later) == later, "carried: forgotten when that turn ends")
+            var expired = AgentActivity.Carried.load(file)
+            expired.expire()
+            expect(expired.starts.isEmpty && AgentActivity.Carried.load(file, now: Date().addingTimeInterval(600)).starts.isEmpty,
+                   "carried: gone after the first sweep, and too old after five minutes")
+            try? FileManager.default.removeItem(at: file)
+        }
+        // Sessions stopped by the same limit: one card names them all; a new window starts over.
+        do {
+            let reset = Date(timeIntervalSince1970: 1_796_400_000)
+            var list = AgentActivity.collect(nil, name: "A", reset: reset)
+            list = AgentActivity.collect(list, name: "B", reset: reset.addingTimeInterval(60))
+            list = AgentActivity.collect(list, name: "A", reset: reset)
+            expect(list.names == ["B", "A"], "limit: names of one window collected, newest last")
+            expect(AgentActivity.collect(list, name: "C", reset: reset.addingTimeInterval(5 * 3600)).names == ["C"], "limit: a new window starts over")
+            expect(AgentActivity.alsoStopped([]) == nil, "limit: one session, no extra line")
+            let also = AgentActivity.alsoStopped(["A", "B", "C", "D", "E"]) ?? ""
+            expect(also.contains("E") && also.contains("C") && !also.contains("B") && also.contains("2"), "limit: three names and how many more")
+        }
         return failures
     }
 }

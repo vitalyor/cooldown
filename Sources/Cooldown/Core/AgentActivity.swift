@@ -48,6 +48,15 @@ final class AgentActivity: ObservableObject {
         sweep = Timer.every(60) { _ in
             Task { @MainActor in AgentActivity.shared.dropStale() }
         }
+        // A sleeping Mac hears nothing from its agents: the silence is the Mac's, not theirs.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { AgentActivity.shared.woke() }
+        }
+    }
+
+    private func woke() {
+        let now = Date()
+        for id in sessions.keys { pulse[id] = now }
     }
 
     func isActive(_ provider: ProviderID, key: String) -> Bool { sessions["\(provider.rawValue):\(key)"] != nil }
@@ -80,20 +89,32 @@ final class AgentActivity: ObservableObject {
 
     /// What was busy when Cooldown last ran, and since when (from activity-now.json, if it was
     /// written in the last five minutes): after a restart a running agent keeps its real start.
-    private var carried: [String: Date] = {
-        let url = Settings.appSupport.appendingPathComponent("activity-now.json")
-        guard let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-              Date().timeIntervalSince(modified) < 300,
-              let data = try? Data(contentsOf: url),
-              let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: String]] else { return [:] }
-        let format = ISO8601DateFormatter()
-        var result: [String: Date] = [:]
-        for row in rows {
-            guard let agent = row["agent"], let key = row["key"], let since = row["since"].flatMap(format.date(from:)) else { continue }
-            result["\(agent):\(key)"] = since
+    /// Only for the turn going on at launch: forgotten when that turn ends and after the first sweep,
+    /// so a much later turn of the same chat does not inherit an old start.
+    struct Carried {
+        private(set) var starts: [String: Date] = [:]
+
+        static func load(_ url: URL, now: Date = Date()) -> Carried {
+            guard let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                  now.timeIntervalSince(modified) < 300,
+                  let data = try? Data(contentsOf: url),
+                  let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: String]] else { return Carried() }
+            let format = ISO8601DateFormatter()
+            var result = Carried()
+            for row in rows {
+                guard let agent = row["agent"], let key = row["key"], let since = row["since"].flatMap(format.date(from:)) else { continue }
+                result.starts["\(agent):\(key)"] = since
+            }
+            return result
         }
-        return result
-    }()
+
+        /// The start of a turn seen at `date`: the carried one if it is earlier.
+        mutating func take(_ id: String, at date: Date) -> Date { min(date, starts.removeValue(forKey: id) ?? date) }
+        mutating func forget(_ id: String) { starts[id] = nil }
+        mutating func expire() { starts = [:] }
+    }
+
+    private var carried = Carried.load(Settings.appSupport.appendingPathComponent("activity-now.json"))
 
     func started(_ provider: ProviderID, key: String, title: String, source: Source, at date: Date = Date()) {
         if sessions["\(provider.rawValue):\(key)"] == nil { Self.trace("start \(provider.rawValue) \(source.rawValue) \(key) «\(title)»") }
@@ -114,7 +135,7 @@ final class AgentActivity: ObservableObject {
         } else {
             let window = AppModel.shared.store(provider).snapshot?.session
             // Busy already before Cooldown restarted: the stretch goes on from when it began.
-            let begin = min(date, carried.removeValue(forKey: id) ?? date)
+            let begin = carried.take(id, at: date)
             sessions[id] = Session(provider: provider, key: key, title: title, state: .working, started: begin, updated: date, source: source,
                                    startUsed: window?.usedPercent, startReset: window?.resetsAt)
         }
@@ -158,6 +179,9 @@ final class AgentActivity: ObservableObject {
     /// the reviewer worked or the turn moved on, nobody needed to be asked.
     func permissionAsked(_ provider: ProviderID, key: String, title: String, reason: String, opener: Opener, at date: Date) {
         let id = "\(provider.rawValue):\(key)"
+        // Signs of life are compared with when the question reached Cooldown: the hook's time is in
+        // whole seconds, and a token count a moment after it would look like moving on.
+        let asked = Date()
         let delay = Self.permissionDelay(provider, openRequests: CodexRequestWatcher.shared.openCount(key))
         Self.trace("permission \(id) — checking in \(Int(delay)) s")
         // A question proves the turn is on, even if its start was missed (Cooldown started during it):
@@ -169,8 +193,8 @@ final class AgentActivity: ObservableObject {
         func check(after delay: TimeInterval, reviewerMayDecide: Bool) {
           DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             let activity = AgentActivity.shared
-            if let moved = activity.pulse[id], moved > date { Self.trace("  \(id): moved on"); return }
-            if let session = activity.sessions[id], session.updated > date { Self.trace("  \(id): changed"); return }
+            if let moved = activity.pulse[id], moved > asked { Self.trace("  \(id): moved on"); return }
+            if let session = activity.sessions[id], session.updated > asked { Self.trace("  \(id): changed"); return }
             if activity.sessions[id] == nil { Self.trace("  \(id): turn over"); return }
             // Codex says what it waits for: nothing open there, nobody is being asked.
             if provider == .codex, CodexRequestWatcher.shared.openCount(key) == 0 {
@@ -223,12 +247,14 @@ final class AgentActivity: ObservableObject {
                   project: String? = nil, model: String? = nil) {
         let id = "\(provider.rawValue):\(key)"
         let session = sessions.removeValue(forKey: id)
+        carried.forget(id)
         ToastController.shared.dismiss(key: "wait-\(id)")
         changed()
         if provider == .claude {
             // The answer has used some of the limit: read it again shortly (the server counts it in a moment).
+            // Not forced: /usage keeps its own pace (shortened after a turn) and its back-off.
             Task { await ClaudeUsageCLI.shared.noteTurnFinished() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { Task { await AppModel.shared.claude.refreshLimits(force: true) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { Task { await AppModel.shared.claude.refreshLimits() } }
         }
         let length = startUnknown ? nil : (duration ?? session.map { date.timeIntervalSince($0.started) })
         Self.trace("finish \(provider.rawValue) \(source.rawValue) \(key) length=\(length.map { String(Int($0)) } ?? "?")")
@@ -258,7 +284,8 @@ final class AgentActivity: ObservableObject {
             Self.trace("  near the limit, checking again")
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(6))
-                await AppModel.shared.store(provider).refreshLimits(force: true)
+                // Claude's usage server asked to wait: forcing it now would only prolong that.
+                await AppModel.shared.store(provider).refreshLimits(force: provider != .claude || !Self.usageRateLimited)
                 if Self.spent(provider) != nil {
                     Self.trace("  stopped by the limit (after re-check)")
                     self.stoppedByLimit(provider, name: name, opener: opener)
@@ -271,6 +298,11 @@ final class AgentActivity: ObservableObject {
         }
         announceFinished(provider, id: id, name: name, text: text, length: length, session: session, date: date,
                          opener: opener, tokens: tokens, project: project, model: model)
+    }
+
+    /// Claude's /usage last failed because its server asked to wait.
+    private static var usageRateLimited: Bool {
+        ClaudeUsageStatus.shared.problem == ClaudeUsageCLI.UsageError.rateLimited.localizedDescription
     }
 
     /// When the 5-hour window of `provider` is spent right now: its reset time, otherwise nil.
@@ -328,6 +360,31 @@ final class AgentActivity: ObservableObject {
         return text.range(of: pattern, options: .regularExpression) != nil
     }
 
+    /// Sessions the same limit stopped, per agent: one card names them all.
+    private var stoppedNames: [ProviderID: (reset: Date?, names: [String])] = [:]
+
+    /// Names stopped by the window ending at `reset`, newest last; a new window starts the list over.
+    nonisolated static func collect(_ list: (reset: Date?, names: [String])?, name: String, reset: Date?) -> (reset: Date?, names: [String]) {
+        let same: Bool
+        switch (list?.reset, reset) {
+        case (nil, nil): same = list != nil
+        case let (a?, b?): same = abs(a.timeIntervalSince(b)) < 30 * 60
+        default: same = false
+        }
+        let names = (same ? list?.names ?? [] : []).filter { $0 != name } + [name]
+        return (reset ?? list?.reset, names)
+    }
+
+    /// The sessions stopped before the newest one, as a sentence for its card (nil: none).
+    nonisolated static func alsoStopped(_ others: [String]) -> String? {
+        guard !others.isEmpty else { return nil }
+        // Quoted the way the person's language quotes.
+        let open = AppLanguage.locale.quotationBeginDelimiter ?? "«", close = AppLanguage.locale.quotationEndDelimiter ?? "»"
+        let shown = others.suffix(3).reversed().map { open + $0 + close }.joined(separator: ", ")
+        let more = others.count - 3
+        return L("Также остановлены: %@.", more > 0 ? shown + " " + L("и ещё %@", "\(more)") : shown)
+    }
+
     /// The turn stopped because the limit ran out: one card that says so, in place of the plain
     /// "limit spent" card, with when work can go on.
     private func stoppedByLimit(_ provider: ProviderID, name: String, opener: Opener) {
@@ -348,22 +405,26 @@ final class AgentActivity: ObservableObject {
             case .claudeCode, .codexThread, .none: break
             }
         }
-        let content = ToastCatalog.limitStopped(provider, name: name, reset: reset, opener: opener)
+        let list = Self.collect(stoppedNames[provider], name: name, reset: reset)
+        stoppedNames[provider] = list
+        var content = ToastCatalog.limitStopped(provider, name: name, reset: reset, opener: opener)
         EventLog.shared.add(CooldownEvent(kind: .budget, provider: provider, title: content.title, body: content.body,
                                           threadId: Self.thread(opener)))
-        guard !QuietHours.active else { return }
+        // The card takes the place of "limit spent": off with it. Quiet hours are Notifier's to keep.
+        guard Settings.notifyThresholds else { return }
+        if let also = Self.alsoStopped(Array(list.names.dropLast())) { content.body += " " + also }
         Notifier.shared.post(id: "stopped-\(provider.rawValue)-\(Int(Date().timeIntervalSince1970))",
                              title: content.title, body: content.body, toast: content, record: false)
     }
 
     private func announceFinished(_ provider: ProviderID, id: String, name: String, text: String, length: TimeInterval?,
                                   session: Session?, date: Date, opener: Opener, tokens: Int?, project: String?, model: String?) {
-        guard Settings.notifyFinished, !AppModel.shared.demoActive else { Self.trace("  skip: off/demo"); return }
-        Self.trace("  announce")
+        let demo = AppModel.shared.demoActive
         let minutes = length.map { Int(($0 / 60).rounded()) }
-        // What the turn cost: its length, tokens and the share of the 5-hour limit it took.
+        // What the turn cost: its length, tokens and the share of the 5-hour limit it took
+        // (not in the demo: its limits are made up).
         var limitShare: Double?
-        if let session, let used = session.startUsed, let reset = session.startReset,
+        if !demo, let session, let used = session.startUsed, let reset = session.startReset,
            let now = AppModel.shared.store(provider).snapshot?.session, abs(now.resetsAt.timeIntervalSince(reset)) < 600 {
             limitShare = max(0, now.usedPercent - used)
         }
@@ -380,12 +441,14 @@ final class AgentActivity: ObservableObject {
             if project == nil, !info.cwd.isEmpty { project = info.cwd }
             if model == nil, !info.model.isEmpty { model = info.effort.isEmpty ? info.model : "\(info.model) · \(info.effort)" }
         }
+        // The turn is counted whatever the cards: the stats are not a notification.
         TurnLog.shared.add(TurnLog.Turn(provider: provider, title: name, ended: date, seconds: length, tokens: tokens,
                                         limitShare: limitShare, thread: Self.thread(opener), project: project, model: model))
         DailyLog.shared.countFinished(provider, at: date)
+        guard Settings.notifyFinished, !demo else { Self.trace("  skip: off/demo"); return }
+        Self.trace("  announce")
         EventLog.shared.add(CooldownEvent(kind: .finished, provider: provider, title: L("%@ закончил «%@»", "\(provider.displayName)", "\(name)"),
                                           body: detail, threadId: Self.thread(opener)))
-        guard !QuietHours.active else { return }
         // A new turn in this chat began already (the card is a few seconds behind the answer):
         // the person is there and has seen it.
         if sessions[id] != nil { Self.trace("  no card: a new turn already began in \(id)"); return }
@@ -402,6 +465,7 @@ final class AgentActivity: ObservableObject {
     func failed(_ provider: ProviderID, key: String, title: String, reason: String, opener: Opener) {
         let id = "\(provider.rawValue):\(key)"
         let session = sessions.removeValue(forKey: id)
+        carried.forget(id)
         ToastController.shared.dismiss(key: "wait-\(id)")
         changed()
         Self.trace("failed \(provider.rawValue) \(key) \(reason)")
@@ -423,6 +487,7 @@ final class AgentActivity: ObservableObject {
 
     /// Interrupted, closed or gone: no card, just no longer busy.
     func ended(_ provider: ProviderID, key: String) {
+        carried.forget("\(provider.rawValue):\(key)")
         ToastController.shared.dismiss(key: "wait-\(provider.rawValue):\(key)")
         if sessions["\(provider.rawValue):\(key)"] != nil { Self.trace("end \(provider.rawValue) \(key)") }
         if sessions.removeValue(forKey: "\(provider.rawValue):\(key)") != nil { changed() }
@@ -430,16 +495,24 @@ final class AgentActivity: ObservableObject {
 
     /// Sessions a source can see directly (Claude's window) are replaced as a whole on each look.
     func replace(_ provider: ProviderID, source: Source, with keys: Set<String>) {
-        let before = sessions.count
         for session in sessions.values where session.provider == provider && session.source == source && !keys.contains(session.key) {
             Self.trace("gone \(provider.rawValue) \(session.key)")
         }
-        sessions = sessions.filter { $0.value.provider != provider || $0.value.source != source || keys.contains($0.value.key) }
-        if sessions.count != before { changed() }
+        let kept = sessions.filter { $0.value.provider != provider || $0.value.source != source || keys.contains($0.value.key) }
+        // Assigned only when something went: every assignment redraws the views that show `sessions`.
+        guard kept.count != sessions.count else { return }
+        sessions = kept
+        changed()
     }
+
+    private var lastSweep = Date()
 
     private func dropStale() {
         let now = Date()
+        // The sweep runs every minute; a longer gap means the Mac slept (the timer can fire before
+        // the wake notice arrives).
+        if now.timeIntervalSince(lastSweep) > 180 { woke() }
+        lastSweep = now
         for (id, session) in sessions {
             guard let path = transcripts[id],
                   let written = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
@@ -453,7 +526,7 @@ final class AgentActivity: ObservableObject {
         // Codex reports progress all the time; a long silence while it is said to be working is
         // worth a look (stuck, or waiting for something it did not say).
         for (id, session) in sessions where session.provider == .codex && session.state == .working && !session.silenceSaid
-            && now.timeIntervalSince(lastSign(id, session)) > 15 * 60 && Settings.notifyAttention {
+            && now.timeIntervalSince(lastSign(id, session)) > 15 * 60 && Settings.notifyAttention && !AppModel.shared.demoActive {
             sessions[id]?.silenceSaid = true
             let name = session.title.isEmpty ? L("задача") : session.title
             Notifier.shared.post(id: "silence-\(id)-\(Int(now.timeIntervalSince1970))", title: L("Codex молчит 15 минут: «%@»", "\(name)"),
@@ -471,6 +544,8 @@ final class AgentActivity: ObservableObject {
             sessions[id]?.reason = nil
         }
         announced = announced.filter { now.timeIntervalSince($0.value.at) < 600 }
+        // A minute after launch, turns that were busy before the restart have been seen again.
+        carried.expire()
         if sessions != before { changed() }
     }
 

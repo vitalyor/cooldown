@@ -996,6 +996,7 @@
  "Так значок выглядит сейчас. Верхняя линия — Codex, нижняя — Claude; длина — сколько осталось в выбранном окне.": "Voici l’icône actuelle. Ligne du haut — Codex, du bas — Claude ; sa longueur indique le reste dans la fenêtre choisie.",
  "Так значок выглядит сейчас. Верхняя линия — Codex, нижняя — Claude; длина — сколько осталось на 5 часов.": "Voici l’icône telle qu’elle apparaît maintenant. La ligne du haut est Codex, celle du bas Claude ; la longueur indique ce qui reste sur 5 heures.",
  "Так приходит «готово», когда агент закончил, а вас нет у Mac. Live Activity при этом закрывается.": "Voici comment arrive « terminé » quand un agent finit pendant que vous n’êtes pas au Mac. L’activité en direct se ferme en même temps.",
+ "Также остановлены: %@.": "Également arrêtés : %@.",
  "Такой ответ здесь не поддерживается.": "Cette réponse n’est pas prise en charge ici.",
  "Тариф %@ с %@ — обычный темп считается заново.": "Forfait %@ depuis le %@ — votre rythme habituel est réappris.",
  "Тариф %@.": "Forfait %@.",

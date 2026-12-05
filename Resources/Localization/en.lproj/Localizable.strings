@@ -1260,6 +1260,7 @@
 "Так выглядит завершённая задача." = "This is how a finished task looks.";
 "Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне." = "This is how the icon looks now. A line's length is how much is left in the chosen window.";
 "Так приходит «готово», когда агент закончил, а вас нет у Mac. Live Activity при этом закрывается." = "This is how “done” arrives when an agent finishes while you’re away from the Mac. The Live Activity closes at the same time.";
+"Также остановлены: %@." = "Also stopped: %@.";
 "Также работают сетевые расширения: %@. Два фильтра сразу могут мешать друг другу; если сеть пропадёт, выключите фильтр здесь или в Системных настройках → Сеть → Фильтры." = "Other network extensions are on too: %@. Two filters at once can get in each other’s way; if the network goes, turn the filter off here or in System Settings → Network → Filters.";
 "Такой ответ здесь не поддерживается." = "This answer isn't supported here.";
 "Тариф %@ с %@ — обычный темп считается заново." = "Plan %@ since %@ — your usual pace is being learned again.";
