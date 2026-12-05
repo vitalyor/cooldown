@@ -20,6 +20,8 @@ final class ClaudeAsks {
         /// Where to read the transcript from: a little before its end when the card came up (the call
         /// asked about is just before it), however much the session writes afterwards.
         var from: UInt64
+        /// The transcript's size at the last look: unchanged, it is not read again.
+        var checked: UInt64 = 0
     }
 
     private var source: DispatchSourceFileSystemObject?
@@ -119,7 +121,11 @@ final class ClaudeAsks {
         // the hook, which would keep the card up for an hour. The transcript then holds the result of
         // the very call asked about; the hook is let go with "ask as usual" (Claude no longer listens).
         for (id, entry) in held {
-            guard let transcript = entry.transcript, let tail = Self.read(transcript, from: entry.from),
+            guard let transcript = entry.transcript,
+                  let size = (try? FileManager.default.attributesOfItem(atPath: transcript))?[.size] as? UInt64,
+                  size != entry.checked else { continue }
+            held[id]?.checked = size
+            guard let tail = Self.read(transcript, from: entry.from),
                   Self.answered(tail, tool: entry.tool, input: entry.input) else { continue }
             held[id] = nil
             RequestCenter.shared.resolved(entry.key)

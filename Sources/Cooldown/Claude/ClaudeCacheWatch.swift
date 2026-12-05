@@ -55,25 +55,53 @@ final class ClaudeCacheWatch {
         session.title = title
         session.transcript = transcript
         session.idle = true
-        session.cache = Self.read(URL(fileURLWithPath: transcript))
+        // Read off the main thread (up to half a megabyte of JSON); no card from the old reading meanwhile.
+        session.cache = nil
         sessions[id] = session
+        var woken = false
         if let pressed = wakes[id], time.timeIntervalSince(pressed) < Self.wakeWindow {
             wakes[id] = nil
-            if let cache = session.cache { checkWake(id, cache) }
+            woken = true
         }
-        start()
-        tick()
+        reads[id, default: 0] += 1
+        let generation = reads[id]
+        let url = URL(fileURLWithPath: transcript)
+        Task { @MainActor in
+            let cache = await Task.detached(priority: .utility) { Self.read(url) }.value
+            // A later stop started a newer read: that one counts.
+            guard self.reads[id] == generation, self.sessions[id]?.transcript == transcript else { return }
+            self.sessions[id]?.cache = cache
+            if woken, let cache { self.checkWake(id, cache) }
+            self.start()
+            self.tick()
+        }
     }
 
-    /// The person wrote in the session: it is warm again, and the card is out of date.
+    /// Reads of a session's transcript started by its stops; only the newest one's result is used.
+    private var reads: [String: Int] = [:]
+
+    /// The person wrote in the session: it is warm again, and the card is out of date. A press
+    /// of "Продлить" not taken yet is dropped: a wake now would land in the person's own turn.
     func prompted(_ id: String) {
         sessions[id]?.idle = false
         ToastController.shared.dismiss(key: Self.cardKey(id))
+        if wakes[id] != nil {
+            wakes[id] = nil
+            try? FileManager.default.removeItem(at: AgentHooks.keepDir.appendingPathComponent("\(id).go"))
+            AgentActivity.trace("cache: \(id) prompted, pending keep-warm dropped")
+        }
+    }
+
+    /// The prompt a "Продлить" wake starts the turn with: the hook's own words, so a prompt the
+    /// person typed while a press was pending is told apart from Cooldown's wake.
+    nonisolated static func isWakePrompt(_ prompt: String?) -> Bool {
+        prompt?.contains(AgentHooks.keepMessage) == true
     }
 
     func ended(_ id: String) {
         sessions[id] = nil
         asked[id] = nil
+        reads[id] = nil
         ToastController.shared.dismiss(key: Self.cardKey(id))
     }
 
@@ -127,9 +155,19 @@ final class ClaudeCacheWatch {
                 continue
             }
             guard Settings.cacheWarn, session.idle, Self.worthAsking(cache), asked[id] != cache.sent,
-                  now >= cache.expires.addingTimeInterval(-Self.warnBefore), stillIdle(id) else { continue }
+                  now >= cache.expires.addingTimeInterval(-Self.warnBefore) else { continue }
             asked[id] = cache.sent
-            ToastController.shared.show(Self.card(id: id, title: session.title, cache: cache, canExtend: Self.waiting(id)))
+            // Still idle? The transcript is read off the main thread; the card follows if so.
+            let url = URL(fileURLWithPath: session.transcript)
+            Task { @MainActor in
+                let latest = await Task.detached(priority: .utility) { Self.read(url) }.value
+                guard let current = self.sessions[id], current.idle, current.cache == cache else { return }
+                if let latest, latest.last > cache.last {
+                    self.sessions[id]?.idle = false
+                    return
+                }
+                ToastController.shared.show(Self.card(id: id, title: current.title, cache: cache, canExtend: Self.waiting(id)))
+            }
         }
     }
 
