@@ -333,12 +333,19 @@ enum ResumeRules {
         return .available
     }
 
-    /// Whether a message the person wrote may be put into the conversation now: only when Codex is
-    /// explicitly idle or was interrupted. "Connecting", "unknown" and "waiting for an answer" are
-    /// not an invitation to start a turn behind the app's back.
+    /// When to read stale limits again: the time Codex suggests, doubled with each stale reading
+    /// in a row (every reading starts `codex app-server`), at most ten minutes.
+    static func staleDelay(_ suggested: TimeInterval, readings: Int) -> TimeInterval {
+        let factor = pow(2, Double(min(max(readings, 1), 8) - 1))
+        return min(600, max(suggested, 1) * factor)
+    }
+
+    /// Whether a message the person wrote may be put into the conversation now: only when Codex
+    /// stands still with nothing waiting — idle, interrupted, or its last turn failed (by the
+    /// limit or otherwise; the app takes a new message then too). "Connecting", "unknown" and
+    /// "waiting for an answer" are not an invitation to start a turn behind the app's back.
     static func canReply(_ state: [String: Any], thread: String) -> Bool {
-        let verdict = decide(state, thread: thread)
-        return verdict.taskState == "idle" || verdict.taskState == "interrupted"
+        ["idle", "interrupted", "other_failure", "quota_limited"].contains(decide(state, thread: thread).taskState)
     }
 
     // MARK: Never twice

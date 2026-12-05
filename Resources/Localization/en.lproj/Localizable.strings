@@ -181,6 +181,7 @@
 "Codex не сообщил лимиты." = "Codex did not report the limits.";
 "Codex не сообщил состояние диалога." = "Codex did not report the conversation's state.";
 "Codex не сообщил, ждёт ли диалог ответа." = "Codex did not say whether the conversation is waiting for an answer.";
+"Codex отвечает не так, как раньше — возможно, он обновился. Попробую снова через несколько минут." = "Codex answers differently than before — it may have been updated. I’ll try again in a few minutes.";
 "Codex перестал отвечать Cooldown" = "Codex stopped answering Cooldown";
 "Codex перестал отвечать Cooldown. Ответьте в самом Codex или перезапустите его." = "Codex stopped answering Cooldown. Answer in Codex itself or restart it.";
 "Codex прислал лимиты в незнакомом виде." = "Codex sent the limits in an unfamiliar form.";

@@ -1595,5 +1595,6 @@
  "Фильтр трафика (наблюдение)": "Verkehrsfilter (beobachten)",
  "Фильтр трафика не отвечает": "Der Verkehrsfilter antwortet nicht",
  "Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите.": "Was der Filter mit jeder Verbindung täte, steht im Protokoll von Cooldown (Einstellungen → Diagnose). Ausschalten wirkt sofort; die Erweiterung bleibt installiert, bis Sie sie entfernen.",
- "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "Die Antwort geht an Codex, sobald es seinen Durchlauf beendet: „%@“."
+ "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "Die Antwort geht an Codex, sobald es seinen Durchlauf beendet: „%@“.",
+ "Codex отвечает не так, как раньше — возможно, он обновился. Попробую снова через несколько минут.": "Codex antwortet anders als bisher – vielleicht wurde es aktualisiert. Ich versuche es in einigen Minuten erneut."
 }

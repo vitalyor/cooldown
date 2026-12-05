@@ -31,6 +31,8 @@ final class AutoResume: @unchecked Sendable {
     // Owned by `queue`.
     private var timers: [String: (item: DispatchWorkItem, at: Date)] = [:]
     private var failures: [String: Int] = [:]
+    /// Limit readings in a row that were not current yet: each one costs an app-server start.
+    private var staleReadings: [String: Int] = [:]
     private var lastOpened: [String: Date] = [:]
     /// When Cooldown last had the app load a conversation, and conversations already reported as
     /// unreachable (the app's own connection broke: it answers "no window has it" for everything).
@@ -175,15 +177,21 @@ final class AutoResume: @unchecked Sendable {
     /// while Codex is not working in it. Not counted as an auto-continue.
     /// The window that owns a conversation. If none is loaded, ask Codex to load it without
     /// bringing another app to the front, then look again — a phone reply should not fail just
-    /// because the person closed the Codex window.
+    /// because the person closed the Codex window. The connection is open, so the app runs.
     nonisolated private static func owner(_ id: String, _ connection: CodexIPCConnection) throws -> String {
         do { return try connection.discoverOwner(id) }
         catch CodexIPCError.threadUnavailable {
-            if !CodexApp.isRunning { DispatchQueue.main.async { CodexApp.openInBackground() } }
             DispatchQueue.main.async { CodexApp.load(thread: id) }
             Thread.sleep(forTimeInterval: 2)
             return try connection.discoverOwner(id)
         }
+    }
+
+    /// The command that starts a new turn with one text message, as the app itself sends it.
+    nonisolated private static func startTurn(_ id: String, text: String, messageId: String = UUID().uuidString.lowercased()) -> [String: Any] {
+        ["conversationId": id,
+         "turnStart": ["request": ["threadId": id, "clientUserMessageId": messageId,
+                                   "input": [["type": "text", "text": text, "text_elements": [Any]()]]]]]
     }
 
     func reply(_ raw: String, text: String) async throws {
@@ -200,13 +208,8 @@ final class AutoResume: @unchecked Sendable {
             let owner = try Self.owner(id, connection)
             let state = try connection.snapshot(id, owner: owner)
             guard ResumeRules.canReply(state, thread: id) else { throw CodexBusy() }
-            let params: [String: Any] = [
-                "conversationId": id,
-                "turnStart": ["request": ["threadId": id, "clientUserMessageId": UUID().uuidString.lowercased(),
-                                          "input": [["type": "text", "text": text, "text_elements": [Any]()]]]],
-            ]
             AgentActivity.trace("reply \(id): sending the person's message")
-            let reply = try connection.request("thread-follower-start-turn", params: params, version: 2, target: owner, wait: 30)
+            let reply = try connection.request("thread-follower-start-turn", params: Self.startTurn(id, text: text), version: 2, target: owner, wait: 30)
             guard (JSON.dig(reply, "result", "result", "turn", "id") as? String)?.isEmpty == false else {
                 throw ResumeError.refused(L("Codex не принял сообщение."))
             }
@@ -236,10 +239,9 @@ final class AutoResume: @unchecked Sendable {
             let message = UUID().uuidString.lowercased()
             let input: [[String: Any]] = [["type": "text", "text": text, "text_elements": [Any]()]]
             guard verdict.taskState == "running" else {
-                let params: [String: Any] = ["conversationId": id,
-                                             "turnStart": ["request": ["threadId": id, "clientUserMessageId": message, "input": input]]]
                 AgentActivity.trace("question \(id): answer as a new message")
-                let reply = try connection.request("thread-follower-start-turn", params: params, version: 2, target: owner, wait: 30)
+                let reply = try connection.request("thread-follower-start-turn", params: Self.startTurn(id, text: text, messageId: message),
+                                                   version: 2, target: owner, wait: 30)
                 guard (JSON.dig(reply, "result", "result", "turn", "id") as? String)?.isEmpty == false else {
                     throw ResumeError.refused(L("Codex не принял сообщение."))
                 }
@@ -292,7 +294,8 @@ final class AutoResume: @unchecked Sendable {
             defer { connection.close() }
             do {
                 try connection.open()
-                let owner = try Self.owner(id, connection)
+                // Only asks: a read-only look must not make the app load (and show) the chat.
+                let owner = try connection.discoverOwner(id)
                 let live = try connection.snapshot(id, owner: owner)
                 let verdict = ResumeRules.decide(live, thread: id)
                 title = JSON.nonEmptyString(live["title"]) ?? title
@@ -302,8 +305,9 @@ final class AutoResume: @unchecked Sendable {
                     if case .turn(let turn) = ResumeRules.turns(live).latest { latest = ResumeRules.turnId(turn) }
                     return result(verdict.taskState, verdict.reason, latest)
                 }
-            } catch let error as CodexIPCError where error.isTemporary {
-                // Not loaded in a window or the app is busy: the saved history says enough to watch.
+            } catch let error as CodexIPCError where error.isTemporary || error.isOdd {
+                // Not loaded in a window, the app is busy or speaks differently after an update:
+                // the saved history says enough to watch.
             }
         }
 
@@ -333,8 +337,13 @@ final class AutoResume: @unchecked Sendable {
         // A send that was written but never confirmed (Cooldown quit or crashed around it) has
         // an unknown outcome: that conversation gets nothing more automatically.
         do {
+            // Only conversations no other Cooldown copy holds: that one may be sending right now.
+            // (Claimed outside `update`: both take the store's own lock.)
+            let stored = try store.load()
+            let mine = stored.watches.filter { $0.enabled && stored.pending($0.threadId) != nil }.map(\.threadId).filter { store.claim($0) }
+            defer { for id in mine { store.release(id) } }
             try store.update { data in
-                for watch in data.watches where watch.enabled && data.pending(watch.threadId) != nil {
+                for watch in data.watches where watch.enabled && mine.contains(watch.threadId) && data.pending(watch.threadId) != nil {
                     data.edit(watch.threadId) {
                         $0.enabled = false
                         $0.status = "uncertain"
@@ -364,6 +373,7 @@ final class AutoResume: @unchecked Sendable {
     private func cancel(_ id: String) {
         timers[id]?.item.cancel()
         timers[id] = nil
+        staleReadings[id] = nil
     }
 
     // MARK: One look (on `queue`)
@@ -406,10 +416,9 @@ final class AutoResume: @unchecked Sendable {
     private func apply(_ id: String, _ outcome: Outcome) {
         var outcome = outcome
         switch outcome.kind {
-        case .fine:
+        case .fine, .temporary:
+            // Only failures in a row switch a watch off; a pause in between is not one.
             failures[id] = 0
-        case .temporary:
-            break
         case .failure:
             let count = (failures[id] ?? 0) + 1
             failures[id] = count
@@ -487,6 +496,8 @@ final class AutoResume: @unchecked Sendable {
             return notLoaded(id)
         } catch let error as CodexIPCError where error.isTemporary {
             return Outcome(status: "waiting_connection", reason: ResumeError.friendly(error), kind: .temporary, next: 60)
+        } catch let error as CodexIPCError where error.isOdd {
+            return odd(id, error)
         } catch {
             return Outcome(status: "retrying", reason: ResumeError.friendly(error), kind: .failure)
         }
@@ -494,6 +505,14 @@ final class AutoResume: @unchecked Sendable {
         loadAsked[id] = nil
         if brokenNoted.remove(id) != nil { DispatchQueue.main.async { MainActor.assumeIsolated { CodexLink.works() } } }
         return judge(id, state: state, watch: watch, data: data)
+    }
+
+    /// Codex answered in a way Cooldown does not understand. After an update of the app this
+    /// would hit every watch at once, so it waits longer instead of counting as a failure.
+    private func odd(_ id: String, _ error: CodexIPCError) -> Outcome {
+        AgentActivity.trace("auto-continue \(id): Codex answered oddly: \(error.localizedDescription)")
+        return Outcome(status: "waiting_connection", reason: L("Codex отвечает не так, как раньше — возможно, он обновился. Попробую снова через несколько минут."),
+                       kind: .temporary, next: 300)
     }
 
     /// The app runs but no window has the conversation. Now and then (at most every five
@@ -542,7 +561,7 @@ final class AutoResume: @unchecked Sendable {
         }
         guard (try? store.load())?.watch(id)?.enabled == true else { return waiting }
         loadAsked[id] = Date()
-        CodexApp.load(thread: id)
+        DispatchQueue.main.async { CodexApp.load(thread: id) }
         AgentActivity.trace("auto-continue \(id): asked Codex to load the conversation")
         return Outcome(status: "waiting_connection", reason: L("Открываю диалог в Codex в фоне."), kind: .temporary, next: 30)
     }
@@ -625,14 +644,20 @@ final class AutoResume: @unchecked Sendable {
             return Outcome(status: "waiting_quota", reason: L("Не удалось узнать лимиты, попробую ещё раз."), kind: .temporary, next: 60)
         }
         let now = Date()
-        switch ResumeRules.judgeLimits(limits, now: now) {
+        let judged = ResumeRules.judgeLimits(limits, now: now)
+        if case .stale = judged {} else { staleReadings[id] = nil }
+        switch judged {
         case .blocked(let reason):
             return Outcome(status: "blocked", reason: reason, disable: true, next: nil)
         case .notYet(let at):
             return Outcome(status: "waiting_quota", reason: L("Лимит исчерпан. Продолжу после сброса в %@.", "\(Format.time(at))"),
                            next: min(600, at.timeIntervalSince(now)))
         case .stale(let at):
-            return Outcome(status: "waiting_quota", reason: L("Жду, пока Codex обновит данные о лимите."), next: at.timeIntervalSince(now))
+            // Each reading starts `codex app-server`: ask less often the longer it stays stale.
+            let count = (staleReadings[id] ?? 0) + 1
+            staleReadings[id] = count
+            return Outcome(status: "waiting_quota", reason: L("Жду, пока Codex обновит данные о лимите."),
+                           next: ResumeRules.staleDelay(at.timeIntervalSince(now), readings: count))
         case .available:
             return send(id, turn: turn, fingerprint: print)
         }
@@ -701,19 +726,16 @@ final class AutoResume: @unchecked Sendable {
             }
 
             // 3. The one message.
-            let params: [String: Any] = [
-                "conversationId": id,
-                "turnStart": ["request": ["threadId": id, "clientUserMessageId": messageId,
-                                          "input": [["type": "text", "text": ResumeRules.continuation, "text_elements": [Any]()]]]],
-            ]
             AgentActivity.trace("auto-continue \(id): sending continuation for turn \(turn)")
             sent = true
-            reply = try connection.request("thread-follower-start-turn", params: params, version: 2, target: owner, wait: 30)
+            reply = try connection.request("thread-follower-start-turn", params: Self.startTurn(id, text: ResumeRules.continuation, messageId: messageId),
+                                           version: 2, target: owner, wait: 30)
         } catch {
             if !sent {
                 if let error = error as? CodexIPCError, error.isTemporary {
                     return withdraw(Outcome(status: "waiting_connection", reason: ResumeError.friendly(error), kind: .temporary, next: 30))
                 }
+                if let error = error as? CodexIPCError, error.isOdd { return withdraw(odd(id, error)) }
                 return withdraw(Outcome(status: "retrying", reason: ResumeError.friendly(error), kind: .failure))
             }
             return unknownOutcome(id, error.localizedDescription)
