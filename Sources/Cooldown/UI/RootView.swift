@@ -201,7 +201,7 @@ private struct DemoBanner: View {
             HStack(spacing: 6) {
                 Text(L("ДЕМО · %@ из %@", "\(demo.index + 1)", "\(demo.steps.count)"))
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Theme.amber)
+                    .foregroundStyle(Theme.amberText)
                 Spacer()
                 if demo.index + 1 < demo.steps.count {
                     Button(L("Дальше")) { demo.next() }.buttonStyle(.link).font(.caption)

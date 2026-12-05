@@ -31,7 +31,7 @@ struct ScheduleScreen: View {
                         Well {
                             HStack {
                                 Text(folder.isEmpty ? L("Не выбрана") : folder)
-                                    .font(.caption).foregroundStyle(folder.isEmpty ? Theme.amber : .secondary)
+                                    .font(.caption).foregroundStyle(folder.isEmpty ? Theme.amberText : .secondary)
                                     .lineLimit(2).truncationMode(.middle)
                                 Spacer()
                                 Button(L("Выбрать…")) { choose() }.buttonStyle(.link)
@@ -58,7 +58,7 @@ struct ScheduleScreen: View {
                     .controlSize(.large)
                     .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || folder.isEmpty)
                     if let problem {
-                        Text(problem).font(.caption).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+                        Text(problem).font(.caption).foregroundStyle(Theme.amberText).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(.bottom, 16)

@@ -146,11 +146,11 @@ private struct AgentCard: View {
 
     @ViewBuilder private var status: some View {
         switch agent.stage {
-        case .ready: Label(L("Готово"), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.mint).font(.callout)
+        case .ready: Label(L("Готово"), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.mintText).font(.callout)
         case .checking: ProgressView().controlSize(.small)
         case .missing: Text(L("Не установлен")).foregroundStyle(.secondary).font(.callout)
         case .installing: Text(L("Устанавливается")).foregroundStyle(.secondary).font(.callout)
-        case .signedOut: Text(L("Нужен вход")).foregroundStyle(Theme.amber).font(.callout)
+        case .signedOut: Text(L("Нужен вход")).foregroundStyle(Theme.amberText).font(.callout)
         case .signingIn: Text(L("Вход")).foregroundStyle(.secondary).font(.callout)
         }
     }

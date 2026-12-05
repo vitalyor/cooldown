@@ -229,17 +229,18 @@ struct RouteScreen: View {
 
     private func chip(_ look: RouteLook, asks: Bool = false) -> some View {
         let (text, color): (String, Color) = {
-            if paused != nil, look != .off { return (L("без проверки"), Theme.amber) }
-            if asks { return (L("ждёт ответа"), Theme.amber) }
+            if paused != nil, look != .off { return (L("без проверки"), Theme.amberText) }
+            if asks { return (L("ждёт ответа"), Theme.amberText) }
             switch look {
             case .off: return (L("не защищён"), .secondary)
             case .waiting: return (L("проверяю…"), .secondary)
-            case .ok: return (L("в порядке"), Theme.mint)
-            case .unsure: return (L("не проверен"), Theme.amber)
-            case .terminalOnly: return (L("Терминал на паузе"), Theme.amber)
+            case .ok: return (L("в порядке"), Theme.mintText)
+            case .unsure: return (L("не проверен"), Theme.amberText)
+            case .terminalOnly: return (L("Терминал на паузе"), Theme.amberText)
             case .held: return (L("на паузе"), Theme.signal)
             }
         }()
+        // A word on a pale capsule: amber and mint in their text shades, readable in light mode.
         return Text(text)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(color)

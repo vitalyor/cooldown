@@ -620,7 +620,7 @@ private struct CodexPane: View {
             })
             LabeledContent(L("Приложение Codex")) {
                 Text(CodexApp.url.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? L("не найдено"))
-                    .foregroundStyle(CodexApp.url == nil ? Theme.amber : .secondary)
+                    .foregroundStyle(CodexApp.url == nil ? Theme.amberText : .secondary)
             }
         } header: { Text(L("Где Codex")) } footer: {
             Footnote(text: L("Лимиты Codex идут из его файлов сессий, пока он работает, и из `codex app-server` — в остальное время."))
@@ -669,7 +669,7 @@ private struct AntigravityPane: View {
             })
             LabeledContent(L("Приложение Antigravity")) {
                 Text(app.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? L("не найдено"))
-                    .foregroundStyle(app == nil ? Theme.amber : .secondary)
+                    .foregroundStyle(app == nil ? Theme.amberText : .secondary)
             }
         } header: { Text(L("Где Antigravity")) } footer: {
             Footnote(text: L("Лимиты Cooldown читает командой agy /usage: локально, без обращения к модели и без расхода квоты. Команду agy ставит само приложение Antigravity при первом запуске."))
@@ -677,7 +677,7 @@ private struct AntigravityPane: View {
         Section {
             LabeledContent(L("Хук защиты")) {
                 switch AntigravityGuard.status {
-                case .on: Text(L("включён")).foregroundStyle(Theme.mint)
+                case .on: Text(L("включён")).foregroundStyle(Theme.mintText)
                 default: Text(guardEnabled ? L("не установлен") : L("защита выключена")).foregroundStyle(.secondary)
                 }
             }
@@ -824,7 +824,7 @@ private struct DiagnosticsPane: View {
                             Text(check.title)
                             if !check.detail.isEmpty { Footnote(text: check.detail) }
                             if let advice = check.advice {
-                                Text(advice).font(.caption).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+                                Text(advice).font(.caption).foregroundStyle(Theme.amberText).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         Spacer()
@@ -924,7 +924,7 @@ private struct PathRow: View {
                 Text(label)
                 Text(path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? L("не найдена"))
                     .font(.caption)
-                    .foregroundStyle(path == nil ? Theme.amber : .secondary)
+                    .foregroundStyle(path == nil ? Theme.amberText : .secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)

@@ -49,7 +49,7 @@ struct GuardPane: View {
                 }
                 HStack {
                     if let until = Settings.guardPausedUntil, until > now {
-                        Text(L("Защита выключена до %@", Format.clock(until))).font(.caption).foregroundStyle(Theme.amber)
+                        Text(L("Защита выключена до %@", Format.clock(until))).font(.caption).foregroundStyle(Theme.amberText)
                         Spacer()
                         Button(L("Включить снова")) { RouteGuard.shared.pause(nil) }
                     } else {
@@ -134,15 +134,15 @@ struct GuardPane: View {
             case .ok:
                 let exit = reading.exit
                 let name = exit.flatMap { RouteGuard.exitName(service, $0.ip) }
-                Text(L("%@ · %@ · %@ назад", exit?.countryName ?? "", name ?? exit?.ip ?? "", age)).foregroundStyle(Theme.mint)
+                Text(L("%@ · %@ · %@ назад", exit?.countryName ?? "", name ?? exit?.ip ?? "", age)).foregroundStyle(Theme.mintText)
             case .forbidden:
                 Text(L("%@ — работа остановлена", reading.exit?.countryName ?? "")).foregroundStyle(Theme.signal)
             case .refused:
                 Text(L("адрес %@ запрещён", reading.exit?.ip ?? "")).foregroundStyle(Theme.signal)
             case .unknown:
-                Text(L("новый адрес %@ — ждёт ответа", reading.exit?.ip ?? "")).foregroundStyle(Theme.amber)
+                Text(L("новый адрес %@ — ждёт ответа", reading.exit?.ip ?? "")).foregroundStyle(Theme.amberText)
             case .unchecked:
-                Text(L("не удалось проверить")).foregroundStyle(Theme.amber)
+                Text(L("не удалось проверить")).foregroundStyle(Theme.amberText)
             }
         } else {
             Text(L("проверяю…")).foregroundStyle(.secondary)
@@ -160,8 +160,8 @@ struct GuardPane: View {
         VStack(alignment: .leading, spacing: 3) {
             LabeledContent(name) {
                 switch status {
-                case .on: Text(L("включён")).foregroundStyle(Theme.mint)
-                case .needsTrust: Text(L("ждёт одобрения")).foregroundStyle(Theme.amber)
+                case .on: Text(L("включён")).foregroundStyle(Theme.mintText)
+                case .needsTrust: Text(L("ждёт одобрения")).foregroundStyle(Theme.amberText)
                 case .off: Text(L("не установлен")).foregroundStyle(.secondary)
                 }
             }

@@ -213,7 +213,7 @@ private struct TaskRow: View {
                 if TaskStatus.needsAttention(item.status) || (item.enabled && provider == .claude) {
                     Text(item.reason)
                         .font(.caption)
-                        .foregroundStyle(TaskStatus.needsAttention(item.status) ? Theme.amber : .secondary)
+                        .foregroundStyle(TaskStatus.needsAttention(item.status) ? Theme.amberText : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let error { Text(error).font(.caption).foregroundStyle(Theme.signal) }
@@ -422,7 +422,7 @@ private struct CodexAddFlow: View {
                 if let result {
                     Text(ResumeStatus.taskStateTitle(result.taskState))
                         .font(.callout.weight(.semibold))
-                        .foregroundStyle(result.canMonitor ? Theme.mint : Theme.amber)
+                        .foregroundStyle(result.canMonitor ? Theme.mintText : Theme.amberText)
                     Text(result.reason).font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -539,7 +539,7 @@ private struct ClaudeAddFlow: View {
                 Text(Stats.projectName(session.cwd)).font(.caption).foregroundStyle(.secondary)
                 Text(session.state.title)
                     .font(.callout.weight(.semibold))
-                    .foregroundStyle(session.state.canWatch ? Theme.mint : Theme.amber)
+                    .foregroundStyle(session.state.canWatch ? Theme.mintText : Theme.amberText)
                 Text(explanation(session.state)).font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             if session.state.canWatch {
