@@ -414,6 +414,16 @@ enum SelfTest {
                && ToastAction.openCodexThread("AB-1").link?.absoluteString == "codex://threads/ab-1"
                && ToastAction.openClaudeChat(ClaudeChat(id: "", title: "T")).link == nil && ToastAction.openClaude.link == nil,
                "open links: a Code session, a chat and a Codex thread by their own address") // l10n:skip
+        // The last limits reading survives a restart; a history file from before it still reads.
+        do {
+            var file = HistoryFile()
+            file.last = LimitSnapshot(provider: .claude, plan: nil,
+                                      session: LimitWindow(kind: .session, usedPercent: 42, durationMinutes: 300, resetsAt: Date(timeIntervalSince1970: 1_900_000_000)),
+                                      weekly: nil, fetchedAt: Date(timeIntervalSince1970: 1_796_000_000))
+            let back = (try? JSONEncoder().encode(file)).flatMap { try? JSONDecoder().decode(HistoryFile.self, from: $0) }
+            let old = try? JSONDecoder().decode(HistoryFile.self, from: Data(#"{"version":1,"buckets":[],"samples":[],"cursors":{}}"#.utf8)) // l10n:skip
+            expect(back?.last?.session?.usedPercent == 42 && old != nil && old?.last == nil, "limits: the last reading is kept with the history")
+        }
         expect(ClaudeCacheWatch.newEnough("2.1.303") && ClaudeCacheWatch.newEnough("2.2.0") && !ClaudeCacheWatch.newEnough("2.1.299")
                && !ClaudeCacheWatch.newEnough("1.9.400"), "cache hook: only for a Claude Code that runs it in the background")
         let long = ToastContent(key: "finished-codex:x", kind: .finished, provider: .codex, title: "T", body: String(repeating: "ж", count: 5000)) // l10n:skip

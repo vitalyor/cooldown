@@ -32,6 +32,8 @@ struct HistoryFile: Codable {
     var buckets: [TokenBucket] = []
     var samples: [LimitSample] = []
     var cursors: [String: FileCursor] = [:]
+    /// The last reading of the limits: shown at once after a restart, till a fresh one comes.
+    var last: LimitSnapshot?
 
     static let horizon: TimeInterval = 45 * 86400
 

@@ -35,10 +35,16 @@ final class ProviderStore: ObservableObject {
 
     var tint: Color { Theme.tint(for: id) }
 
-    func load() {
+    func load(restoreLimits: Bool = true) {
         history = store.load()
         // Files from earlier versions may hold one window under two reset times.
         history.samples = HistoryFile.thin(history.samples)
+        // The limits as last read, while the first fresh reading (Claude's /usage takes seconds)
+        // is on its way; a window that has reset since is not brought back.
+        if restoreLimits, snapshot == nil, let last = history.last,
+           [last.session, last.weekly].contains(where: { $0.map { !$0.isExpired(at: Date()) } ?? false }) {
+            snapshot = last
+        }
         publish()
     }
 
@@ -90,6 +96,7 @@ final class ProviderStore: ObservableObject {
             limitError = nil
             // The same reading again (a cached one) adds nothing to the history: no rewrite of it.
             if isNew {
+                history.last = fresh
                 let live = ([fresh.session, fresh.weekly].compactMap { $0 }).map {
                     LimitSample(t: fresh.fetchedAt, kind: $0.kind, used: $0.usedPercent, resetsAt: $0.resetsAt)
                 }
@@ -157,6 +164,7 @@ final class ProviderStore: ObservableObject {
         if fresh.resetCredits == nil { fresh.resetCredits = snapshot?.resetCredits }
         if fresh.plan == nil { fresh.plan = snapshot?.plan }
         snapshot = fresh
+        history.last = fresh
         notePlan(fresh.plan)
         limitError = nil
         history.add(samples: [fresh.session, fresh.weekly].compactMap { $0 }.map {
@@ -288,9 +296,9 @@ final class AppModel: ObservableObject {
 
     /// Pictures only: the saved data loaded, nothing started (see `AppDelegate`).
     func startForPictures() {
-        codex.load()
-        claude.load()
-        antigravity.load()
+        codex.load(restoreLimits: false)
+        claude.load(restoreLimits: false)
+        antigravity.load(restoreLimits: false)
         claudeTasks.load()
     }
 
