@@ -453,7 +453,8 @@ enum AgentHooks {
             if groups.isEmpty { hooks.removeValue(forKey: event) } else { hooks[event] = groups }
         }
         guard changed else { return }
-        root["hooks"] = hooks
+        // Nothing left: the file goes back to how it was before (no empty "hooks").
+        if hooks.isEmpty { root.removeValue(forKey: "hooks") } else { root["hooks"] = hooks }
         try write(agent, root)
     }
 

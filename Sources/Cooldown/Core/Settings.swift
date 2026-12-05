@@ -74,6 +74,13 @@ enum Settings {
 
     static var appSupport: URL {
         if let testRoot { return testRoot }
+        // `swift test`: whatever a test touches by the way (the activity log) stays out of the
+        // person's own folder.
+        if NSClassFromString("XCTestCase") != nil {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-tests-\(getpid())", isDirectory: true)
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return directory
+        }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let directory = base.appendingPathComponent("Cooldown", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
