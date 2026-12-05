@@ -555,6 +555,11 @@ enum SelfTest {
             expect(list.resetCards().map(\.key) == ["claude-chat-b-1"], "continue list: stopped again, the chosen chat is offered again")
             try? FileManager.default.removeItem(at: folder)
         }
+        // Claude Code's folder question: either wording is recognized; Return goes only to a selected "Yes".
+        expect(ClaudeUsageCLI.asksTrust("Doyoutrustthefilesinthisfolder?") && ClaudeUsageCLI.asksTrust("Yes,Itrustthisfolder") // l10n:skip
+               && !ClaudeUsageCLI.asksTrust("Currentsession"), "usage: the folder question in both wordings") // l10n:skip
+        expect(ClaudeUsageCLI.yesSelected("❯1.yes,proceed") && ClaudeUsageCLI.yesSelected("❯yes,itrustthisfolder") // l10n:skip
+               && !ClaudeUsageCLI.yesSelected("❯2.no,exit\n3.yes"), "usage: Return only on a selected Yes") // l10n:skip
         return failures
     }
 }

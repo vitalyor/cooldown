@@ -32,6 +32,8 @@ actor ClaudeUsageCLI {
     private(set) var turnFinished = false
 
     func noteTurnFinished() { turnFinished = true }
+    /// The last reading failed because the usage server asked to wait.
+    var rateLimited: Bool { (lastError as? UsageError) == .rateLimited }
     private var running: Task<LimitSnapshot, Error>?
 
     /// How often Claude Code is started for /usage. Starting it costs a second of CPU and a
@@ -138,16 +140,30 @@ actor ClaudeUsageCLI {
     /// Answers Claude Code's one-time folder question with "Yes, I trust this folder". It is only
     /// ever asked about Cooldown's own empty folder, where the program is started.
     private static func acceptFolder(binary: URL) throws {
-        let session = try Terminal(binary: binary, arguments: [])
+        let session = try Terminal(binary: binary)
         defer { session.stop() }
         func flat(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "").lowercased() }
-        guard session.wait(until: { flat($0).contains("trustthisfolder") }, timeout: 20) else { return }
+        guard session.wait(until: { asksTrust(flat($0)) }, timeout: 20) else { return }
         // Let the question finish drawing before answering it, like a person would.
         _ = session.wait(until: { _ in false }, timeout: 1.2)
-        session.send("\u{1B}[B")   // move to "Yes, I trust this folder"
-        _ = session.wait(until: { flat($0).contains("❯yes,itrust") }, timeout: 2)
+        if !yesSelected(flat(session.text())) {
+            let mark = session.count
+            session.send("\u{1B}[B")   // move to "Yes, I trust this folder"
+            // Return only on a "Yes" seen selected: on anything else it could answer "No".
+            guard session.wait(from: mark, until: { yesSelected(flat($0)) }, timeout: 2) else { return }
+        }
         session.send("\r")
         _ = session.wait(until: { flat($0).contains("shift+tab") || flat($0).contains("try\"") }, timeout: 8)
+    }
+
+    /// Claude Code's question about trusting the folder it starts in (spaces taken out, either case).
+    static func asksTrust(_ flat: String) -> Bool {
+        flat.localizedCaseInsensitiveContains("trustthisfolder") || flat.localizedCaseInsensitiveContains("trustthefiles")
+    }
+
+    /// The menu's pointer is on a "Yes …" answer (spaces taken out, lower case).
+    static func yesSelected(_ flat: String) -> Bool {
+        flat.range(of: #"❯(\d+\.)?yes"#, options: .regularExpression) != nil
     }
 
     func allowFolder(binary: URL) async throws -> LimitSnapshot {
@@ -184,21 +200,17 @@ actor ClaudeUsageCLI {
     }
 
 
-    private static func run(binary: URL) throws -> LimitSnapshot {
-        var master: Int32 = 0
-        var slave: Int32 = 0
-        var size = winsize(ws_row: Self.rows, ws_col: 120, ws_xpixel: 0, ws_ypixel: 0)
-        guard openpty(&master, &slave, nil, nil, &size) == 0 else { throw UsageError.terminal }
-        defer { close(master) }
-
+    /// Starts Claude Code on a pseudo-terminal, the same way for the /usage reading and for the
+    /// folder question, so both find `node` and neither runs hooks or MCP servers.
+    fileprivate static func launch(binary: URL, arguments: [String], slave: Int32) throws -> Process {
         let process = Process()
         process.executableURL = binary
         // Only the usage screen is wanted: no hooks (Cooldown's own or other tools'), no status
         // line, no update checks or other background traffic for this short run.
-        process.arguments = ["/usage", "--settings", #"{"disableAllHooks":true,"statusLine":{"type":"command","command":"true"}}"#,
-                             // None of the person's MCP servers: they would start (and may ask for
-                             // sign-ins or permissions) on every run, only to be closed a second later.
-                             "--strict-mcp-config", "--mcp-config", #"{"mcpServers":{}}"#]
+        process.arguments = arguments + ["--settings", #"{"disableAllHooks":true,"statusLine":{"type":"command","command":"true"}}"#,
+                                         // None of the person's MCP servers: they would start (and may ask for
+                                         // sign-ins or permissions) on every run, only to be closed a second later.
+                                         "--strict-mcp-config", "--mcp-config", #"{"mcpServers":{}}"#]
         // An empty folder of Cooldown's own: started in the home folder, Claude Code looks around it,
         // and macOS then asks on Cooldown's behalf for Photos, Documents and the like.
         process.currentDirectoryURL = workFolder
@@ -221,8 +233,19 @@ actor ClaudeUsageCLI {
         process.standardInput = terminal
         process.standardOutput = terminal
         process.standardError = terminal
+        defer { try? terminal.close() }
         try process.run()
-        try? terminal.close()
+        return process
+    }
+
+    private static func run(binary: URL) throws -> LimitSnapshot {
+        var master: Int32 = 0
+        var slave: Int32 = 0
+        var size = winsize(ws_row: Self.rows, ws_col: 120, ws_xpixel: 0, ws_ypixel: 0)
+        guard openpty(&master, &slave, nil, nil, &size) == 0 else { throw UsageError.terminal }
+        defer { close(master) }
+
+        let process = try launch(binary: binary, arguments: ["/usage"], slave: slave)
 
         _ = fcntl(master, F_SETFL, fcntl(master, F_GETFL) | O_NONBLOCK)
         var bytes = Data()
@@ -239,6 +262,11 @@ actor ClaudeUsageCLI {
         var redrawFrom: Int?
         var width: UInt16 = 120
         let started = Date()
+        // The screen is looked at only when something new came, and not more often than every
+        // 0.3 s: reading it means decoding everything drawn so far.
+        var scanned = 0
+        var scannedAt = Date.distantPast
+        var failures = 0
         while Date() < deadline {
             var descriptor = pollfd(fd: master, events: Int16(POLLIN), revents: 0)
             if poll(&descriptor, 1, 100) > 0 {
@@ -274,10 +302,12 @@ actor ClaudeUsageCLI {
                 }
                 continue
             }
-            do {
+            if bytes.count != scanned, Date().timeIntervalSince(scannedAt) >= 0.3 {
+                scanned = bytes.count
+                scannedAt = Date()
                 let text = plain(bytes)
                 let flat = text.replacingOccurrences(of: " ", with: "")
-                if flat.localizedCaseInsensitiveContains("trustthisfolder") || Self.firstRun(flat) { break }
+                if Self.asksTrust(flat) || Self.firstRun(flat) { break }
                 if Self.apiBilling(flat), flat.contains("Estimatedcost") { break }
                 // Not signed in: nothing more will come.
                 if Self.signInWords.contains(where: { flat.localizedCaseInsensitiveContains($0) }) { break }
@@ -285,21 +315,7 @@ actor ClaudeUsageCLI {
                 if flat.contains("Usageendpointisratelimited") { break }
                 // No numbers of its own yet ("Loading usage data…"): give a slow connection time.
                 if flat.contains("Loadingusagedata") { deadline = max(deadline, started.addingTimeInterval(50)) }
-                let failures = flat.components(separatedBy: "Failedtoloadusagedata").count - 1
-                if failures > retries {
-                    if retries >= 3 { break }
-                    if let at = retryAt {
-                        if Date() >= at {
-                            var key = UInt8(ascii: "r")
-                            _ = Darwin.write(master, &key, 1)
-                            retries += 1
-                            retryAt = nil
-                            deadline = max(deadline, Date().addingTimeInterval(12))
-                        }
-                    } else {
-                        retryAt = Date().addingTimeInterval(Double(retries + 1) * 1.5)
-                    }
-                }
+                failures = flat.components(separatedBy: "Failedtoloadusagedata").count - 1
                 // Claude Code sometimes draws spaces as cursor jumps, so words may arrive glued together.
                 // /usage first draws its cached numbers with "Refreshing…", then the fresh ones.
                 // A week with its numbers (Pro with an idle session has only one "Resets" line).
@@ -307,6 +323,21 @@ actor ClaudeUsageCLI {
                    text.range(of: #"%\s*(used|left)"#, options: .regularExpression) != nil, text.contains("Resets") {
                     sawLimits = Date()
                     deadline = max(deadline, Date().addingTimeInterval(45))
+                }
+            }
+            // A retry is timed, so it is checked on every pass, new output or not.
+            if sawLimits == nil, failures > retries {
+                if retries >= 3 { break }
+                if let at = retryAt {
+                    if Date() >= at {
+                        var key = UInt8(ascii: "r")
+                        _ = Darwin.write(master, &key, 1)
+                        retries += 1
+                        retryAt = nil
+                        deadline = max(deadline, Date().addingTimeInterval(12))
+                    }
+                } else {
+                    retryAt = Date().addingTimeInterval(Double(retries + 1) * 1.5)
                 }
             }
             if !process.isRunning { break }
@@ -345,7 +376,7 @@ actor ClaudeUsageCLI {
         if Self.signInWords.contains(where: { flat.localizedCaseInsensitiveContains($0) }) {
             throw UsageError.signedOut
         }
-        if flat.localizedCaseInsensitiveContains("trustthisfolder") || flat.localizedCaseInsensitiveContains("trustthefiles") { throw UsageError.trust }
+        if Self.asksTrust(flat) { throw UsageError.trust }
         // Claude Code's own error line, word for word: more use than "could not read".
         if let line = text.components(separatedBy: "\n").last(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("Error:") }) {
             throw UsageError.claude(String(line.trimmingCharacters(in: .whitespaces).prefix(200)))
@@ -550,44 +581,41 @@ actor ClaudeUsageCLI {
 
 /// A small pseudo-terminal session with Claude Code, used for the one-time folder permission.
 private final class Terminal {
-    private let process = Process()
+    private let process: Process
     private var master: Int32 = 0
     private var output = Data()
 
-    init(binary: URL, arguments: [String]) throws {
+    init(binary: URL) throws {
         var slave: Int32 = 0
         var size = winsize(ws_row: ClaudeUsageCLI.rows, ws_col: 120, ws_xpixel: 0, ws_ypixel: 0)
         guard openpty(&master, &slave, nil, nil, &size) == 0 else { throw ClaudeUsageCLI.UsageError.terminal }
-        process.executableURL = binary
-        process.arguments = arguments
-        process.currentDirectoryURL = ClaudeUsageCLI.workFolder
-        var environment = ProcessInfo.processInfo.environment
-        environment["TERM"] = "xterm-256color"
-        environment["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
-        environment["CLAUDE_CODE_ENABLE_CFC"] = "false" // no look into browsers' folders
-        environment["DISABLE_AUTOUPDATER"] = "1"
-        process.environment = environment
-        let handle = FileHandle(fileDescriptor: slave, closeOnDealloc: true)
-        process.standardInput = handle
-        process.standardOutput = handle
-        process.standardError = handle
-        try process.run()
-        try? handle.close()
+        do { process = try ClaudeUsageCLI.launch(binary: binary, arguments: [], slave: slave) } catch { close(master); throw error }
         _ = fcntl(master, F_SETFL, fcntl(master, F_GETFL) | O_NONBLOCK)
     }
 
-    func wait(until done: (String) -> Bool, timeout: TimeInterval) -> Bool {
+    /// Bytes read so far: a mark to look only at what came after it.
+    var count: Int { output.count }
+
+    func text(from mark: Int = 0) -> String { ClaudeUsageCLI.plain(output.suffix(from: output.startIndex + min(mark, output.count))) }
+
+    /// Checks the screen only when new output came, at most every 0.3 s, and once more at the end.
+    func wait(from mark: Int = 0, until done: (String) -> Bool, timeout: TimeInterval) -> Bool {
         var chunk = [UInt8](repeating: 0, count: 65536)
         let deadline = Date().addingTimeInterval(timeout)
+        var checked = -1
+        var checkedAt = Date.distantPast
         while Date() < deadline && process.isRunning {
             var descriptor = pollfd(fd: master, events: Int16(POLLIN), revents: 0)
             if poll(&descriptor, 1, 200) > 0 {
                 let count = Darwin.read(master, &chunk, chunk.count)
                 if count > 0 { output.append(chunk, count: count) }
             }
-            if done(ClaudeUsageCLI.plain(output)) { return true }
+            guard output.count != checked, Date().timeIntervalSince(checkedAt) >= 0.3 else { continue }
+            checked = output.count
+            checkedAt = Date()
+            if done(text(from: mark)) { return true }
         }
-        return false
+        return output.count != checked && done(text(from: mark))
     }
 
     func send(_ text: String) {
