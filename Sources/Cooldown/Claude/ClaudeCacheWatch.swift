@@ -94,12 +94,6 @@ final class ClaudeCacheWatch {
         }
     }
 
-    /// The prompt a "Продлить" wake starts the turn with: the hook's own words, so a prompt the
-    /// person typed while a press was pending is told apart from Cooldown's wake.
-    nonisolated static func isWakePrompt(_ prompt: String?) -> Bool {
-        prompt?.contains(AgentHooks.keepMessage) == true
-    }
-
     func ended(_ id: String) {
         sessions[id] = nil
         asked[id] = nil
