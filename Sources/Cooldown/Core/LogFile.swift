@@ -9,11 +9,19 @@ enum LogFile {
             try? Data(text.utf8).write(to: url)
             return
         }
-        handle.seekToEndOfFile()
-        handle.write(Data(text.utf8))
-        let size = handle.offsetInFile
+        // The throwing calls: the old seekToEndOfFile()/write(_:) raise an Objective-C exception
+        // on a full disk, which no Swift code can catch.
+        let size: UInt64
+        do {
+            size = try handle.seekToEnd()
+            try handle.write(contentsOf: Data(text.utf8))
+        } catch {
+            try? handle.close()
+            return
+        }
         try? handle.close()
-        if size > limit {
+        let total = size + UInt64(text.utf8.count)
+        if total > limit {
             let old = Settings.appSupport.appendingPathComponent("\(name).1.log")
             try? FileManager.default.removeItem(at: old)
             try? FileManager.default.moveItem(at: url, to: old)
