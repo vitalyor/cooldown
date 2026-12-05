@@ -195,9 +195,12 @@ private struct TaskRow: View {
     @EnvironmentObject private var model: AppModel
     let item: TaskItem
     let provider: ProviderID
-    @State private var confirming = false
+    /// When "Выключить" turned into "Точно?" (nil: not asking).
+    @State private var confirmingSince: Date?
     @State private var stopping = false
     @State private var error: String?
+
+    private var confirming: Bool { confirmingSince != nil }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -228,11 +231,14 @@ private struct TaskRow: View {
     }
 
     private func stop() {
-        guard confirming else {
-            confirming = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { confirming = false }
+        guard let since = confirmingSince else {
+            let asked = Date()
+            confirmingSince = asked
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if confirmingSince == asked { confirmingSince = nil } }
             return
         }
+        // The second click of a double-click is not a confirmation.
+        guard Date().timeIntervalSince(since) >= 0.5 else { return }
         stopping = true
         Task {
             if provider == .codex {
@@ -241,7 +247,7 @@ private struct TaskRow: View {
                 model.claudeTasks.stop(item.id)
             }
             stopping = false
-            confirming = false
+            confirmingSince = nil
         }
     }
 }
