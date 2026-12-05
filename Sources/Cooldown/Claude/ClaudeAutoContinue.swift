@@ -201,7 +201,8 @@ final class ClaudeAutoContinue: ObservableObject {
     /// No automatic way this time: the old cards, with the same phone delivery as before.
     private func showCards() {
         let list = ClaudeChatList.shared
-        guard !list.entries.isEmpty else { return }
+        // Every chat on the list was continued since its stop: no card to offer.
+        guard !list.resetCards().isEmpty else { return }
         list.cardsWaiting = true
         if ToastController.shared.canShow && !QuietHours.active {
             list.limitReset()

@@ -11,6 +11,7 @@ final class ClaudeChatList: ObservableObject {
         var chat: ClaudeChat
         var added = Date()
         var automatic = false     // remembered by Cooldown when the limit ran out
+        /// Continued (from here, a card or the phone) since the stop that put it here: nothing to offer.
         var lastSent: Date?
         /// The reset this entry was already tried for automatically. A second look at the same
         /// reset (a restart, a repeated check) must not send a second message.
@@ -106,9 +107,32 @@ final class ClaudeChatList: ObservableObject {
     }
 
     func add(_ chat: ClaudeChat, automatic: Bool = false) {
-        guard !entries.contains(where: { $0.chat.matches(chat) }) else { return }
+        if let index = entries.firstIndex(where: { $0.chat.matches(chat) }) {
+            // The limit stopped a chat already on the list again: it waits for this reset too.
+            if automatic {
+                entries[index].added = Date()
+                save()
+            }
+            return
+        }
         entries.insert(Entry(chat: chat, automatic: automatic), at: 0)
         save()
+    }
+
+    /// Still waiting to be continued: not sent to since the stop that put it on the list.
+    nonisolated static func awaits(_ entry: Entry) -> Bool {
+        entry.lastSent.map { $0 < entry.added } ?? true
+    }
+
+    /// Continued: one remembered for a limit stop has done its job and leaves the list; one the
+    /// person chose stays for the next stop.
+    private func markSent(_ index: Int) {
+        if entries[index].automatic {
+            let entry = entries.remove(at: index)
+            if ClaudeSender.pendingChat.map(entry.chat.matches) == true { ClaudeSender.pendingChat = nil }
+        } else {
+            entries[index].lastSent = Date()
+        }
     }
 
 
@@ -141,9 +165,9 @@ final class ClaudeChatList: ObservableObject {
 
     func sent(to chat: ClaudeChat, now open: ClaudeChat) {
         guard let index = entries.firstIndex(where: { $0.chat.matches(chat) }) else { return }
-        entries[index].lastSent = Date()
         entries[index].lastOutcome = "sent"
         if entries[index].chat.id.isEmpty, open.title == chat.title { entries[index].chat.id = open.id }
+        markSent(index)
         save()
     }
 
@@ -167,7 +191,7 @@ final class ClaudeChatList: ObservableObject {
         guard let index = entries.firstIndex(where: { $0.chat.matches(chat) }) else { return }
         entries[index].lastOutcome = outcome
         entries[index].lastAttempt = Date()
-        if outcome == "sent" { entries[index].lastSent = Date() }
+        if outcome == "sent" { markSent(index) }
         save()
     }
 
@@ -222,6 +246,8 @@ final class ClaudeChatList: ObservableObject {
 
     /// The cards for a Claude reset, shown on the Mac or sent to the phone.
     func resetCards() -> [ToastContent] {
+        // A chat already continued since its stop is not offered again.
+        let entries = self.entries.filter(Self.awaits)
         if entries.count >= 2 {
             let chats = entries.map(\.chat)
             let names = chats.prefix(4).map { "«\($0.title)»" }.joined(separator: ", ") + (chats.count > 4 ? L(" и ещё %@", "\(chats.count - 4)") : "")
@@ -247,26 +273,34 @@ final class ClaudeChatList: ObservableObject {
     @Published private(set) var continuing = false
 
     /// Continues each chat in turn. Stops at the first one that cannot be sent, and says which.
+    /// As on the automatic path, only a chat the limit really stopped is continued (when Claude's
+    /// language lets Cooldown check); one that finished on its own leaves the list.
     func continueAll(_ chats: [ClaudeChat]) async {
         guard !continuing else { return }
         continuing = true
         defer { continuing = false }
-        var done = 0
+        var continued: [String] = []
+        var finished: [String] = []
+        let check = ClaudeSender.knowsLanguage
         for chat in chats {
             do {
-                try await ClaudeSender.continueChat(chat)
-                done += 1
+                try await ClaudeSender.continueChat(chat, onlyIfStopped: check)
+                continued.append("«\(chat.title)»")
                 // Give Claude a moment to take the message before opening the next chat.
                 try? await Task.sleep(for: .seconds(2))
+            } catch ClaudeSender.SendError.notStopped {
+                if let entry = entries.first(where: { $0.chat.matches(chat) }) { remove(entry) }
+                finished.append(L("«%@» не нужно продолжать", "\(chat.title)"))
             } catch {
                 ToastController.shared.show(ToastCatalog.failure(L("Остановлено на «%@»", "\(chat.title)"),
-                    (done > 0 ? L("Продолжено чатов: %@. ", "\(done)") : "") + error.localizedDescription, provider: .claude))
+                    (!continued.isEmpty ? L("Продолжено чатов: %@. ", "\(continued.count)") : "") + error.localizedDescription, provider: .claude))
                 return
             }
         }
         ToastController.shared.show(ToastContent(key: "claude-all-done", kind: .info, provider: .claude,
-                                                 title: L("Продолжено чатов: %@", "\(done)"),
-                                                 body: chats.map { "«\($0.title)»" }.joined(separator: ", "), life: .auto(8)))
+                                                 title: L("Продолжено чатов: %@", "\(continued.count)"),
+                                                 body: ([continued.joined(separator: ", ")] + finished).filter { !$0.isEmpty }.joined(separator: "\n"),
+                                                 life: .auto(8)))
     }
 
     private func save() {

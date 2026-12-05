@@ -537,6 +537,24 @@ enum SelfTest {
             expect(info.title == "New" && info.cwd == "/b" && !info.empty, "claude task: title and folder from the transcript's end") // l10n:skip
             try? FileManager.default.removeItem(at: file)
         }
+        // The continue list: a chat remembered for a stop leaves it once continued; a chosen one stays,
+        // but is offered again only after a new stop.
+        do {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-chats-\(UUID().uuidString)")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let list = ClaudeChatList(url: folder.appendingPathComponent("c.json"), knownURL: folder.appendingPathComponent("k.json"))
+            let auto = ClaudeChat(id: "a-1", title: "A"), chosen = ClaudeChat(id: "b-1", title: "B") // l10n:skip
+            list.add(auto, automatic: true)
+            list.add(chosen)
+            expect(list.resetCards().first?.key == "claude-chats-all", "continue list: two chats waiting, one card for both")
+            list.sent(to: auto, now: auto)
+            list.markAutoResult(chosen, outcome: "sent")
+            expect(list.entries.map(\.chat.id) == ["b-1"] && list.resetCards().isEmpty,
+                   "continue list: a remembered chat leaves after the send, a chosen one is not offered again")
+            list.add(chosen, automatic: true)
+            expect(list.resetCards().map(\.key) == ["claude-chat-b-1"], "continue list: stopped again, the chosen chat is offered again")
+            try? FileManager.default.removeItem(at: folder)
+        }
         return failures
     }
 }
