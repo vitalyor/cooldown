@@ -126,26 +126,55 @@ final class AgentSetup: ObservableObject {
         return environment
     }
 
+    /// Runs a tool and returns its exit status and output. Output goes to a temporary file and the
+    /// end is awaited through the termination handler, so no thread is held for up to 15 minutes
+    /// (a blocking pipe read would hold one of the few concurrency threads). On timeout the whole
+    /// process group goes (an installer's curl and shell children too), not just the first process.
     nonisolated static func capture(_ binary: URL, _ arguments: [String], timeout: TimeInterval) async -> (status: Int32, output: String) {
-        await Task.detached(priority: .utility) {
-            let process = Process()
-            process.executableURL = binary
-            process.arguments = arguments
-            var environment = environment
-            // The tool's own folder first: an npm install under nvm/fnm needs its `node` beside it.
-            let own = [binary.deletingLastPathComponent().path, binary.resolvingSymlinksInPath().deletingLastPathComponent().path]
-            environment["PATH"] = (own + [environment["PATH"] ?? ""]).joined(separator: ":")
-            process.environment = environment
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = pipe
-            process.standardInput = FileHandle.nullDevice
-            guard (try? process.run()) != nil else { return (-1, "") }
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if process.isRunning { process.terminate() } }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            return (process.terminationStatus, String(decoding: data, as: UTF8.self))
-        }.value
+        let log = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-capture-\(UUID().uuidString).log")
+        guard FileManager.default.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+              let out = try? FileHandle(forWritingTo: log) else { return (-1, "") }
+        let process = Process()
+        process.executableURL = binary
+        process.arguments = arguments
+        var environment = environment
+        // The tool's own folder first: an npm install under nvm/fnm needs its `node` beside it.
+        let own = [binary.deletingLastPathComponent().path, binary.resolvingSymlinksInPath().deletingLastPathComponent().path]
+        environment["PATH"] = (own + [environment["PATH"] ?? ""]).joined(separator: ":")
+        process.environment = environment
+        process.standardOutput = out
+        process.standardError = out
+        process.standardInput = FileHandle.nullDevice
+        return await withCheckedContinuation { continuation in
+            process.terminationHandler = { ended in
+                try? out.close()
+                let data = (try? Data(contentsOf: log)) ?? Data()
+                try? FileManager.default.removeItem(at: log)
+                continuation.resume(returning: (ended.terminationStatus, String(decoding: data, as: UTF8.self)))
+            }
+            do {
+                try process.run()
+            } catch {
+                try? out.close()
+                try? FileManager.default.removeItem(at: log)
+                continuation.resume(returning: (-1, ""))
+                return
+            }
+            let pid = process.processIdentifier
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+                guard process.isRunning else { return }
+                stopGroup(of: pid, SIGTERM)
+                DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
+                    if process.isRunning { stopGroup(of: pid, SIGKILL) }
+                }
+            }
+        }
+    }
+
+    /// Signals the process group `pid` leads (Process starts each child as a group of its own).
+    /// Only if it does lead one: Cooldown's own group must never be signalled.
+    nonisolated private static func stopGroup(of pid: pid_t, _ signal: Int32) {
+        if getpgid(pid) == pid, pid != getpgrp() { kill(-pid, signal) } else { kill(pid, signal) }
     }
 
     // MARK: Installing (only ever from the button)
