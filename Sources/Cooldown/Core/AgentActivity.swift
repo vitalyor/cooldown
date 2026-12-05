@@ -285,7 +285,8 @@ final class AgentActivity: ObservableObject {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(6))
                 // Claude's usage server asked to wait: forcing it now would only prolong that.
-                await AppModel.shared.store(provider).refreshLimits(force: provider != .claude || !Self.usageRateLimited)
+                let rateLimited = provider == .claude ? await ClaudeUsageCLI.shared.rateLimited : false
+                await AppModel.shared.store(provider).refreshLimits(force: !rateLimited)
                 if Self.spent(provider) != nil {
                     Self.trace("  stopped by the limit (after re-check)")
                     self.stoppedByLimit(provider, name: name, opener: opener)
@@ -298,11 +299,6 @@ final class AgentActivity: ObservableObject {
         }
         announceFinished(provider, id: id, name: name, text: text, length: length, session: session, date: date,
                          opener: opener, tokens: tokens, project: project, model: model)
-    }
-
-    /// Claude's /usage last failed because its server asked to wait.
-    private static var usageRateLimited: Bool {
-        ClaudeUsageStatus.shared.problem == ClaudeUsageCLI.UsageError.rateLimited.localizedDescription
     }
 
     /// When the 5-hour window of `provider` is spent right now: its reset time, otherwise nil.

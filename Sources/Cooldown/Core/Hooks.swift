@@ -860,7 +860,7 @@ final class HookEventReader {
             activity.started(.claude, key: session, title: info.title, source: .hook, at: time)
             activity.noteTranscript(.claude, key: session, path: p["transcript_path"] as? String)
         case "Stop":
-            cache.stopped(session, title: info.title, transcript: p["transcript_path"] as? String, at: time)
+            cache.stopped(session, title: info.title, transcript: p["transcript_path"] as? String, at: time, tail: tail)
             guard !ownWake else { return }
             // The turn handed work to the background (a shell command, an agent): the session wakes
             // when that reports back, and the end of that turn is the real one. Shown at work till then.
