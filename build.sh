@@ -128,9 +128,12 @@ if [ -n "$APP_PROFILE" ] && [ -n "$EXT_PROFILE" ]; then
   cp "$(dirname "$BIN")/CooldownFilter" "$EXT/Contents/MacOS/$BUNDLE_ID.filter"
   [ -n "${COOLDOWN_RELEASE:-}" ] && strip -S -x "$EXT/Contents/MacOS/$BUNDLE_ID.filter"
   # A new build number every build: macOS replaces an active extension only when it changes.
+  # The Mach service carries it too: on a replacement macOS starts the new extension a moment
+  # before it removes the old one, and a name the old one still holds is not given to the new
+  # one (launchd: "endpoint ... already exists"), which leaves Cooldown unable to reach the filter.
   SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
   NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist").$(date +%s)
-  sed -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" -e "s/__TEAM__/$TEAM/g" -e "s/__VERSION__/$SHORT/" -e "s/__BUILD__/$NUMBER/" \
+  sed -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" -e "s/__TEAM__/$TEAM/g" -e "s/__VERSION__/$SHORT/" -e "s/__BUILD__/$NUMBER/g" \
     Resources/Filter/Info.plist > "$EXT/Contents/Info.plist"
   for kind in Filter Cooldown; do
     sed -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" -e "s/__TEAM__/$TEAM/g" "Resources/Filter/$kind.entitlements" > "build/$kind.entitlements"
