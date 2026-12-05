@@ -8,7 +8,7 @@ final class CodexOfficial {
     private let process = Process()
     private let input = Pipe()
     private let output = Pipe()
-    private var buffer = Data()
+    private var lines = LineBuffer()
     private var nextId = 1
     private let deadline: Date
 
@@ -102,11 +102,7 @@ final class CodexOfficial {
     private func readLine() throws -> Data {
         let handle = output.fileHandleForReading
         while true {
-            if let newline = buffer.firstIndex(of: 0x0A) {
-                let line = buffer.subdata(in: buffer.startIndex..<newline)
-                buffer = Data(buffer[buffer.index(after: newline)...])
-                return line
-            }
+            if let line = lines.next() { return line }
             let left = deadline.timeIntervalSinceNow
             guard left > 0 else { close(); throw CodexError.timeout }
             var item = pollfd(fd: handle.fileDescriptor, events: Int16(POLLIN), revents: 0)
@@ -115,7 +111,44 @@ final class CodexOfficial {
             guard ready > 0 else { continue }
             let chunk = handle.availableData
             if chunk.isEmpty { throw CodexError.exited }
-            buffer.append(chunk)
+            lines.append(chunk)
         }
+    }
+}
+
+/// Newline-separated messages arriving in chunks. A long conversation comes as one line of many
+/// megabytes: the bytes already searched are not searched again, and taking a line does not
+/// copy the rest of the buffer, so reading stays linear in the size of the data.
+struct LineBuffer {
+    private var data = Data()
+    /// Where the unread part starts, and how much of it is known to hold no newline.
+    private var start = 0
+    private var scanned = 0
+
+    mutating func append(_ chunk: Data) { data.append(chunk) }
+
+    mutating func next() -> Data? {
+        let from = start + scanned
+        let found: Int? = data.withUnsafeBytes { raw in
+            guard raw.count > from, let base = raw.baseAddress,
+                  let hit = memchr(base + from, 0x0A, raw.count - from) else { return nil }
+            return base.distance(to: UnsafeRawPointer(hit))
+        }
+        guard let newline = found else {
+            scanned = data.count - start
+            return nil
+        }
+        let line = data.subdata(in: data.startIndex + start ..< data.startIndex + newline)
+        start = newline + 1
+        scanned = 0
+        // Drop what was read once it is most of the buffer: one copy now and then, not per line.
+        if start == data.count {
+            data.removeAll(keepingCapacity: true)
+            start = 0
+        } else if start > 1 << 20 && start * 2 > data.count {
+            data.removeSubrange(data.startIndex ..< data.startIndex + start)
+            start = 0
+        }
+        return line
     }
 }
