@@ -43,8 +43,10 @@ struct YearActivityCard: View {
 
     var body: some View {
         let columns = Self.columns(now: Date())
-        let values = columns.flatMap { $0 }.compactMap { $0 }.map(value)
-        let top = values.max() ?? 0
+        let dates = columns.flatMap { $0 }.compactMap { $0 }
+        // Each day looked up once per drawing: squares, tooltips and the summary all read this.
+        let days = Dictionary(uniqueKeysWithValues: dates.map { ($0, log.day($0)) })
+        let top = days.values.map(value).max() ?? 0
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(L("Год работы")).font(.system(size: 13, weight: .semibold))
@@ -65,16 +67,17 @@ struct YearActivityCard: View {
                             .frame(height: Self.cell)
                     }
                 }
-                grid(columns, top: top)
+                grid(columns, days: days, top: top)
             }
-            footer(columns, values: values)
+            footer(dates, days: days)
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.well))
     }
 
     @ViewBuilder
-    private func grid(_ columns: [[Date?]], top: Double) -> some View {
+    private func grid(_ columns: [[Date?]], days: [Date: DailyLog.Day], top: Double) -> some View {
+        let picked = selected.map { Self.calendar.startOfDay(for: $0) }
         let content = VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: Self.gap) {
                 ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
@@ -89,7 +92,7 @@ struct YearActivityCard: View {
                     VStack(spacing: Self.gap) {
                         ForEach(0..<7, id: \.self) { row in
                             if let date = column[row] {
-                                square(date, top: top)
+                                square(date, day: days[date] ?? log.day(date), selected: picked == date, top: top)
                             } else {
                                 Color.clear.frame(width: Self.cell, height: Self.cell)
                             }
@@ -108,19 +111,23 @@ struct YearActivityCard: View {
         }
     }
 
-    private func square(_ date: Date, top: Double) -> some View {
-        let amount = value(date)
-        let isSelected = selected.map { Self.calendar.isDate($0, inSameDayAs: date) } ?? false
-        return RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-            .fill(color(amount, top: top))
-            .frame(width: Self.cell, height: Self.cell)
-            .overlay(RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                .strokeBorder(Color.primary.opacity(isSelected ? 0.7 : 0), lineWidth: 1))
-            .contentShape(Rectangle())
-            .onTapGesture { selected = isSelected ? nil : date }
-            .help(tooltip(date))
-            .accessibilityLabel(Text(Format.day(date)))
-            .accessibilityValue(Text(describe(date)))
+    private func square(_ date: Date, day: DailyLog.Day, selected isSelected: Bool, top: Double) -> some View {
+        // Worded once for both the tooltip and VoiceOver; the date through Format's shared formatter.
+        let label = Format.day(date)
+        let text = describe(day)
+        return Button { selected = isSelected ? nil : date } label: {
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                .fill(color(value(day), top: top))
+                .frame(width: Self.cell, height: Self.cell)
+                .overlay(RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(isSelected ? 0.7 : 0), lineWidth: 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(label + ": " + text)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(text))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// Five steps like GitHub's: empty, then four shades; square-root scale so light days show.
@@ -131,8 +138,7 @@ struct YearActivityCard: View {
         return Theme.tint(for: provider).opacity(level)
     }
 
-    private func value(_ date: Date) -> Double {
-        let day = log.day(date)
+    private func value(_ day: DailyLog.Day) -> Double {
         switch (metric, provider) {
         case (.week, .codex): return day.codexWeek
         case (.week, .claude): return day.claudeWeek
@@ -146,8 +152,7 @@ struct YearActivityCard: View {
         }
     }
 
-    private func describe(_ date: Date) -> String {
-        let day = log.day(date)
+    private func describe(_ day: DailyLog.Day) -> String {
         let tokens = provider == .codex ? day.codexTokens : day.claudeTokens
         let dollars = provider == .codex ? day.codexDollars : day.claudeDollars
         let done = provider == .codex ? day.codexDone : day.claudeDone
@@ -162,23 +167,18 @@ struct YearActivityCard: View {
         return parts.joined(separator: " · ")
     }
 
-    private func tooltip(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.wide).locale(AppLanguage.locale)) + ": " + describe(date)
-    }
-
     @ViewBuilder
-    private func footer(_ columns: [[Date?]], values: [Double]) -> some View {
+    private func footer(_ dates: [Date], days: [Date: DailyLog.Day]) -> some View {
         if let selected {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(AppLanguage.locale)))
                     .font(.caption.weight(.semibold))
-                Text(describe(selected)).font(.caption).foregroundStyle(.secondary)
+                Text(describe(log.day(selected))).font(.caption).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
         } else {
-            let days = columns.flatMap { $0 }.compactMap { $0 }
-            let active = days.filter { value($0) > 0 }
-            Text(summary(days: days, active: active))
+            let active = dates.filter { value(days[$0] ?? log.day($0)) > 0 }
+            Text(summary(active: active, days: days))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         if log.backfilling {
@@ -186,7 +186,8 @@ struct YearActivityCard: View {
         }
     }
 
-    private func summary(days: [Date], active: [Date]) -> String {
+    private func summary(active: [Date], days: [Date: DailyLog.Day]) -> String {
+        func value(_ date: Date) -> Double { self.value(days[date] ?? log.day(date)) }
         guard !active.isEmpty else { return L("Здесь появится каждый день работы %@.", "\(provider.displayName)") }
         // Current streak: consecutive active days ending today (or yesterday).
         var streak = 0
