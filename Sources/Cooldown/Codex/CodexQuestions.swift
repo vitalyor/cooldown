@@ -73,6 +73,14 @@ enum CodexQuestions {
         RequestCenter.shared.resolveAll(prefix: "codexq|\(thread)|", except: [])
     }
 
+    /// The person wrote to the chat at `at`: answers queued before that are not sent any more,
+    /// the chat has moved on without them.
+    static func userWrote(thread: String, at: Date) {
+        for key in queued where key.hasPrefix("codexq|\(thread)|") && (queuedAt[key] ?? .distantFuture) < at {
+            answered.insert(key)
+        }
+    }
+
     static func resolve(thread: String, calls: [String]) {
         for call in calls {
             RequestCenter.shared.resolved(key(thread, call))
@@ -82,6 +90,7 @@ enum CodexQuestions {
 
     /// Answers waiting for Codex's turn to end, by card key: the card is closed, the answer not sent yet.
     private(set) static var queued = Set<String>()
+    private static var queuedAt: [String: Date] = [:]
     /// Questions seen answered in Codex itself: a queued answer to them is not sent any more.
     private static var answered = Set<String>()
 
@@ -142,11 +151,15 @@ enum CodexQuestions {
             AgentActivity.trace("codex question \(key): not taken at once (\(error.localizedDescription)); waiting for the turn to end")
         }
         queued.insert(key)
+        queuedAt[key] = Date()
         Task { await sendLater(thread: thread, text: text, key: key) }
     }
 
     private static func sendLater(thread: String, text: String, key: String) async {
-        defer { queued.remove(key) }
+        defer {
+            queued.remove(key)
+            queuedAt[key] = nil
+        }
         let deadline = Date().addingTimeInterval(15 * 60)
         while Date() < deadline {
             // Answered in Codex while this one waited: a second answer would be one too many.
@@ -159,7 +172,8 @@ enum CodexQuestions {
                 AgentActivity.trace("codex question \(key): answer sent")
                 return
             } catch is CodexBusy {
-                try? await Task.sleep(for: .seconds(5))
+                // Each try opens the chat's state in the app; a turn takes minutes anyway.
+                try? await Task.sleep(for: .seconds(20))
             } catch CodexIPCError.threadUnavailable {
                 // The chat is open and in use, yet Codex says no window has it: its connection to
                 // Cooldown broke. Say that, not "the chat is not open".

@@ -25,6 +25,8 @@ final class CodexFinishWatcher {
     /// Session files the folder watch saw change, and when: wherever they are (a conversation
     /// started days ago keeps writing into that day's folder).
     var touched: [String: Date] = [:]
+    /// When each session file was last among the recent ones: what is a day old is forgotten.
+    private var lastSeen: [String: Date] = [:]
 
     func start() {
         // Codex's session folders tell when they change; the timer is only a safety net.
@@ -35,19 +37,22 @@ final class CodexFinishWatcher {
                                     for path in paths where path.hasSuffix(".jsonl") { CodexFinishWatcher.shared.touched[path] = now }
                                 }
                             }) {
-            MainActor.assumeIsolated { CodexFinishWatcher.shared.poll() }
+            // A change: only the files it touched (and the index), no folder listings.
+            MainActor.assumeIsolated { CodexFinishWatcher.shared.poll(full: false) }
         }
         timer?.invalidate()
         timer = Timer.every(watch == nil ? 10 : 60) { _ in
-            Task { @MainActor in CodexFinishWatcher.shared.poll() }
+            Task { @MainActor in CodexFinishWatcher.shared.poll(full: true) }
         }
-        poll()
+        poll(full: true)
     }
 
-    private func poll() {
+    private func poll(full: Bool) {
         guard !AppModel.shared.demoActive else { return }
-        for file in recentFiles() {
+        let now = Date()
+        for file in recentFiles(full: full) {
             let path = file.path
+            lastSeen[path] = now
             let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? UInt64) ?? 0
             guard let start = offsets[path] else {
                 // First sight (a new conversation, or Codex moved/continued one into a new file):
@@ -83,15 +88,33 @@ final class CodexFinishWatcher {
             offsets[path] = cursor
         }
         primed = true
+        if full { forgetOld(before: now.addingTimeInterval(-86400)) }
+    }
+
+    /// Drops what is kept about session files not active for a day, so the maps do not grow forever.
+    private func forgetOld(before cutoff: Date) {
+        for (path, seen) in lastSeen where seen < cutoff {
+            let id = threadIds[path] ?? Self.threadId(from: URL(fileURLWithPath: path))
+            for key in [id, URL(fileURLWithPath: path).lastPathComponent].compactMap({ $0 }) {
+                lastTotal[key] = nil
+                turnStart[key] = nil
+            }
+            if let id { titles[id] = nil }
+            offsets[path] = nil
+            userThreads[path] = nil
+            threadIds[path] = nil
+            lastSeen[path] = nil
+        }
     }
 
     /// Session files of conversations active in the last 15 minutes: the ones written to lately,
     /// plus what Codex's own index lists (it knows titles and who started each). Both, because
     /// the index is updated only now and then: a long turn (one started from the Codex app on a
     /// phone, say) drops out of it while it runs, and its end would be noticed only by the timer.
-    private func recentFiles() -> [URL] {
+    private func recentFiles(full: Bool) -> [URL] {
         let cutoff = Date().addingTimeInterval(-15 * 60)
-        var files = scannedFiles(cutoff: cutoff)
+        // Listing the folders (archived_sessions can be large) is for the timer only.
+        var files = full ? scannedFiles(cutoff: cutoff) : []
         var seen = Set(files.map(\.path))
         touched = touched.filter { $0.value > cutoff }
         for path in touched.keys where seen.insert(path).inserted { files.append(URL(fileURLWithPath: path)) }
@@ -155,8 +178,9 @@ final class CodexFinishWatcher {
         guard let data = try? handle.readToEnd() else { return }
         let text = String(decoding: data, as: UTF8.self)
         guard Self.openTurnStart(text, fallback: modified) != nil else { return }
+        let meta = Self.meta(file)
         // Questions still unanswered in the turn that is still on (the app shows them only then).
-        if let id = threadIds[file.path] ?? Self.meta(file).id ?? Self.threadId(from: file), Self.meta(file).user {
+        if let id = threadIds[file.path] ?? meta.id ?? Self.threadId(from: file), meta.user {
             let title = titles[id] ?? AppModel.shared.knownTitle(id) ?? Self.indexTitle(id) ?? ""
             let turn = text.range(of: "\"task_started\"", options: .backwards).map { text[$0.lowerBound...] } ?? Substring(text)
             questions(in: Data(turn.utf8), thread: id, title: title, maxAge: 6 * 3600)
@@ -164,7 +188,6 @@ final class CodexFinishWatcher {
         guard Date().timeIntervalSince(modified) < 30 * 60 else { return }
         guard let since = Self.openTurnStart(text, fallback: modified) else { return }
         if userThreads[file.path] == nil {
-            let meta = Self.meta(file)
             userThreads[file.path] = meta.user
             if let id = meta.id { threadIds[file.path] = id }
         }
@@ -185,6 +208,7 @@ final class CodexFinishWatcher {
         var open: [(call: String, questions: [CodexQuestions.Question])] = []
         var answered = Set<String>()
         var spoke = false
+        var spokeAt: Date?
         for line in data.split(separator: UInt8(ascii: "\n")) where line.count < 400_000 {
             let raw = Data(line)
             if raw.range(of: asks) != nil, let object = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
@@ -197,9 +221,15 @@ final class CodexFinishWatcher {
                 // You wrote to the chat yourself: the questions asked before are dealt with there.
                 open.removeAll()
                 spoke = true
+                if let object = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
+                   let date = (object["timestamp"] as? String).flatMap({ isoDate.date(from: $0) }) {
+                    spokeAt = max(spokeAt ?? date, date)
+                }
             }
         }
         if spoke { CodexQuestions.turnEnded(thread: thread) }
+        // An answer still queued from a card is dropped too: the chat went on without it.
+        if let spokeAt { CodexQuestions.userWrote(thread: thread, at: spokeAt) }
         for item in open where !answered.contains(item.call) {
             AgentActivity.trace("codex question \(thread.prefix(8)) \(item.call): \(item.questions.count) asked")
             CodexQuestions.show(thread: thread, title: title, call: item.call, questions: item.questions)
@@ -269,22 +299,13 @@ final class CodexFinishWatcher {
         let activity = AgentActivity.shared
         if let threadId { questions(in: complete, thread: threadId, title: title, maxAge: 30 * 60) }
         for line in complete.split(separator: UInt8(ascii: "\n")) {
-            // Only short event lines matter; skip the big ones (tool output, messages) unparsed.
-            guard line.count < 1 << 20 else { continue }
-            let head = line.prefix(160)
-            guard head.contains(UInt8(ascii: "e")),
-                  let text = String(bytes: head, encoding: .utf8) ?? String(bytes: head.dropLast(4), encoding: .utf8),
-                  text.contains("\"event_msg\"") else { continue }
-            let kind: String
-            if text.contains("\"task_complete\"") { kind = "complete" }
-            else if text.contains("\"task_started\"") { kind = "started" }
-            else if text.contains("\"turn_aborted\"") || text.contains("\"task_aborted\"") { kind = "aborted" }
-            else if text.contains("\"type\":\"error\"") {
+            guard let kind = Self.eventKind(line) else { continue }
+            if kind == "error" {
                 // A failed turn (the usage limit among others): a watched task looks at it now.
                 if let threadId { AutoResume.shared.poke(threadId) }
                 continue
             }
-            else if text.contains("\"token_count\"") {
+            if kind == "token_count" {
                 activity.touch(.codex, key: key)
                 // One parse for both: the running token total and the account limits.
                 if let object = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
@@ -308,7 +329,6 @@ final class CodexFinishWatcher {
                 }
                 continue
             }
-            else { continue }
             guard let object = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
                   let payload = object["payload"] as? [String: Any] else { continue }
             let date = (object["timestamp"] as? String).flatMap { isoDate.date(from: $0) } ?? Date()
@@ -335,6 +355,22 @@ final class CodexFinishWatcher {
         return UInt64(result.consumed)
     }
 
+    /// What an event line of a session file is about, from its head alone: complete, started,
+    /// aborted, error or token_count; nil for everything else. Only short lines matter; the big
+    /// ones (tool output, messages) are skipped unparsed.
+    nonisolated static func eventKind(_ line: Data) -> String? {
+        guard line.count < 1 << 20 else { return nil }
+        // Decoded leniently: a letter cut at the edge of the head must not hide the whole line.
+        let text = String(decoding: line.prefix(160), as: UTF8.self)
+        guard text.contains("\"event_msg\"") else { return nil }
+        if text.contains("\"task_complete\"") { return "complete" }
+        if text.contains("\"task_started\"") { return "started" }
+        if text.contains("\"turn_aborted\"") || text.contains("\"task_aborted\"") { return "aborted" }
+        if text.contains("\"type\":\"error\"") { return "error" }
+        if text.contains("\"token_count\"") { return "token_count" }
+        return nil
+    }
+
     /// The account limits Codex writes into the session file with each token count.
     static func limits(_ raw: [String: Any], at date: Date) -> LimitSnapshot? {
         if let id = raw["limit_id"] as? String, id != "codex" { return nil }
@@ -351,9 +387,27 @@ final class CodexFinishWatcher {
         return snapshot.session != nil || snapshot.weekly != nil ? snapshot : nil
     }
 
-    /// Codex keeps conversation names in session_index.jsonl (one line per rename).
+    /// Names found in session_index.jsonl (nil: none), valid while the file stays as it was.
+    private static var indexTitles: [String: String?] = [:]
+    private static var indexStamp: [FileAttributeKey: AnyHashable] = [:]
+
+    /// Codex keeps conversation names in session_index.jsonl (one line per rename). The file is
+    /// read again only when it changed, not for every event line.
     static func indexTitle(_ id: String) -> String? {
         let url = CodexPaths.home.appendingPathComponent("session_index.jsonl")
+        let attributes = (try? FileManager.default.attributesOfItem(atPath: url.path)) ?? [:]
+        let stamp = attributes.filter { $0.key == .modificationDate || $0.key == .size }.compactMapValues { $0 as? AnyHashable }
+        if stamp != indexStamp {
+            indexTitles.removeAll()
+            indexStamp = stamp
+        }
+        if let known = indexTitles[id] { return known }
+        let name = readIndexTitle(id, url)
+        indexTitles[id] = .some(name)
+        return name
+    }
+
+    private static func readIndexTitle(_ id: String, _ url: URL) -> String? {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         var name: String?
         for line in text.split(separator: "\n") where line.contains(id) {
