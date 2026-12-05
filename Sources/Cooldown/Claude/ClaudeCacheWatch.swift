@@ -49,7 +49,9 @@ final class ClaudeCacheWatch {
 
     // MARK: From Claude Code's hooks
 
-    func stopped(_ id: String, title: String, transcript: String?, at time: Date) {
+    /// `tail`: the transcript's last bytes when the caller already has them (up to `tailBytes`;
+    /// a tail that long starts mid-line); nil reads the file.
+    func stopped(_ id: String, title: String, transcript: String?, at time: Date, tail: Data? = nil) {
         guard let transcript, !transcript.isEmpty else { return }
         var session = sessions[id] ?? Session(title: title, transcript: transcript, idle: true)
         session.title = title
@@ -67,7 +69,7 @@ final class ClaudeCacheWatch {
         let generation = reads[id]
         let url = URL(fileURLWithPath: transcript)
         Task { @MainActor in
-            let cache = await Task.detached(priority: .utility) { Self.read(url) }.value
+            let cache = await Task.detached(priority: .utility) { tail.map { Self.read(tail: $0) } ?? Self.read(url) }.value
             // A later stop started a newer read: that one counts.
             guard self.reads[id] == generation, self.sessions[id]?.transcript == transcript else { return }
             self.sessions[id]?.cache = cache
@@ -253,12 +255,20 @@ final class ClaudeCacheWatch {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
-        let start = size > 512_000 ? size - 512_000 : 0
+        let start = size > UInt64(tailBytes) ? size - UInt64(tailBytes) : 0
         try? handle.seek(toOffset: start)
-        guard var data = try? handle.readToEnd() else { return nil }
+        guard let data = try? handle.readToEnd() else { return nil }
+        return read(tail: data, cut: start > 0)
+    }
+
+    nonisolated static let tailBytes = 512_000
+
+    /// A transcript's last bytes. `cut` (by default: as long as a tail is read) means it starts mid-file.
+    nonisolated static func read(tail: Data, cut: Bool? = nil) -> Cache? {
+        var data = tail[...]
         // Started mid-file: the first line is cut, possibly inside a multi-byte letter (which would
         // make the whole tail undecodable). It starts after the first newline.
-        if start > 0, let newline = data.firstIndex(of: 0x0A) { data = data[data.index(after: newline)...] }
+        if cut ?? (tail.count >= tailBytes), let newline = data.firstIndex(of: 0x0A) { data = data[data.index(after: newline)...] }
         return parse(String(decoding: data, as: UTF8.self))
     }
 
