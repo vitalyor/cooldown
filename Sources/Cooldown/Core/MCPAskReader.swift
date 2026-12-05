@@ -9,6 +9,9 @@ final class MCPAskReader {
     static let shared = MCPAskReader()
 
     private var timer: Timer?
+    private var watch: FolderWatch?
+    /// One-off: the nearest deadline or answer cleanup, so nothing is polled every second.
+    private var next: Timer?
     private var held: [String: String] = [:]
 
     func start() {
@@ -16,12 +19,19 @@ final class MCPAskReader {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
         scan()
-        timer = Timer.every(1) { _ in
+        // A question appears as a file renamed into the folder: read at once.
+        watch = FolderWatch([folder.path], latency: 0.1) {
+            MainActor.assumeIsolated { MCPAskReader.shared.scan() }
+        }
+        // A slow look as a safety net (the folder removed and made again, a missed event).
+        timer = Timer.every(60) { _ in
             Task { @MainActor in MCPAskReader.shared.scan() }
         }
     }
 
     private func scan() {
+        var soonest = Date.distantFuture
+        defer { schedule(soonest) }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: CooldownMCP.asksURL.path)) ?? []
         let requests = Set(names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) })
         let now = Date().timeIntervalSince1970
@@ -31,7 +41,8 @@ final class MCPAskReader {
             let url = CooldownMCP.asksURL.appendingPathComponent(token + ".json")
             guard let data = try? Data(contentsOf: url),
                   let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  let expires = Num.double(object["expires"]), expires <= now else { continue }
+                  let expires = Num.double(object["expires"]) else { continue }
+            guard expires <= now else { soonest = min(soonest, Date(timeIntervalSince1970: expires)); continue }
             try? FileManager.default.removeItem(at: url)
             if let key = held.removeValue(forKey: token) { RequestCenter.shared.resolved(key) }
         }
@@ -45,6 +56,7 @@ final class MCPAskReader {
                 try? FileManager.default.removeItem(at: url)
                 continue
             }
+            soonest = min(soonest, Date(timeIntervalSince1970: expires))
             let key = "mcp|" + token
             let options = (object["options"] as? [String] ?? []).map { String($0.prefix(160)) }
             let allowText = JSON.bool(object["allow_text"]) == true
@@ -88,7 +100,18 @@ final class MCPAskReader {
             let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
             if modified.map({ Date().timeIntervalSince($0) > 60 }) ?? true {
                 try? FileManager.default.removeItem(at: url)
+            } else if let modified {
+                soonest = min(soonest, modified.addingTimeInterval(61))
             }
+        }
+    }
+
+    private func schedule(_ date: Date) {
+        next?.invalidate()
+        next = nil
+        guard date != .distantFuture else { return }
+        next = Timer.scheduledTimer(withTimeInterval: max(0.5, date.timeIntervalSinceNow + 0.2), repeats: false) { _ in
+            Task { @MainActor in MCPAskReader.shared.scan() }
         }
     }
 

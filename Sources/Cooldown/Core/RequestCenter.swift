@@ -89,10 +89,14 @@ final class RequestCenter: ObservableObject {
 
     private var pending: [String: (request: AgentRequest, respond: Responder, open: () -> Void)] = [:]
     private var shown = Set<String>()
+    /// Sent as a system notification (or only to the phone) while no card could show: not again,
+    /// but the Mac card still comes once someone is back.
+    private var notified = Set<String>()
     private var answering = Set<String>()
     /// Multi-question cards: which question is shown and the options picked so far.
     private var steps: [String: [RequestAnswer]] = [:]
     private var observer: NSObjectProtocol?
+    private var unlockObserver: NSObjectProtocol?
 
     init() {
         // Leaving the agent's app with a request still open: now is the moment for its card.
@@ -100,9 +104,17 @@ final class RequestCenter: ObservableObject {
                                                                      object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.revealWaiting() }
         }
+        // Back at the Mac: requests that came while it was locked get their cards.
+        unlockObserver = DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"),
+                                                                             object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.revealWaiting() }
+        }
     }
 
-    deinit { if let observer { NSWorkspace.shared.notificationCenter.removeObserver(observer) } }
+    deinit {
+        if let observer { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
+        if let unlockObserver { DistributedNotificationCenter.default().removeObserver(unlockObserver) }
+    }
 
     func isPending(_ key: String) -> Bool { pending[key] != nil }
     func hasPending(prefix: String) -> Bool { pending.keys.contains { $0.hasPrefix(prefix) } }
@@ -122,6 +134,8 @@ final class RequestCenter: ObservableObject {
         }
         // Seen again unchanged (the source re-reads often): the card stays as it is.
         if same { return }
+        // Changed: the phone and the notification get the new words.
+        notified.remove(request.key)
         reveal(request.key)
     }
 
@@ -160,6 +174,7 @@ final class RequestCenter: ObservableObject {
     func resolved(_ key: String) {
         guard pending.removeValue(forKey: key) != nil else { return }
         shown.remove(key)
+        notified.remove(key)
         waitingKeys.remove(key)
         steps[key] = nil
         ToastController.shared.dismiss(key: "req-" + key)
@@ -170,7 +185,8 @@ final class RequestCenter: ObservableObject {
         for key in pending.keys where key.hasPrefix(prefix) && !keep.contains(key) { resolved(key) }
     }
 
-    private func revealWaiting() {
+    /// Also when quiet hours end (MorningSummary) and when the screen is unlocked.
+    func revealWaiting() {
         for key in pending.keys where !shown.contains(key) { reveal(key) }
     }
 
@@ -189,11 +205,12 @@ final class RequestCenter: ObservableObject {
             PhoneLink.shared.forward(content(request))
             return
         }
-        shown.insert(key)
         let content = self.content(request)
         if ToastController.shared.canShow && !QuietHours.active {
+            // Only a card actually on screen counts as shown.
+            shown.insert(key)
             ToastController.shared.reveal(content)
-        } else {
+        } else if notified.insert(key).inserted || force {
             Notifier.shared.post(id: "req-\(key)", title: L("%@ ждёт вас", "\(request.provider.displayName)"), body: request.headline,
                                  toast: content, record: false)
         }

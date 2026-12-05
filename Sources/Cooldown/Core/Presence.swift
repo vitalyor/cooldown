@@ -81,8 +81,9 @@ final class Presence: @unchecked Sendable {
 
     private func openTap() {
         guard tap == nil else { return }
-        let types: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel,
-                                    .leftMouseDragged, .keyDown, .flagsChanged]
+        // No mouse moves or drags: they would wake the main thread on every pixel; clicks,
+        // scrolling and keys say just as well that someone is here.
+        let types: [CGEventType] = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .keyDown, .flagsChanged]
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         let callback: CGEventTapCallBack = { _, type, event, info in
             guard let info else { return Unmanaged.passUnretained(event) }
