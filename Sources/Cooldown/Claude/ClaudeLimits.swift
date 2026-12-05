@@ -151,6 +151,8 @@ enum ClaudeLimits {
     /// highest figure is the newest. Readings much older than the newest are left out, so a limit
     /// change by Anthropic is not masked for long.
     static func merge(_ candidates: [LimitSnapshot], desktop: ClaudeDesktopUsage.Reading? = nil, now: Date = Date()) -> LimitSnapshot? {
+        // A reading "from the future" (kept from before the clock was set back) must not win.
+        let candidates = candidates.filter { !$0.isFutureDated(now) }
         guard let newest = candidates.map(\.fetchedAt).max() else { return nil }
         // A reading older than an hour is not a picture of the current plan window; the caller
         // keeps the last snapshot on screen but must not treat this as fresh.

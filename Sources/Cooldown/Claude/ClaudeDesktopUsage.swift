@@ -14,7 +14,22 @@ enum ClaudeDesktopUsage {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Claude/plan-usage-history.json")
     }
 
+    /// Parsed once per change of the file: it is asked on every Claude refresh.
+    private static let cacheLock = NSLock()
+    nonisolated(unsafe) private static var cached: (stamp: String, readings: [Reading])?
+
     static func all() -> [Reading] {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let stamp = "\((attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)-\((attributes?[.size] as? Int) ?? -1)"
+        cacheLock.lock()
+        if let cached, cached.stamp == stamp { cacheLock.unlock(); return cached.readings }
+        cacheLock.unlock()
+        let readings = parse()
+        cacheLock.lock(); cached = (stamp, readings); cacheLock.unlock()
+        return readings
+    }
+
+    private static func parse() -> [Reading] {
         guard let data = try? Data(contentsOf: url),
               let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let samples = object["samples"] as? [[String: Any]] else { return [] }
