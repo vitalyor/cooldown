@@ -611,10 +611,7 @@ private struct CodexPane: View {
             if let error = model.relayError { Footnote(text: error) }
             HStack {
                 Spacer()
-                Button(L("Открыть задачи")) {
-                    AppModel.shared.selected = .codex
-                    StatusController.shared?.open()
-                }
+                Button(L("Открыть задачи")) { StatusController.shared?.open(.tasks, for: .codex) }
             }
         } header: { Text(L("Автопродолжение")) } footer: {
             Footnote(text: L("Задача, упёршаяся в лимит, продолжается сама сразу после сброса — одно сообщение на раунд, без одобрений за вас. Включается для каждой задачи на вкладке «Задачи»."))
