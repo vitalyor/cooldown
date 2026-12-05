@@ -69,9 +69,14 @@ enum QuietHours {
 @MainActor
 enum MorningSummary {
     private static var quietSince: Date?
+    private static var wasQuiet = false
 
     static func check() {
-        if QuietHours.active {
+        // Quiet hours over: requests still waiting get their Mac cards now.
+        let quiet = QuietHours.active
+        if wasQuiet && !quiet { RequestCenter.shared.revealWaiting() }
+        wasQuiet = quiet
+        if quiet {
             if quietSince == nil { quietSince = Date() }
             return
         }
