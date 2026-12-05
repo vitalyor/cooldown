@@ -24,7 +24,9 @@ enum AgentHooks {
     static let marker = "cooldown-hook"
 
     /// The whole hook: one line built in memory, appended in one write. Input is capped at 64 KB
-    /// (a long final answer is cut, the line then fails to parse and is skipped; nothing breaks).
+    /// (a long final answer is cut; the reader then takes the fields that come first from the
+    /// cut line, see `HookEventReader.parse`). The rest is drained, so the agent never writes
+    /// into a closed pipe.
     private static let scriptText = """
     #!/bin/sh
     # Cooldown hook: notes the event for Cooldown and exits. Prints nothing, never blocks the agent.
@@ -37,6 +39,8 @@ enum AgentHooks {
       mv -f "$out" "$out.1" 2>/dev/null || :
     fi
     body=$(head -c 65536 | tr -d '\\n\\r')
+    # (A background job's stdin would be /dev/null in sh: it is handed over on fd 3.)
+    exec 3<&0; cat <&3 >/dev/null 2>&1 & exec 3<&-
     [ -n "$body" ] || exit 0
     printf '{"agent":"%s","t":%s,"p":%s}\\n' "$1" "$(date +%s)" "$body" >> "$out" 2>/dev/null
     exit 0
@@ -616,6 +620,18 @@ final class HookEventReader {
     private var codexThreads: [String: String] = [:]      // transcript path → conversation id
     /// Claude Code session → its name and, for a Code tab session, its Desktop id ("local_…").
     private var claudeTitles: [String: (title: String, desktop: String?)] = [:]
+    /// Claude Desktop's session files by path, with the time each was last read: only a changed
+    /// file is read again (a rename in Desktop, a title written after the session began).
+    private var desktopFiles: [String: Date] = [:]
+    /// Sessions not found among Desktop's: since when. After two minutes one is taken for a
+    /// terminal session and no longer makes Cooldown look through Desktop's files.
+    private var notDesktop: [String: Date] = [:]
+    /// Sessions whose current turn the person started (the prompt said so): not Cooldown's wake.
+    private var personTurn = Set<String>()
+    /// Events in the order they came; a Stop waits for its transcript to be read off the main
+    /// thread, and the events after it wait for that Stop.
+    private var queue: [(agent: AgentHooks.Agent, payload: [String: Any], time: Date)] = []
+    private var reading = false
     /// Background tasks a Claude Code session's "finished" was already held for, by session: one
     /// that never ends by itself (a dev server) holds one turn, not every turn after it.
     private var heldFor: [String: Set<String>] = [:]
@@ -674,25 +690,95 @@ final class HookEventReader {
 
     private func consume(_ data: Data) {
         for line in data.split(separator: UInt8(ascii: "\n")) {
-            guard let object = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
-                  let agent = (object["agent"] as? String).flatMap(AgentHooks.Agent.init(rawValue:)),
-                  let payload = object["p"] as? [String: Any] else { continue }
-            let time = Num.date(object["t"]) ?? Date()
+            guard let event = Self.parse(Data(line)) else { continue }
+            let time = event.time ?? Date()
             guard Date().timeIntervalSince(time) < 10 * 60 else { continue }
-            lastEvent[agent] = time
-            if agent == .claude { claude(payload, at: time) } else { codex(payload, at: time) }
+            lastEvent[event.agent] = time
+            queue.append((event.agent, event.payload, time))
         }
+        drain()
+    }
+
+    private func drain() {
+        while !reading, !queue.isEmpty {
+            let event = queue.removeFirst()
+            guard event.agent == .claude else { codex(event.payload, at: event.time); continue }
+            // A Stop reads the end of its transcript (up to 2 MB): off the main thread, once.
+            guard event.payload["hook_event_name"] as? String == "Stop", event.payload["agent_id"] == nil,
+                  let path = event.payload["transcript_path"] as? String, !path.isEmpty else {
+                claude(event.payload, at: event.time, tail: nil)
+                continue
+            }
+            reading = true
+            queue.insert(event, at: 0)
+            Task.detached(priority: .userInitiated) {
+                let tail = Self.tail(path)
+                await MainActor.run {
+                    let reader = HookEventReader.shared
+                    let stop = reader.queue.removeFirst()
+                    reader.claude(stop.payload, at: stop.time, tail: tail)
+                    reader.reading = false
+                    reader.drain()
+                }
+            }
+            return
+        }
+    }
+
+    /// One line of hook-events.jsonl. A line the hook cut at 64 KB is not valid JSON: the fields
+    /// that come first (the event, the session, the transcript, the folder) are taken from it.
+    nonisolated static func parse(_ line: Data) -> (agent: AgentHooks.Agent, time: Date?, payload: [String: Any])? {
+        if let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] {
+            guard let agent = (object["agent"] as? String).flatMap(AgentHooks.Agent.init(rawValue:)),
+                  let payload = object["p"] as? [String: Any] else { return nil }
+            return (agent, Num.date(object["t"]), payload)
+        }
+        let text = String(decoding: line, as: UTF8.self)
+        guard let head = text.range(of: #""p":"#),
+              let agent = string("agent", in: String(text[..<head.lowerBound])).flatMap(AgentHooks.Agent.init(rawValue:)) else { return nil }
+        let body = String(text[head.upperBound...])
+        var payload: [String: Any] = [:]
+        // The long ones (a prompt, an answer) are where the cut falls: what is left of them is kept.
+        for key in ["hook_event_name", "session_id", "transcript_path", "cwd", "agent_id", "notification_type",
+                    "last_assistant_message", "prompt"] {
+            if let value = string(key, in: body) { payload[key] = value }
+        }
+        guard payload["hook_event_name"] != nil else { return nil }
+        let time = text.range(of: #""t":[0-9]+"#, options: .regularExpression)
+            .flatMap { Double(text[$0].dropFirst(4)) }.map { Date(timeIntervalSince1970: $0) }
+        return (agent, time, payload)
+    }
+
+    /// The first `"key":"value"` in a JSON text, its value unescaped; a value cut off at the end
+    /// of the text is returned as far as it goes.
+    private nonisolated static func string(_ key: String, in text: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: #""\#(key)"\s*:\s*"((?:[^"\\]|\\.)*)"#),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        let raw = text[range]
+        // Cut inside an escape ("\u04"): a few characters back it decodes.
+        for drop in 0...min(6, raw.count) {
+            if let value = (try? JSONSerialization.jsonObject(with: Data(("\"" + raw.dropLast(drop) + "\"").utf8),
+                                                             options: .fragmentsAllowed)) as? String { return value }
+        }
+        return nil
     }
 
     // MARK: Claude Code
 
-    /// The model of the session's latest answer, from the end of its transcript.
-    nonisolated static func lastModel(_ path: String?) -> String? {
+    /// The end of a transcript (2 MB at most), read once for everything a Stop needs from it.
+    nonisolated static func tail(_ path: String?, limit: UInt64 = 2 << 20) -> Data? {
         guard let path, let handle = FileHandle(forReadingAtPath: path) else { return nil }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
-        try? handle.seek(toOffset: size > 65536 ? size - 65536 : 0)
-        guard let data = try? handle.readToEnd(), let text = String(data: data, encoding: .utf8) else { return nil }
+        try? handle.seek(toOffset: size > limit ? size - limit : 0)
+        return try? handle.readToEnd()
+    }
+
+    /// The model of the session's latest answer, from the end of its transcript.
+    nonisolated static func lastModel(_ tail: Data?) -> String? {
+        guard let tail else { return nil }
+        let text = String(decoding: tail.suffix(65536), as: UTF8.self)
         guard let range = text.range(of: #""model":"(claude-[^"]+)""#, options: [.regularExpression, .backwards]) else { return nil }
         let match = String(text[range]).replacingOccurrences(of: #""model":""#, with: "").dropLast()
         return String(match)
@@ -701,13 +787,13 @@ final class HookEventReader {
     /// Background work a Claude Code turn left running: shell commands and agents started in the
     /// background (or moved there by a timeout) that have not reported back yet. Their ids, oldest first.
     nonisolated static func backgroundRunning(_ path: String?, now: Date = Date()) -> [String] {
-        guard let path, let handle = FileHandle(forReadingAtPath: path) else { return [] }
-        defer { try? handle.close() }
-        let size = (try? handle.seekToEnd()) ?? 0
-        // ponytail: the last 2 MB only (read on every Stop, on the main thread); a launch further back
-        // is not looked for, and the turn is then announced as before.
-        try? handle.seek(toOffset: size > 2 << 20 ? size - (2 << 20) : 0)
-        guard let data = try? handle.readToEnd() else { return [] }
+        backgroundRunning(in: tail(path), now: now)
+    }
+
+    /// ponytail: the last 2 MB only (`tail`); a launch further back is not looked for, and the
+    /// turn is then announced as before.
+    nonisolated static func backgroundRunning(in data: Data?, now: Date = Date()) -> [String] {
+        guard let data else { return [] }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var running: [String: Date] = [:]
@@ -748,7 +834,8 @@ final class HookEventReader {
         return text[open.upperBound..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func claude(_ p: [String: Any], at time: Date) {
+    /// `tail`: the end of the transcript, read off the main thread for a Stop.
+    private func claude(_ p: [String: Any], at time: Date, tail: Data?) {
         guard p["agent_id"] == nil, let session = p["session_id"] as? String else { return }   // subagents: the main turn speaks
         // Cooldown's own /usage reads run Claude Code too; they are not the person's work.
         if let cwd = p["cwd"] as? String, cwd.hasPrefix(Settings.appSupport.path) { return }
@@ -758,8 +845,14 @@ final class HookEventReader {
         let activity = AgentActivity.shared
         let cache = ClaudeCacheWatch.shared
         // The "ok" turn that "Продлить" woke is Cooldown's, not the person's work: no "working", no
-        // "finished" card, only the cache's new time.
-        let ownWake = cache.isOwnWake(session)
+        // "finished" card, only the cache's new time. Told by its prompt when the hook carries it;
+        // the time since the press only when it does not.
+        var ownWake = cache.isOwnWake(session) && !personTurn.contains(session)
+        if event == "UserPromptSubmit", let prompt = p["prompt"] as? String {
+            ownWake = prompt.contains(AgentHooks.keepMessage)
+            if ownWake { personTurn.remove(session) } else { personTurn.insert(session) }
+        }
+        if ["Stop", "StopFailure", "SessionEnd"].contains(event) { personTurn.remove(session) }
         switch event {
         case "UserPromptSubmit":
             guard !ownWake else { return }
@@ -773,7 +866,7 @@ final class HookEventReader {
             // when that reports back, and the end of that turn is the real one. Shown at work till then.
             // A turn the limit stopped is told as such at once, background work or not.
             let message = p["last_assistant_message"] as? String ?? ""
-            let running = AgentActivity.looksLikeLimit(message) ? [] : Self.backgroundRunning(p["transcript_path"] as? String, now: time)
+            let running = AgentActivity.looksLikeLimit(message) ? [] : Self.backgroundRunning(in: tail, now: time)
             let new = Set(running).subtracting(heldFor[session] ?? [])
             if !new.isEmpty {
                 heldFor[session, default: []].formUnion(new)
@@ -784,7 +877,7 @@ final class HookEventReader {
             }
             activity.finished(.claude, key: session, title: info.title, message: message,
                               duration: nil, source: .hook, opener: opener, at: time,
-                              project: p["cwd"] as? String, model: Self.lastModel(p["transcript_path"] as? String))
+                              project: p["cwd"] as? String, model: Self.lastModel(tail))
         case "StopFailure":
             let reason = (p["error"] as? String) ?? (p["error_message"] as? String) ?? (p["reason"] as? String) ?? ""
             // The "ok" turn "Продлить" woke failed: Cooldown's own, said as such.
@@ -793,6 +886,7 @@ final class HookEventReader {
         case "SessionEnd":
             cache.ended(session)
             heldFor[session] = nil
+            notDesktop[session] = nil
             activity.ended(.claude, key: session)
         case "Notification":
             let type = p["notification_type"] as? String ?? ""
@@ -809,11 +903,15 @@ final class HookEventReader {
 
     /// A Claude Code session's name: the one Claude Desktop gave it (Code tab), else its folder.
     private func claudeInfo(_ session: String, cwd: String?) -> (title: String, desktop: String?) {
-        if claudeTitles[session] == nil, Date().timeIntervalSince(claudeTitlesRead) > 20 {
-            claudeTitlesRead = Date()
+        let now = Date()
+        // Desktop sessions are looked up again (a rename); a terminal one stops asking after a while.
+        let terminal = claudeTitles[session] == nil && notDesktop[session].map { now.timeIntervalSince($0) > 120 } ?? false
+        if !terminal, now.timeIntervalSince(claudeTitlesRead) > 20 {
+            claudeTitlesRead = now
             loadDesktopTitles()
         }
-        if let known = claudeTitles[session] { return known }
+        if let known = claudeTitles[session] { notDesktop[session] = nil; return known }
+        if notDesktop[session] == nil { notDesktop[session] = now }
         let folder = cwd.map { ($0 as NSString).lastPathComponent } ?? ""
         return (folder.isEmpty ? "Claude Code" : folder, nil)
     }
@@ -821,8 +919,12 @@ final class HookEventReader {
     private func loadDesktopTitles() {
         let root = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Claude/claude-code-sessions")
-        guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return }
+        guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
         for case let url as URL in walker where url.lastPathComponent.hasPrefix("local_") && url.pathExtension == "json" {
+            // Unchanged since the last read: its titles are known already.
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            if desktopFiles[url.path] == modified { continue }
+            desktopFiles[url.path] = modified
             guard let data = try? Data(contentsOf: url),
                   let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let cli = object["cliSessionId"] as? String else { continue }
