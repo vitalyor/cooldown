@@ -23,6 +23,14 @@ final class ProviderStore: ObservableObject {
     private let store: HistoryStore
     private var history = HistoryFile()
     private var scanning = false
+    /// The history file has been read: until then nothing may be saved over it.
+    private var loaded = false
+    private var loading: Task<Void, Never>?
+    /// Unsaved changes; written at most every `saveDelay` seconds, and when the app quits.
+    private var dirty = false
+    private var saveTask: Task<Void, Never>?
+    private static let saveDelay: TimeInterval = 180
+    private var lastCoarsened = Date.distantPast
     private let fetcher: (_ force: Bool) async throws -> LimitSnapshot
     private let makeScanner: () -> HistoryScanning
 
@@ -35,10 +43,30 @@ final class ProviderStore: ObservableObject {
 
     var tint: Color { Theme.tint(for: id) }
 
+    /// Reads the history file at once (pictures and diagnostics, which need it before drawing).
     func load(restoreLimits: Bool = true) {
-        history = store.load()
-        // Files from earlier versions may hold one window under two reset times.
-        history.samples = HistoryFile.thin(history.samples)
+        install(HistoryFile.prepared(store.load(), now: Date()), restoreLimits: restoreLimits)
+    }
+
+    /// The app's own start: megabytes of history are decoded and tidied off the main thread.
+    /// Everything that changes the history waits for this (`ready()`).
+    func loadInBackground() {
+        guard !loaded, loading == nil else { return }
+        let store = self.store
+        loading = Task {
+            let file = await Task.detached(priority: .userInitiated) { HistoryFile.prepared(store.load(), now: Date()) }.value
+            install(file, restoreLimits: true)
+        }
+    }
+
+    func ready() async { await loading?.value }
+
+    private func install(_ file: HistoryFile, restoreLimits: Bool) {
+        history = file
+        loaded = true
+        lastCoarsened = Date()
+        // A reading that came in while the file was being read is newer than the saved one.
+        if let snapshot, !inDemo, !snapshot.isFutureDated(Date()), snapshot.fetchedAt > (history.last?.fetchedAt ?? .distantPast) { history.last = snapshot }
         // The limits as last read, while the first fresh reading (Claude's /usage takes seconds)
         // is on its way; a window that has reset since is not brought back.
         if restoreLimits, snapshot == nil, let last = history.last,
@@ -74,10 +102,24 @@ final class ProviderStore: ObservableObject {
     /// Whether a read was ever finished since launch (before that, no data is not "not connected").
     var everAsked: Bool { lastAsked != .distantPast && !isRefreshing }
 
+    /// Whether `fresh` should take the place of the reading on screen: it is newer, or the one on
+    /// screen is from the future (the clock was set back) and so no measure of newness.
+    nonisolated static func supersedes(_ fresh: LimitSnapshot, _ current: LimitSnapshot?, now: Date) -> Bool {
+        guard let current else { return true }
+        return fresh.fetchedAt > current.fetchedAt || current.isFutureDated(now)
+    }
+
+    /// Whether a reading this old still counts as fresh. A negative age means the clock went back:
+    /// then it is stale, or nothing would be asked until the clock caught up.
+    nonisolated static func isFresh(age: TimeInterval, limit: TimeInterval) -> Bool {
+        age >= -LimitSnapshot.clockSlack && age < limit
+    }
+
     @discardableResult
     func refreshLimits(force: Bool = false) async -> LimitSnapshot? {
+        await ready()
         guard !isRefreshing, !inDemo else { return nil }
-        if !force, let freshFor, let snapshot, Date().timeIntervalSince(max(lastAsked, snapshot.fetchedAt)) < freshFor() {
+        if !force, let freshFor, let snapshot, Self.isFresh(age: Date().timeIntervalSince(max(lastAsked, snapshot.fetchedAt)), limit: freshFor()) {
             return nil
         }
         lastAsked = Date()
@@ -87,31 +129,31 @@ final class ProviderStore: ObservableObject {
             // A forced read really asks the source (Claude's /usage otherwise waits minutes between runs).
             let fresh = try await fetcher(force)
             guard !inDemo else { return nil }   // the demo took over while this was reading
+            let now = Date()
             // An older reading than the one on screen (a source failed and only a stale one was
             // left) does not replace it: the numbers would jump back and forth.
-            if let current = snapshot, fresh.fetchedAt < current.fetchedAt { return nil }
-            let isNew = snapshot.map { fresh.fetchedAt > $0.fetchedAt } ?? true
+            if let current = snapshot, !current.isFutureDated(now), fresh.fetchedAt < current.fetchedAt { return nil }
+            let isNew = Self.supersedes(fresh, snapshot, now: now)
             if fresh != snapshot { withAnimation(.smooth(duration: 0.6)) { snapshot = fresh } }
             notePlan(fresh.plan)
-            limitError = nil
+            if limitError != nil { limitError = nil }
             // The same reading again (a cached one) adds nothing to the history: no rewrite of it.
-            if isNew {
+            // Nor does one from the future: it would sit past every later reading.
+            if isNew, !fresh.isFutureDated(now) {
                 history.last = fresh
                 let live = ([fresh.session, fresh.weekly].compactMap { $0 }).map {
                     LimitSample(t: fresh.fetchedAt, kind: $0.kind, used: $0.usedPercent, resetsAt: $0.resetsAt)
                 }
-                let before = history.samples
-                history.add(samples: live)
+                let wasEmpty = history.samples.isEmpty
+                var added = history.add(samples: live)
                 // Claude Desktop's own record fits only windows already known: on a first run they
                 // become known with this reading, so it is taken in now (not only at the next launch).
-                if id == .claude, before.isEmpty || Date().timeIntervalSince(desktopImported) > 3600 {
+                if id == .claude, wasEmpty || Date().timeIntervalSince(desktopImported) > 3600 {
                     desktopImported = Date()
-                    history.add(samples: ClaudeDesktopUsage.samples(fitting: history.samples))
+                    added = history.add(samples: ClaudeDesktopUsage.samples(fitting: history.samples)) || added
                 }
-                if history.samples != before {
-                    samples = history.samples
-                    save()
-                }
+                if added { samples = history.samples }
+                save()
             }
             return fresh
         } catch {
@@ -121,12 +163,13 @@ final class ProviderStore: ObservableObject {
     }
 
     func scan(fullRebuild: Bool = false) async {
+        await ready()
         // A rebuild asked for by hand waits for a scan already running instead of being skipped.
         if fullRebuild { while scanning { try? await Task.sleep(for: .milliseconds(200)) } }
         guard !scanning else { return }
         scanning = true
         defer { scanning = false }
-        let previous = history
+        let previous = (buckets: history.buckets, cursors: history.cursors)
         if fullRebuild {
             history.buckets = []
             history.cursors = [:]
@@ -142,46 +185,93 @@ final class ProviderStore: ObservableObject {
                 Task { @MainActor in AppModel.shared.store(provider).progress(fraction) }
             }
         }.value
+        var changed = fullRebuild || !output.tokens.isEmpty || !output.samples.isEmpty
+            || output.cursors.contains(where: { cursors[$0.key] != $0.value })
         if fullRebuild, output.tokens.isEmpty, output.cursors.isEmpty {
             // Nothing readable (permissions, a transient I/O error): keep the old statistics
             // instead of replacing them with an empty file.
-            history = previous
+            history.buckets = previous.buckets
+            history.cursors = previous.cursors
         } else {
-            history.merge(output)
-            history.prune(now: Date())
+            // Summing and pruning weeks of buckets, checking old cursors' files and thinning old
+            // samples: off the main thread. Only this scan changes buckets and cursors, so they
+            // are swapped in whole; samples, which readings also change meanwhile, are not.
+            let now = Date()
+            let coarsen = now.timeIntervalSince(lastCoarsened) > 3600
+            if coarsen { lastCoarsened = now }
+            let base = history
+            let tidied = await Task.detached(priority: .utility) { () -> (buckets: [TokenBucket], cursors: [String: FileCursor], pruned: Bool, old: [LimitSample]?, oldCount: Int) in
+                var file = base
+                file.mergeTokens(output)
+                let before = (file.buckets.count, file.cursors.count)
+                file.pruneTokens(now: now, listed: Set(output.cursors.keys))
+                let pruned = before != (file.buckets.count, file.cursors.count)
+                guard coarsen else { return (file.buckets, file.cursors, pruned, nil, 0) }
+                let cut = file.firstIndex(atOrAfter: now.addingTimeInterval(-HistoryFile.fineHorizon))
+                let old = Array(file.samples[..<cut])
+                return (file.buckets, file.cursors, pruned, HistoryFile.coarsened(old, before: .distantFuture), old.count)
+            }.value
+            if tidied.pruned { changed = true }
+            history.buckets = tidied.buckets
+            history.cursors = tidied.cursors
+            // The old part is swapped only if no reading changed it meanwhile.
+            if let old = tidied.old, old.count != tidied.oldCount {
+                let cut = history.firstIndex(atOrAfter: now.addingTimeInterval(-HistoryFile.fineHorizon))
+                if cut == tidied.oldCount, cut == 0 || history.samples[cut - 1] == base.samples[cut - 1] {
+                    history.samples.replaceSubrange(..<cut, with: old)
+                    changed = true
+                }
+            }
+            if history.add(samples: output.samples) { changed = true }
+            if history.pruneSamples(now: now) { changed = true }
         }
         publish()
         scanState = .idle
         // Nothing new read: the file stays as it is.
-        if fullRebuild || !output.tokens.isEmpty || !output.samples.isEmpty || output.cursors.contains(where: { cursors[$0.key] != $0.value }) { save() }
+        if changed { save() }
     }
 
     /// A reading that arrived by itself (Codex writes its limits into the session files with
     /// every reply), taken as is: no need to start Codex to ask.
     func apply(_ fresh: LimitSnapshot) {
-        guard !inDemo, snapshot.map({ fresh.fetchedAt > $0.fetchedAt }) ?? true else { return }
+        let now = Date()
+        guard !inDemo, Self.supersedes(fresh, snapshot, now: now) else { return }
         var fresh = fresh
         if fresh.resetCredits == nil { fresh.resetCredits = snapshot?.resetCredits }
         if fresh.plan == nil { fresh.plan = snapshot?.plan }
-        snapshot = fresh
-        history.last = fresh
+        // Every reply brings one: the window is redrawn only when the numbers changed, or now and
+        // then for the time it was read.
+        if Self.differs(fresh, snapshot) { snapshot = fresh }
         notePlan(fresh.plan)
-        limitError = nil
-        history.add(samples: [fresh.session, fresh.weekly].compactMap { $0 }.map {
-            LimitSample(t: fresh.fetchedAt, kind: $0.kind, used: $0.usedPercent, resetsAt: $0.resetsAt)
-        })
-        samples = history.samples
+        if limitError != nil { limitError = nil }
+        // Before the history file is read, the scan picks these readings up from the session files.
+        if loaded, !fresh.isFutureDated(now) {
+            history.last = fresh
+            if history.add(samples: [fresh.session, fresh.weekly].compactMap({ $0 }).map {
+                LimitSample(t: fresh.fetchedAt, kind: $0.kind, used: $0.usedPercent, resetsAt: $0.resetsAt)
+            }) {
+                samples = history.samples
+            }
+            save()
+        }
         // Thresholds, cards and the menu bar follow these readings too: while Codex works they are
         // the only ones (the app server is not asked while they are fresh).
         AppModel.shared.limitsArrived(fresh)
+    }
+
+    /// Worth redrawing: anything but the reading time changed, or that moved on by half a minute.
+    nonisolated static func differs(_ fresh: LimitSnapshot, _ current: LimitSnapshot?) -> Bool {
+        guard var current else { return true }
+        if abs(fresh.fetchedAt.timeIntervalSince(current.fetchedAt)) >= 30 { return true }
+        current.fetchedAt = fresh.fetchedAt
+        return current != fresh
     }
 
     /// Readings from elsewhere (Claude Desktop's own record) added to the history once.
     private var desktopImported = Date.distantPast
 
     func importSamples(_ extra: [LimitSample]) {
-        guard !extra.isEmpty else { return }
-        history.add(samples: extra)
+        guard !extra.isEmpty, loaded, history.add(samples: extra) else { return }
         samples = history.samples
         save()
     }
@@ -190,14 +280,33 @@ final class ProviderStore: ObservableObject {
         if scanning { scanState = .scanning(fraction) }
     }
 
+    /// Published only when changed: every assignment redraws whatever shows them.
     private func publish() {
-        buckets = history.buckets
-        samples = history.samples
+        if buckets != history.buckets { buckets = history.buckets }
+        if samples != history.samples { samples = history.samples }
     }
 
+    /// Marks the history changed; it is written a few minutes later with whatever else changed
+    /// by then (readings come several times a minute, and the file is megabytes).
     private func save() {
         guard allowSave else { return }
-        store.save(history)
+        dirty = true
+        guard saveTask == nil else { return }
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.saveDelay))
+            guard !Task.isCancelled else { return }
+            self?.saveTask = nil
+            self?.flush(now: false)
+        }
+    }
+
+    /// Writes unsaved changes now: `now` waits for the write (quitting).
+    func flush(now: Bool) {
+        saveTask?.cancel()
+        saveTask = nil
+        guard dirty, allowSave, loaded else { return }
+        dirty = false
+        if now { store.saveNow(history) } else { store.save(history) }
     }
 
     // MARK: Demo
@@ -303,9 +412,9 @@ final class AppModel: ObservableObject {
     }
 
     func start() {
-        codex.load()
-        claude.load()
-        antigravity.load()
+        codex.loadInBackground()
+        claude.loadInBackground()
+        antigravity.loadInBackground()
         if !ProviderID.shown.contains(selected) { selected = ProviderID.shown[0] }
         RouteGuard.shared.start()
         TrafficFilter.shared.start()
@@ -327,13 +436,7 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async { self?.updateMenuImage(animated: false) }
         }.store(in: &subscriptions)
         updateMenuImage(animated: false)
-        // Cooldown's own /usage runs leave (and remove) transcripts too: those are not new work.
-        let own = ClaudeUsageCLI.transcriptFolder.path
-        historyWatch = FolderWatch([CodexPaths.sessions.path, CodexPaths.home.appendingPathComponent("archived_sessions").path,
-                                    ClaudePaths.projects.path], latency: 10, changed: { paths in
-            guard paths.contains(where: { !$0.hasPrefix(own) }) else { return }
-            MainActor.assumeIsolated { AppModel.shared.historyDirty = true }
-        }) {}
+        watchHistory()
         schedule()
         CodexFinishWatcher.shared.start()
         HookEventReader.shared.start()
@@ -368,7 +471,10 @@ final class AppModel: ObservableObject {
         Task { await ClaudeCacheWatch.syncHook() }
         ClaudeAsks.shared.start()
         ClaudeAutoContinue.shared.recover()
-        claude.importSamples(ClaudeDesktopUsage.samples(fitting: claude.samples))
+        Task {
+            await claude.ready()
+            claude.importSamples(ClaudeDesktopUsage.samples(fitting: claude.samples))
+        }
         DailyLog.shared.start()
         Task { await refreshAll() }
     }
@@ -385,6 +491,9 @@ final class AppModel: ObservableObject {
         if scan {
             await codex.scan()
             await claude.scan()
+            // Diagnostics exit soon after: what the scan found is written now, not minutes later.
+            codex.flush(now: true)
+            claude.flush(now: true)
         }
         await refreshLimits()
         await refreshRelay()
@@ -401,6 +510,8 @@ final class AppModel: ObservableObject {
             Timer.every(60) { _ in
                 Task { @MainActor in
                     let model = AppModel.shared
+                    // An agent installed since launch: its folders are watched from now on.
+                    model.watchHistory()
                     // History is re-read only when the agents' folders changed (or every half hour).
                     if model.historyDirty || Date().timeIntervalSince(model.lastScan) > 30 * 60 {
                         model.historyDirty = false
@@ -532,7 +643,8 @@ final class AppModel: ObservableObject {
 
     /// A reading taken after the reset shows the new window: little used, or a reset hours away.
     private func resetConfirmed(_ provider: ProviderID, after pending: Date) -> Bool {
-        guard let s = store(provider).snapshot, s.fetchedAt > pending, let w = s.session else { return false }
+        // A reading from the future (the clock was set back) confirms nothing.
+        guard let s = store(provider).snapshot, s.fetchedAt > pending, !s.isFutureDated(Date()), let w = s.session else { return false }
         return w.usedPercent < 99 && !s.limitReached || w.resetsAt > pending.addingTimeInterval(3600)
     }
 
@@ -625,6 +737,27 @@ final class AppModel: ObservableObject {
     var historyDirty = true
     var lastScan = Date.distantPast
     private var historyWatch: FolderWatch?
+
+    /// The agents' session folders, watched through FSEvents. FSEvents watches only folders that
+    /// exist, so this is called again every minute: a folder that appeared (an agent installed
+    /// or first run after launch) gets the watch made anew, and is read at once.
+    func watchHistory() {
+        let paths = [CodexPaths.sessions.path, CodexPaths.home.appendingPathComponent("archived_sessions").path, ClaudePaths.projects.path]
+        let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
+        guard existing != historyWatch?.watched ?? [] else { return }
+        historyDirty = true
+        // Cooldown's own /usage runs leave (and remove) transcripts too: those are not new work.
+        let own = ClaudeUsageCLI.transcriptFolder.path
+        historyWatch = FolderWatch(existing, latency: 10, changed: { paths in
+            guard paths.contains(where: { !$0.hasPrefix(own) }) else { return }
+            MainActor.assumeIsolated { AppModel.shared.historyDirty = true }
+        }) {}
+    }
+
+    /// Writes what the history has not saved yet (the app is quitting).
+    func flushHistory() {
+        for store in [codex, claude, antigravity] { store.flush(now: true) }
+    }
 
     func refreshRelay() async {
         guard !demoActive else { return }

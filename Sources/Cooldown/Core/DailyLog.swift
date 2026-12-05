@@ -38,20 +38,33 @@ final class DailyLog: ObservableObject {
     }
 
     /// Weekly-limit spending per day from a series of readings (time, share used): rises add up;
-    /// a large drop is a new week starting from zero.
-    nonisolated static func weekUse(_ readings: [(t: Date, used: Double)]) -> [String: Double] {
+    /// a large drop is a new week starting from zero. With the weekly reset times known
+    /// (`resets`), only a drop near one of them is a new week: a drop anywhere else is the plan
+    /// changing mid-week (an upgrade shrinks the share), and the new level is just the new base.
+    nonisolated static func weekUse(_ readings: [(t: Date, used: Double)], resets: [Date] = []) -> [String: Double] {
         var result: [String: Double] = [:]
-        var previous: Double?
+        var previous: (t: Date, used: Double)?
         for reading in readings.sorted(by: { $0.t < $1.t }) {
             var delta = 0.0
             if let previous {
-                let change = reading.used - previous
-                delta = change < -3 ? reading.used : max(0, change)
+                let change = reading.used - previous.used
+                if change >= 0 {
+                    delta = change
+                } else if change < -3, resets.isEmpty || resets.contains(where: {
+                    $0 >= previous.t.addingTimeInterval(-3600) && $0 <= reading.t.addingTimeInterval(3600)
+                }) {
+                    delta = reading.used
+                }
             }
-            previous = reading.used
+            previous = reading
             if delta > 0 { result[key(reading.t), default: 0] += delta }
         }
         return result
+    }
+
+    /// The weekly windows' reset times the samples know of.
+    nonisolated static func weeklyResets(_ samples: [LimitSample]) -> [Date] {
+        Array(Set(samples.lazy.filter { $0.kind == .weekly }.map(\.resetsAt)))
     }
 
     @Published private(set) var days: [String: Day] = [:]
@@ -66,7 +79,8 @@ final class DailyLog: ObservableObject {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
+        // Follows the Mac's time zone as it changes (travel, the VPN guard's switch), not the one at launch.
+        formatter.timeZone = .autoupdatingCurrent
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter
     }()
@@ -98,19 +112,37 @@ final class DailyLog: ObservableObject {
     func day(_ date: Date) -> Day { days[Self.key(date)] ?? Day() }
 
     /// Recomputes the days the detailed history covers from it; older days are kept as they are.
+    /// The sums go over weeks of buckets: worked out off the main thread, merged on it.
     func refresh() {
         let model = AppModel.shared
         guard !model.demoActive else { return }
+        let codexBuckets = model.codex.buckets, claudeBuckets = model.claude.buckets
+        let codexSamples = model.codex.samples, claudeSamples = model.claude.samples
+        Task {
+            let fresh = await Task.detached(priority: .utility) {
+                Self.recompute(codexBuckets: codexBuckets, claudeBuckets: claudeBuckets, codexSamples: codexSamples, claudeSamples: claudeSamples)
+            }.value
+            guard !AppModel.shared.demoActive else { return }
+            merge(fresh)
+        }
+    }
+
+    nonisolated private static func recompute(codexBuckets: [TokenBucket], claudeBuckets: [TokenBucket],
+                                              codexSamples: [LimitSample], claudeSamples: [LimitSample]) -> (days: [String: Day], codexWeek: [String: Double], claudeWeek: [String: Double]) {
         var fresh: [String: Day] = [:]
-        add(model.codex.buckets, provider: .codex, into: &fresh)
-        add(model.claude.buckets, provider: .claude, into: &fresh)
-        let codexWeek = Self.weekUse(model.codex.samples.filter { $0.kind == .weekly }.map { ($0.t, $0.used) })
+        add(codexBuckets, provider: .codex, into: &fresh)
+        add(claudeBuckets, provider: .claude, into: &fresh)
+        let codexWeek = weekUse(codexSamples.filter { $0.kind == .weekly }.map { ($0.t, $0.used) }, resets: weeklyResets(codexSamples))
         // Claude: Cooldown's readings plus Claude Desktop's own record, which reaches further back.
-        let claudeReadings = model.claude.samples.filter { $0.kind == .weekly }.map { ($0.t, $0.used) }
-            + ClaudeDesktopUsage.all().compactMap { reading in reading.weekly.map { (reading.at, $0) } }
-        let claudeWeek = Self.weekUse(claudeReadings)
+        let claudeReadings = claudeSamples.filter { $0.kind == .weekly }.map { ($0.t, $0.used) }
+            + desktopReadings().compactMap { reading in reading.weekly.map { (reading.at, $0) } }
+        let claudeWeek = weekUse(claudeReadings, resets: weeklyResets(claudeSamples))
+        return (fresh, codexWeek, claudeWeek)
+    }
+
+    private func merge(_ fresh: (days: [String: Day], codexWeek: [String: Double], claudeWeek: [String: Double])) {
         var merged = days
-        for (key, value) in fresh {
+        for (key, value) in fresh.days {
             var day = merged[key] ?? Day()
             // The detailed history is pruned after 45 days; a partially pruned old day must not
             // replace the permanent total with the few hours that are left.
@@ -121,12 +153,12 @@ final class DailyLog: ObservableObject {
             if value.chats > 0 { day.chats = max(day.chats, value.chats) }
             merged[key] = day
         }
-        for (key, value) in codexWeek {
+        for (key, value) in fresh.codexWeek {
             var day = merged[key] ?? Day()
             day.codexWeek = max(day.codexWeek, value)
             merged[key] = day
         }
-        for (key, value) in claudeWeek {
+        for (key, value) in fresh.claudeWeek {
             var day = merged[key] ?? Day()
             day.claudeWeek = max(day.claudeWeek, value)
             merged[key] = day
@@ -137,6 +169,22 @@ final class DailyLog: ObservableObject {
         }
     }
 
+    /// Claude Desktop's usage record, read again only when the file changed (it is read after
+    /// every history scan, and rewritten far less often).
+    nonisolated private static let desktopLock = NSLock()
+    nonisolated(unsafe) private static var desktopCache: (modified: Date, size: Int, readings: [ClaudeDesktopUsage.Reading])?
+
+    nonisolated static func desktopReadings() -> [ClaudeDesktopUsage.Reading] {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: ClaudeDesktopUsage.url.path)
+        guard let modified = attributes?[.modificationDate] as? Date, let size = (attributes?[.size] as? NSNumber)?.intValue else { return [] }
+        desktopLock.lock()
+        defer { desktopLock.unlock() }
+        if let cache = desktopCache, cache.modified == modified, cache.size == size { return cache.readings }
+        let readings = ClaudeDesktopUsage.all()
+        desktopCache = (modified, size, readings)
+        return readings
+    }
+
     func countFinished(_ provider: ProviderID, at date: Date) {
         var day = days[Self.key(date)] ?? Day()
         if provider == .codex { day.codexDone += 1 } else { day.claudeDone += 1 }
@@ -144,7 +192,7 @@ final class DailyLog: ObservableObject {
         save()
     }
 
-    private func add(_ buckets: [TokenBucket], provider: ProviderID, into result: inout [String: Day]) {
+    nonisolated private static func add(_ buckets: [TokenBucket], provider: ProviderID, into result: inout [String: Day]) {
         for bucket in buckets {
             let key = Self.key(bucket.key.hour)
             let counts = bucket.counts
@@ -188,15 +236,15 @@ final class DailyLog: ObservableObject {
             let claude = ClaudeHistoryScanner(root: claudeRoot, horizon: horizon).scan(cursors: [:]) { _ in }
             let codexBuckets = codex.tokens.map { TokenBucket(key: $0.key, counts: $0.value) }
             let claudeBuckets = claude.tokens.map { TokenBucket(key: $0.key, counts: $0.value) }
-            let codexWeek = Self.weekUse(codex.samples.filter { $0.kind == .weekly }.map { ($0.t, $0.used) })
+            let codexWeek = Self.weekUse(codex.samples.filter { $0.kind == .weekly }.map { ($0.t, $0.used) }, resets: Self.weeklyResets(codex.samples))
             await MainActor.run { DailyLog.shared.finishBackfill(codex: codexBuckets, claude: claudeBuckets, codexWeek: codexWeek) }
         }
     }
 
     private func finishBackfill(codex: [TokenBucket], claude: [TokenBucket], codexWeek: [String: Double]) {
         var past: [String: Day] = [:]
-        add(codex, provider: .codex, into: &past)
-        add(claude, provider: .claude, into: &past)
+        Self.add(codex, provider: .codex, into: &past)
+        Self.add(claude, provider: .claude, into: &past)
         // The days the detailed history covers are already right; only older ones are filled.
         let model = AppModel.shared
         let covered = (model.codex.buckets + model.claude.buckets).map(\.key.hour).min() ?? Date()

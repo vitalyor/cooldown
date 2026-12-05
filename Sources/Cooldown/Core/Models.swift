@@ -75,6 +75,71 @@ struct LimitSnapshot: Codable, Equatable {
     func lowestRemaining(at now: Date) -> Double? {
         [session?.remaining(at: now), weekly?.remaining(at: now)].compactMap { $0 }.min()
     }
+
+    /// Read "in the future": the clock was set back since. Such a reading must not outrank fresh
+    /// ones or count as fresh, or nothing new would be taken until the clock caught up.
+    func isFutureDated(_ now: Date) -> Bool { fetchedAt.timeIntervalSince(now) > Self.clockSlack }
+
+    /// How far ahead a source's clock may run before its reading counts as future-dated.
+    static let clockSlack: TimeInterval = 120
+}
+
+// Lenient decoding: a field missing in a saved file (older or newer version) takes its default
+// instead of failing the whole history. Extensions keep the memberwise initializers.
+extension LimitWindow {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let minutes = try c.decodeIfPresent(Int.self, forKey: .durationMinutes)
+        let kind = (try? c.decodeIfPresent(WindowKind.self, forKey: .kind)) ?? minutes.map(WindowKind.from(minutes:))
+        guard let kind else { throw DecodingError.keyNotFound(CodingKeys.kind, .init(codingPath: c.codingPath, debugDescription: "no kind")) }
+        self.kind = kind
+        // No made-up share: a window without one is left out by the snapshot's lenient decoding.
+        usedPercent = try c.decode(Double.self, forKey: .usedPercent)
+        durationMinutes = minutes ?? kind.defaultMinutes
+        resetsAt = try c.decode(Date.self, forKey: .resetsAt)
+        label = try? c.decodeIfPresent(String.self, forKey: .label)
+    }
+}
+
+extension LimitSnapshot {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        provider = try c.decode(ProviderID.self, forKey: .provider)
+        fetchedAt = try c.decode(Date.self, forKey: .fetchedAt)
+        plan = try? c.decodeIfPresent(String.self, forKey: .plan)
+        session = try? c.decodeIfPresent(LimitWindow.self, forKey: .session)
+        weekly = try? c.decodeIfPresent(LimitWindow.self, forKey: .weekly)
+        extras = (try? c.decodeIfPresent(Lossy<LimitWindow>.self, forKey: .extras))?.items ?? []
+        resetCredits = try? c.decodeIfPresent(Int.self, forKey: .resetCredits)
+        limitReached = (try? c.decodeIfPresent(Bool.self, forKey: .limitReached)) ?? false
+        source = try? c.decodeIfPresent(String.self, forKey: .source)
+    }
+}
+
+extension TokenCounts {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        input = (try? c.decodeIfPresent(Int.self, forKey: .input)) ?? 0
+        cached = (try? c.decodeIfPresent(Int.self, forKey: .cached)) ?? 0
+        output = (try? c.decodeIfPresent(Int.self, forKey: .output)) ?? 0
+        reasoning = (try? c.decodeIfPresent(Int.self, forKey: .reasoning)) ?? 0
+    }
+}
+
+/// An array decoded element by element: one unreadable element (a window kind from a newer
+/// version, say) is left out instead of failing the whole array.
+struct Lossy<Element: Decodable>: Decodable {
+    var items: [Element] = []
+
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        while !c.isAtEnd {
+            if let item = try? c.decode(Element.self) { items.append(item) } else if (try? c.decode(Skip.self)) == nil { break }
+        }
+    }
+
+    /// Takes any value without looking at it, only to step past it.
+    private struct Skip: Decodable { init(from decoder: Decoder) throws {} }
 }
 
 /// One reading of a limit window at a moment in time: from a live poll or from session history.

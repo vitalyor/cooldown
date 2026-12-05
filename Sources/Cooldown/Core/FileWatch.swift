@@ -16,6 +16,8 @@ extension Timer {
 /// to be re-listed on a timer just in case. Changes are grouped over `latency` seconds.
 final class FolderWatch {
     private var stream: FSEventStreamRef?
+    /// The folders actually watched: those of the given ones that existed when it was made.
+    private(set) var watched: [String] = []
     private let handler: () -> Void
     private let changed: (([String]) -> Void)?
 
@@ -25,6 +27,7 @@ final class FolderWatch {
         self.changed = changed
         let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
         guard !existing.isEmpty else { return nil }
+        watched = existing
         var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
                                            retain: nil, release: nil, copyDescription: nil)
         let callback: FSEventStreamCallback = { _, info, count, paths, _, _ in

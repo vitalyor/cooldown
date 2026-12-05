@@ -221,6 +221,7 @@
 "Codex: осталось 20%" = "Codex: restam 20%";
 "Codex: осталось 5%" = "Codex: restam 5%";
 "Cooldown %@ загружена" = "Cooldown %@ baixado";
+"Cooldown %@ не прошла проверку" = "Cooldown %@ não passou na verificação";
 "Cooldown был закрыт во время выполнения." = "O Cooldown foi fechado durante a execução.";
 "Cooldown для iPhone" = "Cooldown para iPhone";
 "Cooldown ждёт нажатия" = "O Cooldown espera um toque";
@@ -516,6 +517,7 @@
 "Завтрашний вы скажет спасибо за сон." = "O você de amanhã vai agradecer pelo sono.";
 "Загружаю %@…" = "Baixando %@…";
 "Загружаю диалоги Codex…" = "Carregando conversas do Codex…";
+"Загруженный файл не совпал с контрольной суммой или подписью. Сама Cooldown больше не будет его загружать; версию можно скачать со страницы релиза." = "O arquivo baixado não correspondeu à soma de verificação ou à assinatura. O Cooldown não vai baixá-lo de novo sozinho; você pode obter esta versão na página do lançamento.";
 "Задача «Рефакторинг парсера» подключена к автопродолжению. Cooldown следит за лимитом: в окне — кольцо, в строке меню — линия Codex." = "A tarefa “Refatoração do parser” está registrada na retomada automática. O Cooldown acompanha o limite: um anel na janela e a linha do Codex na barra de menus.";
 "Задача выполняется" = "Tarefa em andamento";
 "Задача выполняется." = "A tarefa está em andamento.";

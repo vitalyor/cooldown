@@ -79,13 +79,34 @@ enum CooldownMCP {
                   let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { continue }
             handle(message)
         }
+        // The client went away: questions still waiting are withdrawn from the Mac and the phone.
+        state.lock()
+        let files = Array(askFiles.values)
+        state.unlock()
+        for file in files { try? FileManager.default.removeItem(at: file) }
         exit(0)
+    }
+
+    // Questions wait on threads of their own, so this loop keeps answering other calls and sees
+    // a cancellation while one waits. Guarded by `state`.
+    private static let state = NSLock()
+    nonisolated(unsafe) private static var asking: Set<String> = []
+    nonisolated(unsafe) private static var cancelled: Set<String> = []
+    nonisolated(unsafe) private static var askFiles: [String: URL] = [:]
+
+    /// A request id as a key: JSON-RPC ids are numbers or strings.
+    private static func key(_ id: Any) -> String {
+        if let number = id as? NSNumber { return "n:\(number.stringValue)" }
+        return "s:\(id)"
     }
 
     private static func handle(_ message: [String: Any]) {
         let method = message["method"] as? String ?? ""
         guard let id = message["id"] else {
-            // A notification (initialized, cancelled): nothing to answer.
+            // A notification: only a cancellation needs anything done.
+            if method == "notifications/cancelled", let params = message["params"] as? [String: Any], let request = params["requestId"] {
+                cancel(key(request))
+            }
             return
         }
         switch method {
@@ -99,10 +120,37 @@ enum CooldownMCP {
             reply(id, ["tools": tools])
         case "tools/call":
             let params = message["params"] as? [String: Any] ?? [:]
-            call(id, name: params["name"] as? String ?? "", arguments: params["arguments"] as? [String: Any] ?? [:])
+            let tool = params["name"] as? String ?? ""
+            let arguments = params["arguments"] as? [String: Any] ?? [:]
+            if tool == "cooldown_ask" {
+                let progress = (params["_meta"] as? [String: Any])?["progressToken"]
+                let askKey = key(id)
+                state.lock()
+                asking.insert(askKey)
+                state.unlock()
+                Thread.detachNewThread { ask(id, key: askKey, arguments: arguments, progressToken: progress) }
+            } else {
+                call(id, name: tool, arguments: arguments)
+            }
         default:
             error(id, code: -32601, message: "Method not found")
         }
+    }
+
+    /// The client gave up on a question: its card is withdrawn and no answer is sent.
+    private static func cancel(_ key: String) {
+        state.lock()
+        guard asking.contains(key) else { state.unlock(); return }
+        cancelled.insert(key)
+        let file = askFiles[key]
+        state.unlock()
+        if let file { try? FileManager.default.removeItem(at: file) }
+    }
+
+    private static func isCancelled(_ key: String) -> Bool {
+        state.lock()
+        defer { state.unlock() }
+        return cancelled.contains(key)
     }
 
     private static func call(_ id: Any, name: String, arguments: [String: Any]) {
@@ -127,8 +175,6 @@ enum CooldownMCP {
             } catch {
                 reply(id, text("Could not write the event: \(error.localizedDescription)", error: true))
             }
-        case "cooldown_ask":
-            ask(id, arguments: arguments)
         default:
             error(id, code: -32602, message: "Unknown tool: \(name)")
         }
@@ -150,7 +196,7 @@ enum CooldownMCP {
                                             "needs_input": ["type": "boolean"]],
                              "required": ["summary"], "additionalProperties": false]],
             ["name": "cooldown_ask",
-             "description": "Ask the person a question through Cooldown's card on the Mac or iPhone. Blocks until they answer or the timeout passes; the answer is returned as text.",
+             "description": "Ask the person a question through Cooldown's card on the Mac or iPhone. Waits until they answer or the timeout passes; the answer is returned as text. Progress is reported while waiting when the call carries a progressToken; without one the wait is kept under a minute (\(maxQuietWait) seconds), since clients give up on a silent request after about that long.",
              "inputSchema": ["type": "object",
                              "properties": ["question": ["type": "string", "maxLength": 4000],
                                             "options": ["type": "array", "maxItems": 6,
@@ -161,7 +207,18 @@ enum CooldownMCP {
         ]
     }
 
-    private static func ask(_ id: Any, arguments: [String: Any]) {
+    /// Clients give up on a request that says nothing for about a minute: without a progress
+    /// token to report through, a question waits no longer than this.
+    static let maxQuietWait = 55
+
+    private static func ask(_ id: Any, key: String, arguments: [String: Any], progressToken: Any?) {
+        defer {
+            state.lock()
+            asking.remove(key)
+            cancelled.remove(key)
+            askFiles[key] = nil
+            state.unlock()
+        }
         let question = (arguments["question"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, question.count <= 4000 else {
             reply(id, text("question is required and must be at most 4000 characters", error: true))
@@ -173,12 +230,14 @@ enum CooldownMCP {
             reply(id, text("Give at least one option or allow_text", error: true))
             return
         }
-        let timeout = min(1800, max(10, Int(JSON.number(arguments["timeout_seconds"]) ?? 300)))
+        let asked = min(1800, max(10, Int(JSON.number(arguments["timeout_seconds"]) ?? 300)))
+        let timeout = progressToken == nil ? min(asked, maxQuietWait) : asked
         let token = UUID().uuidString.lowercased()
         let request = asksURL.appendingPathComponent("\(token).json")
         let response = asksURL.appendingPathComponent("\(token).res")
         let payload: [String: Any] = ["id": token, "question": question, "options": Array(options),
                                       "allow_text": allowText, "expires": Date().timeIntervalSince1970 + Double(timeout)]
+        guard !isCancelled(key) else { return }
         do {
             try FileManager.default.createDirectory(at: asksURL, withIntermediateDirectories: true)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: asksURL.path)
@@ -188,21 +247,36 @@ enum CooldownMCP {
             reply(id, text("Could not create the question: \(error.localizedDescription)", error: true))
             return
         }
+        state.lock()
+        askFiles[key] = request
+        state.unlock()
         defer {
             try? FileManager.default.removeItem(at: request)
             try? FileManager.default.removeItem(at: response)
         }
-        let deadline = Date().addingTimeInterval(Double(timeout))
+        let started = Date()
+        let deadline = started.addingTimeInterval(Double(timeout))
+        var reported = started
         while Date() < deadline {
+            // Cancelled: the request is over for the client, so nothing is sent back.
+            if isCancelled(key) { return }
             if let data = try? Data(contentsOf: response),
                let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                let answer = object["answer"] as? String {
                 reply(id, text(answer))
                 return
             }
+            if let progressToken, Date().timeIntervalSince(reported) >= 15 {
+                reported = Date()
+                notify("notifications/progress", ["progressToken": progressToken, "progress": Int(reported.timeIntervalSince(started)),
+                                                  "total": timeout, "message": "Waiting for the person to answer"])
+            }
             usleep(250_000)
         }
-        reply(id, text("The person did not answer in time. Continue without the answer or ask again later.", error: true))
+        let more = timeout < asked
+            ? " The wait was kept to \(timeout) seconds because the call carried no progress token; ask again to keep waiting."
+            : ""
+        reply(id, text("The person did not answer in time. Continue without the answer or ask again later." + more, error: true))
     }
 
     private static func limitsText() -> String {
@@ -263,10 +337,20 @@ enum CooldownMCP {
         ["content": [["type": "text", "text": text]], "isError": error]
     }
 
+    private static func notify(_ method: String, _ params: [String: Any]) {
+        write(["jsonrpc": "2.0", "method": method, "params": params])
+    }
+
+    /// One message per line, whole: several threads write, so each line is written under a lock.
+    private static let output = NSLock()
+
     private static func write(_ object: [String: Any]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return }
-        FileHandle.standardOutput.write(data)
-        FileHandle.standardOutput.write(Data([0x0A]))
+        guard var data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return }
+        data.append(0x0A)
+        output.lock()
+        defer { output.unlock() }
+        // The throwing call: a client that closed the pipe must not crash this process.
+        try? FileHandle.standardOutput.write(contentsOf: data)
     }
 }
 

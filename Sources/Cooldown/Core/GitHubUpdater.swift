@@ -122,8 +122,23 @@ final class GitHubUpdater: ObservableObject {
         start()
     }
 
+    /// A release whose download failed its checksum or signature: not downloaded again by itself.
+    static let rejectedKey = "updateRejected"
+    private static let rejectedOfferedKey = "updateRejectedOffered"
+
     private func announce(_ release: Release) {
         let mode = Settings.updateMode
+        // Failed the checks once: the same files would fail again, every six hours. No more
+        // automatic attempts; the release page is offered once instead (a manual install still works).
+        if UserDefaults.standard.string(forKey: Self.rejectedKey) == release.version {
+            guard UserDefaults.standard.string(forKey: Self.rejectedOfferedKey) != release.version, ToastController.shared.canShow else { return }
+            UserDefaults.standard.set(release.version, forKey: Self.rejectedOfferedKey)
+            ToastController.shared.show(ToastContent(key: "github-update", kind: .warning, provider: nil,
+                                                     title: L("Cooldown %@ не прошла проверку", "\(release.version)"),
+                                                     body: L("Загруженный файл не совпал с контрольной суммой или подписью. Сама Cooldown больше не будет его загружать; версию можно скачать со страницы релиза."),
+                                                     actions: [.openReleasePage], life: .sticky))
+            return
+        }
         if mode == "download" {
             Task {
                 if prepared?.version != release.version { _ = try? await prepare(release) }
@@ -199,9 +214,10 @@ final class GitHubUpdater: ObservableObject {
     // MARK: Installing
 
     enum UpdateError: LocalizedError {
-        case checksum, checksumMissing, signature, unpack
+        case checksum, checksumMissing, signature, unpack, postponed
         var errorDescription: String? {
             switch self {
+            case .postponed: return L("Обновлю, когда защита VPN отпустит приложения и команды с телефона выполнятся.")
             case .checksum: return L("Файл повреждён при загрузке (не совпала контрольная сумма).")
             case .checksumMissing: return L("В релизе нет SHA256SUMS.txt — обновление не установлено.")
             case .signature: return L("Новая версия подписана не тем же сертификатом — не устанавливаю.")
@@ -233,8 +249,7 @@ final class GitHubUpdater: ObservableObject {
         defer { installing = false }
         do {
             let app: URL
-            if let prepared, prepared.version == release.version, FileManager.default.fileExists(atPath: prepared.app.path),
-               Self.signedLikeMe(prepared.app) {
+            if let prepared, prepared.version == release.version, await Self.stillSound(prepared.app) {
                 app = prepared.app
             } else {
                 app = try await prepare(release)
@@ -247,8 +262,12 @@ final class GitHubUpdater: ObservableObject {
             }
             state = L("Устанавливаю %@…", "\(release.version)")
             UserDefaults.standard.set(release.version, forKey: "updatingTo")
-            try Self.replaceApp(with: app)
+            try await Self.replaceApp(with: app)
+        } catch UpdateError.postponed {
+            UserDefaults.standard.removeObject(forKey: "updatingTo")
+            state = UpdateError.postponed.errorDescription
         } catch {
+            UserDefaults.standard.removeObject(forKey: "updatingTo")
             state = L("Обновление не установлено: %@", "\(error.localizedDescription)")
             ToastController.shared.show(ToastCatalog.failure(L("Обновление не установлено"), error.localizedDescription))
         }
@@ -291,6 +310,10 @@ final class GitHubUpdater: ObservableObject {
         } catch {
             try? FileManager.default.removeItem(at: folder)
             state = L("Не удалось загрузить %@: %@", "\(release.version)", "\(error.localizedDescription)")
+            // Not a network hiccup but the files themselves: remembered, so they are not fetched again.
+            if let failure = error as? UpdateError, [.checksum, .checksumMissing, .signature].contains(failure) {
+                UserDefaults.standard.set(release.version, forKey: Self.rejectedKey)
+            }
             throw error
         }
     }
@@ -323,17 +346,20 @@ final class GitHubUpdater: ObservableObject {
         return SecStaticCodeCheckValidity(other, flags, developerID) == errSecSuccess
     }
 
-    /// Quits, then (in a small shell step) replaces this app with the new one and opens it.
-    /// The new bundle is copied next to the old one first; the old one is kept until the move back
-    /// would still be possible, so a failed copy never leaves a Mac without Cooldown.
-    /// Replaces the running app with `app` and opens it. Also used by the local-build switch.
-    static func replaceApp(with app: URL) throws {
-        let target = Bundle.main.bundlePath
+    /// A downloaded app still there and still signed right (checked off the main thread: a deep
+    /// signature check reads the whole bundle).
+    nonisolated static func stillSound(_ app: URL) async -> Bool {
+        await Task.detached(priority: .userInitiated) {
+            FileManager.default.fileExists(atPath: app.path) && signedLikeMe(app)
+        }.value
+    }
+
+    /// Copies `app` next to the running one as `<target>.new` and checks the copy. Seconds of disk
+    /// and signature work, so it runs off the main thread. Returns the staged path.
+    nonisolated static func stage(_ app: URL, target: String) throws -> String {
         let staged = target + ".new"
-        let backup = target + ".previous"
         let parent = (target as NSString).deletingLastPathComponent
         guard FileManager.default.isWritableFile(atPath: parent) else { throw UpdateError.unpack }
-
         // Copy before quitting: a slow disk must not leave the app installed halfway.
         try? FileManager.default.removeItem(atPath: staged)
         let copy = Process()
@@ -351,6 +377,23 @@ final class GitHubUpdater: ObservableObject {
             try? FileManager.default.removeItem(atPath: staged)
             throw UpdateError.signature
         }
+        return staged
+    }
+
+    /// Quits, then (in a small shell step) replaces this app with the new one and opens it.
+    /// The new bundle is copied next to the old one first; the old one is kept until the move back
+    /// would still be possible, so a failed copy never leaves a Mac without Cooldown.
+    /// Replaces the running app with `app` and opens it. Also used by the local-build switch.
+    static func replaceApp(with app: URL) async throws {
+        let target = Bundle.main.bundlePath
+        let backup = target + ".previous"
+        // The copy and its check off the main thread, so the app does not freeze meanwhile.
+        let staged = try await Task.detached(priority: .userInitiated) { try stage(app, target: target) }.value
+        // That took a while: the guard may have paused the apps, or phone commands may wait.
+        if RouteGuard.shared.holding || PhoneLink.shared.commandsWaiting {
+            try? FileManager.default.removeItem(atPath: staged)
+            throw UpdateError.postponed
+        }
 
         let pid = ProcessInfo.processInfo.processIdentifier
         UserDefaults.standard.set(current, forKey: "updatedFrom")
@@ -365,7 +408,13 @@ final class GitHubUpdater: ObservableObject {
         pid="$4"
         while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
         rm -rf "$backup"
-        if ! mv "$target" "$backup"; then exit 1; fi
+        # The old app could not be moved aside: it is still in place, so it is opened again and the
+        # staged copy removed (it would otherwise be left next to it for good).
+        if ! mv "$target" "$backup"; then
+          rm -rf "$staged"
+          open "$target"
+          exit 1
+        fi
         if mv "$staged" "$target"; then
           rm -rf "$backup"
           open "$target"

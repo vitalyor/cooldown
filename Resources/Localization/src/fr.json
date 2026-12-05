@@ -1598,5 +1598,7 @@
  "Фильтр трафика не отвечает": "Le filtre de trafic ne répond pas",
  "Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите.": "Ce que le filtre ferait de chaque connexion est noté dans le journal de Cooldown (Réglages → Diagnostic). La désactivation agit tout de suite ; l’extension reste installée jusqu’à ce que vous la supprimiez.",
  "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "La réponse partira vers Codex quand il aura fini son tour : « %@ ».",
- "Codex отвечает не так, как раньше — возможно, он обновился. Попробую снова через несколько минут.": "Codex répond autrement qu’avant — il a peut-être été mis à jour. Je réessaierai dans quelques minutes."
+ "Codex отвечает не так, как раньше — возможно, он обновился. Попробую снова через несколько минут.": "Codex répond autrement qu’avant — il a peut-être été mis à jour. Je réessaierai dans quelques minutes.",
+ "Cooldown %@ не прошла проверку": "Cooldown %@ n’a pas passé la vérification",
+ "Загруженный файл не совпал с контрольной суммой или подписью. Сама Cooldown больше не будет его загружать; версию можно скачать со страницы релиза.": "Le fichier téléchargé ne correspondait pas à sa somme de contrôle ou à sa signature. Cooldown ne le téléchargera plus de lui-même ; cette version est disponible sur la page de la release."
 }
