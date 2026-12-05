@@ -1595,5 +1595,7 @@
  "Фильтр трафика (наблюдение)": "Filtro de tráfego (observação)",
  "Фильтр трафика не отвечает": "O filtro de tráfego não responde",
  "Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите.": "O que o filtro faria com cada conexão fica no registro do Cooldown (Ajustes → Diagnóstico). Desativar vale na hora; a extensão continua instalada até você removê-la.",
- "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "A resposta irá para o Codex quando ele terminar o turno: “%@”."
+ "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "A resposta irá para o Codex quando ele terminar o turno: “%@”.",
+ "Cooldown %@ не прошла проверку": "Cooldown %@ não passou na verificação",
+ "Загруженный файл не совпал с контрольной суммой или подписью. Сама Cooldown больше не будет его загружать; версию можно скачать со страницы релиза.": "O arquivo baixado não correspondeu à soma de verificação ou à assinatura. O Cooldown não vai baixá-lo de novo sozinho; você pode obter esta versão na página do lançamento."
 }

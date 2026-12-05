@@ -42,21 +42,24 @@ enum UpdateWatch {
     /// Quits, swaps the app for the new build (the same way build.sh --install does) and opens it.
     static func install() {
         guard let source else { return }
-        guard GitHubUpdater.signedLikeMe(source) else {
-            ToastController.shared.show(ToastCatalog.failure(L("Новая сборка не установлена"),
-                L("Новая версия подписана не тем же сертификатом — не устанавливаю.")))
-            return
-        }
         // A restart would let the apps the guard paused go for a moment.
         guard !RouteGuard.shared.holding else {
             ToastController.shared.show(ToastCatalog.failure(L("Обновление отложено"),
                 L("Обновлю, когда защита VPN отпустит приложения и команды с телефона выполнятся.")))
             return
         }
-        do {
-            try GitHubUpdater.replaceApp(with: source)
-        } catch {
-            ToastController.shared.show(ToastCatalog.failure(L("Новая сборка не установлена"), error.localizedDescription))
+        // The signature check and the copy take seconds: not on the main thread.
+        Task {
+            guard await GitHubUpdater.stillSound(source) else {
+                ToastController.shared.show(ToastCatalog.failure(L("Новая сборка не установлена"),
+                    L("Новая версия подписана не тем же сертификатом — не устанавливаю.")))
+                return
+            }
+            do {
+                try await GitHubUpdater.replaceApp(with: source)
+            } catch {
+                ToastController.shared.show(ToastCatalog.failure(L("Новая сборка не установлена"), error.localizedDescription))
+            }
         }
     }
 }
