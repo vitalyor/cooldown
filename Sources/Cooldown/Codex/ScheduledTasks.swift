@@ -27,6 +27,11 @@ final class ScheduledRunner: ObservableObject {
 
     @Published private(set) var tasks: [ScheduledTask] = []
     private var processes: [UUID: Process] = [:]
+    /// The list as last read from or written to disk: what this copy changed is told apart from
+    /// what another Cooldown copy wrote meanwhile.
+    private var stored: [ScheduledTask] = []
+    /// Held while a task started here runs: another Cooldown copy then starts none.
+    private var runLock: Int32 = -1
     /// The `codex exec` processes running now (the VPN guard pauses them with the route).
     var runningPids: [pid_t] { processes.values.filter(\.isRunning).map(\.processIdentifier) }
     private let url: URL
@@ -44,10 +49,13 @@ final class ScheduledRunner: ObservableObject {
             try? FileManager.default.moveItem(at: url, to: url.appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970))"))
         }
         if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([ScheduledTask].self, from: data) {
-            // A run interrupted by quitting Cooldown is not resumed silently.
+            // A run interrupted by quitting Cooldown is not resumed silently; one another copy
+            // is running right now is left alone.
+            let elsewhere = Self.runningElsewhere(url)
+            stored = saved
             tasks = saved.map { task in
                 var task = task
-                if task.state == .running { task.state = .failed; task.result = L("Cooldown был закрыт во время выполнения.") }
+                if task.state == .running && !elsewhere { task.state = .failed; task.result = L("Cooldown был закрыт во время выполнения.") }
                 return task
             }
         }
@@ -87,13 +95,18 @@ final class ScheduledRunner: ObservableObject {
     }
 
     private func start(_ index: Int) {
+        var task = tasks[index]
+        let id = task.id
         guard let binary = CodexPaths.binary(override: Settings.codexPath) else {
-            fail(index, L("Не найдена программа codex."))
+            fail(id, L("Не найдена программа codex."))
             return
         }
-        var task = tasks[index]
         guard FileManager.default.fileExists(atPath: task.folder) else {
-            fail(index, L("Папка %@ не найдена.", "\(task.folder)"))
+            fail(id, L("Папка %@ не найдена.", "\(task.folder)"))
+            return
+        }
+        guard runLock < 0, let lock = Self.lock(url, "scheduled.run.lock", wait: false) else {
+            AgentActivity.trace("scheduled tasks: another Cooldown copy is running a task")
             return
         }
         let last = logs.appendingPathComponent("scheduled-\(task.id.uuidString)-answer.txt")
@@ -114,7 +127,6 @@ final class ScheduledRunner: ObservableObject {
             process.standardError = handle
         }
         process.standardInput = FileHandle.nullDevice
-        let id = task.id
         process.terminationHandler = { [weak self] finished in
             let status = finished.terminationStatus
             Task { @MainActor in self?.finished(id, status: status, answer: last) }
@@ -125,13 +137,19 @@ final class ScheduledRunner: ObservableObject {
             task.started = Date()
             var starting = tasks
             starting[index] = task
-            try commit(starting)
+            // Another copy may have run, cancelled or removed it since this one read the list.
+            guard try commit(starting, unless: { disk in disk.first { $0.id == id }?.state != .waiting }) else {
+                Self.unlock(lock)
+                return
+            }
             try process.run()
         } catch {
-            fail(index, L("Не удалось запустить codex: %@", "\(error.localizedDescription)"))
+            Self.unlock(lock)
+            fail(id, L("Не удалось запустить codex: %@", "\(error.localizedDescription)"))
             return
         }
         processes[id] = process
+        runLock = lock
         let detail = L("Лимит Codex восстановился, задача запущена в папке %@.", "\(Stats.projectName(task.folder))")
         Notifier.shared.post(id: "scheduled-start-\(id)", title: L("Запланированная задача запущена"), body: "«\(task.title)». \(detail)",
                              toast: ToastContent(key: "scheduled-\(id)", kind: .reset, provider: .codex,
@@ -140,14 +158,19 @@ final class ScheduledRunner: ObservableObject {
 
     private func finished(_ id: UUID, status: Int32, answer: URL) {
         processes[id] = nil
+        if runLock >= 0 {
+            Self.unlock(runLock)
+            runLock = -1
+        }
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         guard tasks[index].state == .running else { save(); return }
         let text = (try? String(contentsOf: answer, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         tasks[index].finished = Date()
         tasks[index].state = status == 0 ? .done : .failed
         tasks[index].result = text.isEmpty ? (status == 0 ? L("Готово.") : L("Codex завершился с ошибкой (код %@). Подробности в журнале.", "\(status)")) : String(text.prefix(400))
-        save()
+        // Taken before saving: the merge with the stored list may reorder `tasks`.
         let task = tasks[index]
+        save()
         let body = String((task.result ?? "").replacingOccurrences(of: "\n", with: " ").prefix(200))
         Notifier.shared.post(id: "scheduled-done-\(id)", title: task.state == .done ? L("Запланированная задача выполнена") : L("Запланированная задача не удалась"),
                              body: "«\(task.title)»: \(body)",
@@ -157,28 +180,87 @@ final class ScheduledRunner: ObservableObject {
         tick(limits: AppModel.shared.codex.snapshot)
     }
 
-    private func fail(_ index: Int, _ reason: String) {
+    private func fail(_ id: UUID, _ reason: String) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         tasks[index].state = .failed
         tasks[index].result = reason
         tasks[index].finished = Date()
+        let title = tasks[index].title
         save()
-        Notifier.shared.post(id: "scheduled-fail-\(tasks[index].id)", title: L("Запланированная задача не запущена"), body: reason,
-                             toast: ToastCatalog.failure(L("Не запущено: «%@»", "\(tasks[index].title)"), reason, provider: .codex))
+        Notifier.shared.post(id: "scheduled-fail-\(id)", title: L("Запланированная задача не запущена"), body: reason,
+                             toast: ToastCatalog.failure(L("Не запущено: «%@»", "\(title)"), reason, provider: .codex))
     }
 
     func logURL(_ task: ScheduledTask) -> URL { logs.appendingPathComponent("scheduled-\(task.id.uuidString).log") }
 
     private func save() {
-        do { try Self.persist(tasks, to: url) }
+        do { try commit(tasks) }
         catch {
             AgentActivity.trace("scheduled tasks: save failed: \(error.localizedDescription)")
             ToastController.shared.show(ToastCatalog.failure(L("Не удалось"), L("Не сохранилось: %@", error.localizedDescription)))
         }
     }
 
-    private func commit(_ updated: [ScheduledTask]) throws {
-        try Self.persist(updated, to: url)
-        tasks = updated
+    /// Writes `updated` merged with what another Cooldown copy wrote since this one last read the
+    /// file, all under a lock. Writes nothing and returns false when `unless` refuses the stored list.
+    @discardableResult
+    private func commit(_ updated: [ScheduledTask], unless refused: ([ScheduledTask]) -> Bool = { _ in false }) throws -> Bool {
+        let fd = Self.lock(url, "scheduled.lock", wait: true)
+        defer { fd.map(Self.unlock) }
+        let disk = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([ScheduledTask].self, from: $0) } ?? stored
+        if refused(disk) {
+            tasks = Self.savedTasks(Self.merge(disk: disk, base: stored, mine: tasks))
+            stored = disk
+            return false
+        }
+        let merged = Self.savedTasks(Self.merge(disk: disk, base: stored, mine: updated))
+        try Self.persist(merged, to: url)
+        stored = merged
+        tasks = merged
+        return true
+    }
+
+    /// The stored list with this copy's own changes (from `base` to `mine`) applied: added, changed
+    /// and removed tasks. Tasks this copy did not touch stay as the file has them.
+    nonisolated static func merge(disk: [ScheduledTask], base: [ScheduledTask], mine: [ScheduledTask]) -> [ScheduledTask] {
+        let before = Dictionary(base.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let kept = Set(mine.map(\.id))
+        var result = disk.filter { before[$0.id] == nil || kept.contains($0.id) }
+        for task in mine.reversed() where before[task.id] != task {
+            if let index = result.firstIndex(where: { $0.id == task.id }) {
+                result[index] = task
+            } else if before[task.id] == nil {
+                result.insert(task, at: 0)
+            }
+        }
+        return result
+    }
+
+    private static func lock(_ url: URL, _ name: String, wait: Bool) -> Int32? {
+        let path = url.deletingLastPathComponent().appendingPathComponent(name).path
+        let fd = Darwin.open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { return nil }
+        guard flock(fd, wait ? LOCK_EX : LOCK_EX | LOCK_NB) == 0 else {
+            Darwin.close(fd)
+            return nil
+        }
+        return fd
+    }
+
+    private static func unlock(_ fd: Int32) {
+        flock(fd, LOCK_UN)
+        Darwin.close(fd)
+    }
+
+    /// Whether another Cooldown copy holds the run lock (is running a task right now).
+    private static func runningElsewhere(_ url: URL) -> Bool {
+        let path = url.deletingLastPathComponent().appendingPathComponent("scheduled.run.lock").path
+        let fd = Darwin.open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { return errno == EWOULDBLOCK }
+        flock(fd, LOCK_UN)
+        return false
     }
 
     static func persist(_ tasks: [ScheduledTask], to url: URL) throws {
