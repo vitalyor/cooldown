@@ -15,8 +15,18 @@ enum Pricing {
         ("claude-sonnet-5", Rate(input: 2.0, cached: 0.20, output: 10.0)),
     ]
 
+    /// Looked up once per model name: a history scan asks for every bucket, and there are a few
+    /// models against tens of thousands of buckets. Locked: asked from background work too.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var known: [String: Rate?] = [:]
+
     static func rate(for model: String) -> Rate? {
-        rates.filter { model.hasPrefix($0.0) }.max { $0.0.count < $1.0.count }?.1
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = known[model] { return cached }
+        let rate = rates.filter { model.hasPrefix($0.0) }.max { $0.0.count < $1.0.count }?.1
+        known[model] = rate
+        return rate
     }
 
     /// Dollars for the buckets in range, and whether some models had no known price.
