@@ -263,10 +263,8 @@ enum Entry {
             RenderMode.run(arguments: arguments)
             return
         }
-        // One Cooldown at a time: a second copy (opened again, or from another folder) steps aside.
-        if let me = Bundle.main.bundleIdentifier,
-           NSRunningApplication.runningApplications(withBundleIdentifier: me).contains(where: { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }),
-           !arguments.contains("--snapshot"), !arguments.contains("--showcase") {
+        // One Cooldown at a time (pictures run beside the real one on purpose).
+        if !arguments.contains("--snapshot"), !arguments.contains("--showcase"), !SingleInstance.claim() {
             exit(0)
         }
         let app = NSApplication.shared
@@ -279,6 +277,7 @@ enum Entry {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: StatusController?
+    private var openRequests: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Pictures (`--snapshot`, `--showcase`): a second copy next to the real one, on demo data.
@@ -296,6 +295,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Notifier.shared.setup()
         MainActor.assumeIsolated {
+            // Opened again while running: the second copy asks this one to show its window.
+            openRequests = DistributedNotificationCenter.default().addObserver(forName: SingleInstance.openPanel, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { StatusController.shared?.open() }
+            }
             AppModel.shared.start()
             Presence.shared.start()
             PhoneLink.shared.start()
@@ -379,6 +382,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+}
+
+/// One Cooldown at a time. A second copy that is newer (an update put in place while the old one
+/// still runs, a newer build opened) takes over: the old one is asked to quit. Otherwise the
+/// running one is asked to open its window, and the second copy steps aside — not silently gone.
+@MainActor
+enum SingleInstance {
+    static var openPanel: Notification.Name { Notification.Name((Bundle.main.bundleIdentifier ?? "Cooldown") + ".openPanel") }
+
+    /// Whether this copy should go on running.
+    static func claim() -> Bool {
+        guard let me = Bundle.main.bundleIdentifier else { return true }
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: me)
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+        guard !others.isEmpty else { return true }
+        guard others.allSatisfy(isOlder) else {
+            askToOpen()
+            return false
+        }
+        for other in others { other.terminate() }
+        // It quits as it normally does (lets paused apps go, saves). One that will not quit is
+        // never killed: this copy steps aside instead.
+        let deadline = Date().addingTimeInterval(15)
+        while Date() < deadline, others.contains(where: { !$0.isTerminated }) { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+        guard others.allSatisfy(\.isTerminated) else {
+            askToOpen()
+            return false
+        }
+        AgentActivity.trace("start: an older copy was running and was asked to quit")
+        return true
+    }
+
+    private static func askToOpen() {
+        DistributedNotificationCenter.default().postNotificationName(openPanel, object: nil, userInfo: nil, deliverImmediately: true)
+    }
+
+    /// Runs an older version than this copy: by its bundle's version, or, for the same bundle
+    /// replaced on disk while it ran (Homebrew, an update), by a binary changed since it started.
+    private static func isOlder(_ other: NSRunningApplication) -> Bool {
+        guard let url = other.bundleURL else { return false }
+        if url.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL {
+            guard let launched = other.launchDate, let binary = other.executableURL,
+                  let modified = (try? FileManager.default.attributesOfItem(atPath: binary.path))?[.modificationDate] as? Date else { return false }
+            return modified > launched
+        }
+        guard let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist")) else { return false }
+        let theirs = info["CooldownVersion"] as? String ?? info["CFBundleShortVersionString"] as? String ?? "0"
+        return GitHubUpdater.isNewer(GitHubUpdater.current, than: theirs)
+    }
 }
 
 /// `Cooldown --render --out file.png [--provider codex|claude] [--tab limits|stats|tasks]
