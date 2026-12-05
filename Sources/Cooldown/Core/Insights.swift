@@ -5,16 +5,20 @@ import Foundation
 /// short look back at the week. Each is said once (per window, per project, per week).
 @MainActor
 enum Insights {
-    private static var said: Set<String> {
-        get { Set(UserDefaults.standard.stringArray(forKey: "insightsSaid") ?? []) }
-        set { UserDefaults.standard.set(Array(newValue.suffix(200)), forKey: "insightsSaid") }
+    /// The keys already said, oldest first: an ordered list, so trimming it lets go of the oldest
+    /// (a set has no order, and trimming it dropped keys at random, saying some things again).
+    nonisolated static let saidLimit = 200
+
+    /// `keys` with `key` added at the end and trimmed to the limit, or nil if it was said before.
+    nonisolated static func remembering(_ key: String, in keys: [String]) -> [String]? {
+        guard !keys.contains(key) else { return nil }
+        return Array((keys + [key]).suffix(saidLimit))
     }
 
     private static func once(_ key: String) -> Bool {
-        var keys = said
-        guard !keys.contains(key) else { return false }
-        keys.insert(key)
-        said = keys
+        let keys = UserDefaults.standard.stringArray(forKey: "insightsSaid") ?? []
+        guard let updated = remembering(key, in: keys) else { return false }
+        UserDefaults.standard.set(updated, forKey: "insightsSaid")
         return true
     }
 
