@@ -181,28 +181,32 @@ private struct HeroRings: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The week's ring (or its line in the legend) under the pointer: the big number shows the week.
     @State private var weekFocused = false
+    @AppStorage(SettingsKey.limitsShowUsed) private var showUsed = false
 
     var body: some View {
+        // Colours go by what is left; the numbers and the rings by what Settings chose to show.
         let session = snapshot.session?.remaining(at: now)
         let weekly = snapshot.weekly?.remaining(at: now)
+        let sessionShown = session.map { LimitShown.value(remaining: $0, used: showUsed) }
+        let weeklyShown = weekly.map { LimitShown.value(remaining: $0, used: showUsed) }
         let showWeek = weekly != nil && (weekFocused || session == nil)
-        let main = (showWeek ? weekly : session) ?? 0
+        let main = (showWeek ? weeklyShown : sessionShown) ?? 0
         let sessionColor = Theme.level(remaining: session ?? 100, tint: tint)
         let weeklyColor = Theme.level(remaining: weekly ?? 100, tint: Theme.mint)
         let fill = render ? 1 : shown
 
         HStack(spacing: 20) {
             ZStack {
-                Ring(fraction: (session ?? 0) / 100 * fill, color: sessionColor, width: 15)
+                Ring(fraction: (sessionShown ?? 0) / 100 * fill, color: sessionColor, width: 15)
                     .frame(width: 148, height: 148)
                     .opacity(weekFocused && session != nil ? 0.45 : 1)
-                Ring(fraction: (weekly ?? 0) / 100 * fill, color: weeklyColor, width: 10)
+                Ring(fraction: (weeklyShown ?? 0) / 100 * fill, color: weeklyColor, width: 10)
                     .frame(width: 108, height: 108)
                 VStack(spacing: 0) {
                     Text(Format.percent(main))
                         .font(Theme.number(32))
                         .contentTransition(.numericText(value: main))
-                    Text(showWeek ? L("неделя") : L("осталось"))
+                    Text(showWeek ? L("неделя") : LimitShown.word(used: showUsed))
                         .font(.caption)
                         .foregroundStyle(showWeek && session != nil ? weeklyColor : .secondary)
                         .contentTransition(.opacity)
@@ -220,10 +224,12 @@ private struct HeroRings: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 if let window = snapshot.session {
-                    Legend(color: sessionColor, title: L("5 часов"), value: window.remaining(at: now), window: window, now: now)
+                    Legend(color: sessionColor, title: L("5 часов"), value: LimitShown.value(remaining: window.remaining(at: now), used: showUsed),
+                           window: window, now: now)
                 }
                 if let window = snapshot.weekly {
-                    Legend(color: weeklyColor, title: L("Неделя"), value: window.remaining(at: now), window: window, now: now)
+                    Legend(color: weeklyColor, title: L("Неделя"), value: LimitShown.value(remaining: window.remaining(at: now), used: showUsed),
+                           window: window, now: now)
                         .contentShape(Rectangle())
                         .onHover { setWeekFocus($0) }
                     if snapshot.session == nil {
@@ -308,18 +314,22 @@ private struct ExtraWindows: View {
     let windows: [LimitWindow]
     let tint: Color
     let now: Date
+    @AppStorage(SettingsKey.limitsShowUsed) private var showUsed = false
 
     var body: some View {
         Well(padding: 12) {
             ForEach(Array(windows.enumerated()), id: \.offset) { _, window in
                 let remaining = window.remaining(at: now)
+                let shown = LimitShown.value(remaining: remaining, used: showUsed)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
                         Text(window.label ?? L("Неделя")).font(.callout)
                         Spacer()
-                        Text(L("осталось %@", "\(Format.percent(remaining))")).font(.callout).monospacedDigit()
+                        Text(showUsed ? L("использовано %@", "\(Format.percent(shown))") : L("осталось %@", "\(Format.percent(shown))"))
+                            .font(.callout).monospacedDigit()
                     }
-                    Bar(value: 100 - remaining, color: Theme.level(remaining: remaining, tint: Theme.mint))
+                    // The bar is as long as the number says.
+                    Bar(value: shown, color: Theme.level(remaining: remaining, tint: Theme.mint))
                 }
             }
         }
@@ -335,10 +345,12 @@ struct Bar: View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.08))
-                if let projected, projected > value {
-                    Capsule().fill(color.opacity(0.25)).frame(width: geometry.size.width * min(100, projected) / 100)
+                // The pale stretch is what the forecast says will go before the reset: past the
+                // spent share, or the end of the share left (whichever way limits are shown).
+                if let projected, projected != value {
+                    Capsule().fill(color.opacity(0.25)).frame(width: geometry.size.width * min(100, max(projected, value)) / 100)
                 }
-                Capsule().fill(color).frame(width: max(4, geometry.size.width * min(100, value) / 100))
+                Capsule().fill(color).frame(width: max(4, geometry.size.width * min(100, min(projected ?? value, value)) / 100))
             }
         }
         .frame(height: 6)
@@ -388,6 +400,7 @@ private struct WeeklyForecast: View {
     let samples: [LimitSample]
     let usual: [LimitSample]
     let now: Date
+    @AppStorage(SettingsKey.limitsShowUsed) private var showUsed = false
 
     var body: some View {
         let forecast = Forecaster.make(window: window, samples: samples, now: now)
@@ -404,7 +417,10 @@ private struct WeeklyForecast: View {
                 Spacer()
                 Text(line(forecast)).font(.caption).foregroundStyle(.secondary)
             }
-            Bar(value: window.usedPercent, color: Theme.level(remaining: window.remainingPercent, tint: Theme.mint), projected: projected)
+            // Projected is the share spent by the reset; shown as left, it is what will be left then.
+            Bar(value: LimitShown.value(remaining: window.remainingPercent, used: showUsed),
+                color: Theme.level(remaining: window.remainingPercent, tint: Theme.mint),
+                projected: projected.map { LimitShown.value(remaining: 100 - $0, used: showUsed) })
             if let advice = pace() {
                 Label(advice, systemImage: "calendar")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -448,7 +464,10 @@ private struct WeeklyForecast: View {
         switch forecast.outcome {
         case .exhausted: return L("исчерпана")
         case .idle: return L("сейчас не расходуется")
-        case .lasts(let value): return L("к сбросу около %@", "\(Format.percent(value))")
+        case .lasts(let value):
+            // The forecast is of what will be spent; shown as left, it says what will be left.
+            return showUsed ? L("к сбросу около %@", "\(Format.percent(value))")
+                            : L("к сбросу останется около %@", "\(Format.percent(100 - min(100, value)))")
         case .runsOut(let at): return L("закончится %@", "\(Format.time(at, now: now))")
         }
     }

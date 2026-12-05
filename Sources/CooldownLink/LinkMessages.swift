@@ -49,8 +49,11 @@ public struct LinkMac: Codable, Equatable, Sendable {
     public var version: String
     public var locked: Bool
     public var language: String
-    public init(name: String, version: String, locked: Bool, language: String) {
-        self.name = name; self.version = version; self.locked = locked; self.language = language
+    /// Limits shown as the share spent rather than the share left, as chosen on the Mac.
+    /// Optional: older phones ignore it, and nil (an older Mac) means "left", as before.
+    public var showUsed: Bool?
+    public init(name: String, version: String, locked: Bool, language: String, showUsed: Bool? = nil) {
+        self.name = name; self.version = version; self.locked = locked; self.language = language; self.showUsed = showUsed
     }
 }
 

@@ -96,7 +96,7 @@ extension PhoneLink {
         cards = cards.filter { ($0.value.card.expires ?? .distantFuture) > now }
         let open = cards.values.map(\.card).sorted { $0.created > $1.created }
         let mac = LinkMac(name: Host.current().localizedName ?? "Mac", version: GitHubUpdater.current,
-                          locked: ToastController.screenLocked, language: AppLanguage.code)
+                          locked: ToastController.screenLocked, language: AppLanguage.code, showUsed: Settings.limitsShowUsed)
         // At the Mac for a while: nothing for the Lock Screen (it comes back when you leave). Sent as
         // "no Live Activity", so a phone whose one was missed by the end push closes it too.
         var live = atMacLongEnough ? nil : liveState(limits: limits, agents: agents, watches: watches, cards: open)

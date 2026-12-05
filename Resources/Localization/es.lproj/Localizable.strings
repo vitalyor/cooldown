@@ -83,6 +83,7 @@
 "%@: задача ждёт проверки" = "%@: la tarea necesita un vistazo";
 "%@: задача ждёт сброса" = "%@: la tarea espera el restablecimiento";
 "%@: задача продолжена" = "%@: tarea reanudada";
+"%@: использовано %@" = "%@: usado %@";
 "%@: лимит восстановился, продолжение отправлено." = "%@: el límite se ha restablecido, se envió la reanudación.";
 "%@: лимит кончится около %@" = "%@: el límite se acabará hacia las %@";
 "%@: маршрут идёт через %@ — мимо VPN." = "%@: la ruta pasa por %@, evitando la VPN.";
@@ -104,6 +105,7 @@
 ", сегодня уже %@ — стоит притормозить" = ", hoy ya %@: conviene frenar un poco";
 ", хватит до сброса в %@" = ", alcanza hasta el restablecimiento a las %@";
 ". По подписке вы платите только её цену." = ". Con suscripción solo pagas su precio.";
+". Сейчас использовано: Codex %@, Claude %@." = ". Usado ahora: Codex %@, Claude %@.";
 ". Сейчас: Codex %@, Claude %@." = ". Ahora: Codex %@, Claude %@.";
 "1. Системные настройки → Основные → Объекты входа и расширения → Сетевые расширения: включите Cooldown. 2. Когда macOS спросит, разрешить ли Cooldown фильтровать сетевой трафик, нажмите «Разрешить»." = "1. Ajustes del Sistema → General → Ítems de inicio y extensiones → Extensiones de red: activa Cooldown. 2. Cuando macOS pregunte si Cooldown puede filtrar el contenido de red, pulsa «Permitir».";
 "24 часа" = "24 horas";
@@ -796,6 +798,7 @@
 "Неделя, Fable" = "Semana, Fable";
 "Неделя, Opus" = "Semana, Opus";
 "Неделя, Sonnet" = "Semana, Sonnet";
+"Неделя: использовано %@%%" = "Semana: usado el %@%%";
 "Неделя: осталось %@%%" = "Semana: queda el %@%%";
 "Незнакомое состояние последней задачи." = "Estado desconocido de la última tarea.";
 "Неизвестно, дошло ли продолжение. Проверьте диалог — сам я туда больше не отправлю." = "No se sabe si la reanudación llegó. Revisa la conversación: no volveré a enviar nada allí por mi cuenta.";
@@ -1125,6 +1128,7 @@
 "Проект съедает много недели" = "Un proyecto consume mucho de la semana";
 "Проекты" = "Proyectos";
 "Пройдите первую настройку Claude Code: выберите тему, войдите в аккаунт и, если спросит, разрешите работать в этой папке. Когда появится поле ввода, наберите /exit." = "Completa la configuración inicial de Claude Code: elige un tema, inicia sesión y, si te lo pide, permite que trabaje en esta carpeta. Cuando aparezca el campo de entrada, escribe /exit.";
+"Проценты" = "Porcentajes";
 "Проценты рядом с линиями" = "Porcentajes junto a las líneas";
 "Прошлое продолжение не подтвердилось. Откройте диалог и проверьте его — автоматически туда ничего не отправится, пока вы сами не продолжите работу." = "La reanudación anterior no se confirmó. Abre la conversación y revísala: no se enviará nada allí automáticamente hasta que tú mismo continúes el trabajo.";
 "Пульт Cooldown в кармане" = "El mando de Cooldown en tu bolsillo";
@@ -1210,6 +1214,8 @@
 "Сканировать QR-код" = "Escanear código QR";
 "Скачивать и ставить" = "Descargar e instalar";
 "Скачиваю и устанавливаю, это займёт пару минут…" = "Descargando e instalando, tardará un par de minutos…";
+"Сколько использовано" = "Cuánto se ha usado";
+"Сколько осталось" = "Cuánto queda";
 "Сколько стоит задача" = "Cuánto cuesta una tarea";
 "Скопировано" = "Copiado";
 "Скопировать" = "Copiar";
@@ -1262,6 +1268,7 @@
 "Сходите за водой — к возвращению сброс станет ближе." = "Ve a por agua: al volver, el reinicio estará más cerca.";
 "Таблица по дням" = "Tabla por días";
 "Так выглядит завершённая задача." = "Así se ve una tarea terminada.";
+"Так значок выглядит сейчас. Длина линии — сколько использовано в выбранном окне." = "Así se ve el icono ahora. La longitud de cada línea indica cuánto se ha usado en la ventana elegida.";
 "Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне." = "Así se ve el icono ahora. La longitud de cada línea indica cuánto queda en la ventana elegida.";
 "Так приходит «готово», когда агент закончил, а вас нет у Mac. Live Activity при этом закрывается." = "Así llega «terminado» cuando un agente acaba mientras no estás en el Mac. La actividad en vivo se cierra a la vez.";
 "Также остановлены: %@." = "También se detuvieron: %@.";
@@ -1437,8 +1444,11 @@
 "значок проценты линии свечение активность" = "icono porcentajes líneas brillo actividad barra de menús";
 "и ещё %@" = "y %@ más";
 "из боковой панели" = "de la barra lateral";
+"использовано" = "usado";
+"использовано %@" = "usado %@";
 "исчерпана" = "agotada";
 "к сбросу около %@" = "alrededor de %@ al restablecimiento";
+"к сбросу останется около %@" = "quedará alrededor de %@ al restablecimiento";
 "карточки баннеры звуки лимит сброс задачи запросы разрешения итоги проекты" = "tarjetas avisos sonidos límite restablecimiento tareas solicitudes permisos resumen proyectos";
 "лимита" = "del límite";
 "лицензия mit благодарности выйти" = "licencia mit agradecimientos salir";

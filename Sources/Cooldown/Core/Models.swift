@@ -58,6 +58,20 @@ struct LimitWindow: Codable, Equatable {
     func remaining(at now: Date) -> Double { isExpired(at: now) ? 100 : remainingPercent }
 }
 
+/// How a limit is shown: the share left (the default) or the share spent. The one place that
+/// turns "left" into the shown number and its word, so menu bar, panel and texts can't drift.
+/// Only for display: warnings, colours and thresholds always work on what is left.
+enum LimitShown {
+    /// The number to show for a window with `remaining` percent left.
+    static func value(remaining: Double, used: Bool = Settings.limitsShowUsed) -> Double {
+        let left = max(0, min(100, remaining))
+        return used ? 100 - left : left
+    }
+
+    /// The word beside the number: "осталось" or "использовано".
+    static func word(used: Bool = Settings.limitsShowUsed) -> String { used ? L("использовано") : L("осталось") }
+}
+
 struct LimitSnapshot: Codable, Equatable {
     var provider: ProviderID
     var plan: String?

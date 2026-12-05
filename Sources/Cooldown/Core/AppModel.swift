@@ -897,8 +897,10 @@ final class AppModel: ObservableObject {
         }
         let shown = ProviderID.shown
         let chosen = Settings.menuProviders.filter(shown.contains)
+        let used = Settings.limitsShowUsed
         return (chosen.isEmpty ? Array(shown.prefix(2)) : chosen).map { provider in
             var drawn = line(provider)
+            drawn.used = used
             // Stopped by the VPN guard: the line turns red until the route is right again.
             if !RouteGuard.allows(provider) { drawn.color = .systemRed }
             return drawn
@@ -928,6 +930,11 @@ final class AppModel: ObservableObject {
     /// Called by AgentActivity whenever a session starts, waits or ends.
     func activityChanged() {
         updateMenuImage(animated: false)
+        updateMenuTooltip()
+    }
+
+    /// The tooltip alone: also after the way limits are shown changes in Settings.
+    func updateMenuTooltip() {
         var lines: [String] = []
         for provider in ProviderID.allCases {
             let activity = AgentActivity.shared
@@ -942,7 +949,9 @@ final class AppModel: ObservableObject {
             let snapshot = store.snapshot
             let window = Settings.menuWindow == "weekly" ? snapshot?.weekly : snapshot?.session
             guard let window, !window.isExpired(at: now) else { continue }
-            var line = L("%@: осталось %@", "\(store.id.displayName)", "\(Format.percent(window.remainingPercent))")
+            let value = Format.percent(LimitShown.value(remaining: window.remainingPercent))
+            var line = Settings.limitsShowUsed ? L("%@: использовано %@", "\(store.id.displayName)", "\(value)")
+                                               : L("%@: осталось %@", "\(store.id.displayName)", "\(value)")
             switch Forecaster.make(window: window, samples: store.samples, now: now).outcome {
             case .runsOut(let at): line += L(", при таком темпе хватит до %@", "\(Format.clock(at))")
             case .lasts: line += L(", хватит до сброса в %@", "\(Format.clock(window.resetsAt))")

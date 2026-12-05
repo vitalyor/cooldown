@@ -34,6 +34,20 @@ final class LinkTests: XCTestCase {
         XCTAssertThrowsError(try phone.open(relayed(frame, from: "mac")))
     }
 
+    /// How limits are shown is optional both ways: an older Mac's state still reads (nil means
+    /// "left"), and a newer one's carries the choice.
+    func testShowUsedCompatible() throws {
+        let old = #"{"limits":[],"agents":[],"watches":[],"cards":[],"at":1800000000,"mac":{"name":"Mac","version":"1","locked":false,"language":"ru"}}"#
+        let decoded = try LinkJSON.decoder.decode(LinkState.self, from: Data(old.utf8))
+        XCTAssertNil(decoded.mac.showUsed)
+        let state = LinkState(limits: [], agents: [], watches: [], cards: [],
+                              mac: LinkMac(name: "Mac", version: "1", locked: false, language: "ru", showUsed: true),
+                              at: Date(timeIntervalSince1970: 1_800_000_000))
+        let data = try LinkJSON.encoder.encode(state)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains(#""showUsed":true"#))
+        XCTAssertEqual(try LinkJSON.decoder.decode(LinkState.self, from: data), state)
+    }
+
     func testBoxBoundToEnvelope() throws {
         let (mac, phone) = pair()
         var frame = try mac.envelope(.command(LinkCommand(op: .refresh)), to: "phone")

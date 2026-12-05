@@ -62,6 +62,12 @@ struct MenuLine: Equatable {
     var activity: Activity = .idle
     /// A chosen task waits for this agent's limit: the bar becomes the time left until it goes on.
     var countdown: Date? = nil
+    /// Show the share spent instead of the share left (number and bar; the colour stays on what is left).
+    var used = false
+
+    /// The number and the bar's length, as chosen in Settings.
+    var shown: Double? { remaining.map { LimitShown.value(remaining: $0, used: used) } }
+    var number: String { shown.map { "\(Int($0.rounded()))%" } ?? "—" }
 
     /// "1:23" under ten hours, "12h" above; nothing once the moment has passed.
     func countdownText(now: Date = Date()) -> String? {
@@ -210,7 +216,7 @@ enum GaugeIcon {
         let single = lines.count == 1
         let height: CGFloat = 18
         let numberFont = NSFont.monospacedDigitSystemFont(ofSize: single ? 12 : 9, weight: .semibold)
-        let numbers = lines.map { line in line.remaining.map { "\(Int($0.rounded()))%" } ?? "—" }
+        let numbers = lines.map(\.number)
         func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: numberFont]).width) }
         let markSize = numberFont.capHeight
         let glyphSize: CGFloat = single ? 15 : 9.5
@@ -241,7 +247,7 @@ enum GaugeIcon {
         let single = lines.count == 1
         let height: CGFloat = 18
         let numberFont = NSFont.monospacedDigitSystemFont(ofSize: single ? 12 : 9, weight: .semibold)
-        let numbers = lines.map { line in line.remaining.map { "\(Int($0.rounded()))%" } ?? "—" }
+        let numbers = lines.map(\.number)
         func width(_ text: String, _ font: NSFont) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
         let markSize = numberFont.capHeight      // marks are as tall as the digits
         let glyphSize: CGFloat = single ? 15 : 9.5
@@ -305,9 +311,10 @@ enum GaugeIcon {
                 let track = NSRect(x: barX, y: center - thickness / 2, width: barWidth, height: thickness)
                 NSColor.labelColor.withAlphaComponent(0.22).setFill()
                 NSBezierPath(roundedRect: track, xRadius: thickness / 2, yRadius: thickness / 2).fill()
-                if let remaining = line.remaining, remaining > 0.5 {
+                if let remaining = line.remaining, let shown = line.shown, shown > 0.5 {
                     var fill = track
-                    fill.size.width = max(thickness, barWidth * CGFloat(min(100, remaining) / 100))
+                    fill.size.width = max(thickness, barWidth * CGFloat(min(100, shown) / 100))
+                    // Coloured by what is left either way: a bar full of spent limit is red.
                     levelColor(remaining).setFill()
                     NSBezierPath(roundedRect: fill, xRadius: thickness / 2, yRadius: thickness / 2).fill()
                 }

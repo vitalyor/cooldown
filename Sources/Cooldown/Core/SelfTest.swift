@@ -23,6 +23,20 @@ enum SelfTest {
             expect(AppModel.menuRemaining(nil, weekly: false, now) == nil, "menu: no data stays blank")
             expect(AppModel.menuRemaining(snap, weekly: false, now.addingTimeInterval(4 * 3600)) == nil, "menu: hours-old numbers give way to a dash")
         }
+        // Limits shown as left (the default) or as spent: one helper for number and word.
+        do {
+            expect(LimitShown.value(remaining: 30, used: false) == 30 && LimitShown.value(remaining: 30, used: true) == 70,
+                   "shown: 30% left is 70% used")
+            expect(LimitShown.value(remaining: 130, used: true) == 0 && LimitShown.value(remaining: -5, used: true) == 100,
+                   "shown: kept within 0…100")
+            expect(LimitShown.word(used: false) == L("осталось") && LimitShown.word(used: true) == L("использовано"),
+                   "shown: the word follows")
+            var line = MenuLine(remaining: 30, color: .systemBlue, mark: .prompt)
+            expect(line.number == "30%" && line.shown == 30, "menu: the number shows what is left by default")
+            line.used = true
+            expect(line.number == "70%" && line.shown == 70, "menu: the number shows what is spent when chosen")
+            expect(MenuLine(remaining: nil, color: .systemBlue, mark: .prompt, used: true).number == "—", "menu: no data stays a dash when spent is shown")
+        }
         // Versions: betas sit between releases, a stable one is past its betas.
         do {
             let newer = GitHubUpdater.isNewer
@@ -640,6 +654,16 @@ enum SelfTest {
                    "state: trimmed to one box, the newest cards kept")
             let small = LinkState(limits: [], agents: [], watches: [], cards: Array(cards.prefix(2)), mac: mac)
             expect(PhoneLink.fitted(small).state == small, "state: a small one is left as it is")
+        }
+        // Phone link: how limits are shown travels with the Mac's details, and old states still read.
+        do {
+            let old = #"{"limits":[],"agents":[],"watches":[],"cards":[],"at":1800000000,"mac":{"name":"Mac","version":"1","locked":false,"language":"ru"}}"# // l10n:skip
+            let decoded = try? LinkJSON.decoder.decode(LinkState.self, from: Data(old.utf8))
+            expect(decoded != nil && decoded?.mac.showUsed == nil, "state: an older Mac's state reads, showing what is left")
+            let mac = LinkMac(name: "Mac", version: "1", locked: false, language: "ru", showUsed: true)
+            let state = LinkState(limits: [], agents: [], watches: [], cards: [], mac: mac, at: Date(timeIntervalSince1970: 1_800_000_000))
+            let back = (try? LinkJSON.encoder.encode(state)).flatMap { try? LinkJSON.decoder.decode(LinkState.self, from: $0) }
+            expect(back?.mac.showUsed == true && back == state, "state: showing what is spent goes to the phone")
         }
         // Phone link: a phone clock far ahead is reported, not silently dropped; a few minutes are fine.
         do {

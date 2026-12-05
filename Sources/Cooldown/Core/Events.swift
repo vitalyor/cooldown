@@ -92,9 +92,12 @@ enum MorningSummary {
         if count(.resumed) > 0 { parts.append(L("продолжено: %@", "\(count(.resumed))")) }
         if count(.reset) > 0 { parts.append(L("сбросов лимита: %@", "\(count(.reset))")) }
         if count(.attention) > 0 { parts.append(L("ждут вашего решения: %@", "\(count(.attention))")) }
-        let codex = AppModel.shared.codex.snapshot?.session.map { Format.percent($0.remaining(at: Date())) } ?? "—"
-        let claude = AppModel.shared.claude.snapshot?.session.map { Format.percent($0.remaining(at: Date())) } ?? "—"
-        let body = (parts.isEmpty ? L("%@ событий", "\(events.count)") : parts.joined(separator: ", ")) + L(". Сейчас: Codex %@, Claude %@.", "\(codex)", "\(claude)")
+        let codex = AppModel.shared.codex.snapshot?.session.map { Format.percent(LimitShown.value(remaining: $0.remaining(at: Date()))) } ?? "—"
+        let claude = AppModel.shared.claude.snapshot?.session.map { Format.percent(LimitShown.value(remaining: $0.remaining(at: Date()))) } ?? "—"
+        // The plain "Now" line has always meant what is left; spent shares get their own word.
+        let now = Settings.limitsShowUsed ? L(". Сейчас использовано: Codex %@, Claude %@.", "\(codex)", "\(claude)")
+                                          : L(". Сейчас: Codex %@, Claude %@.", "\(codex)", "\(claude)")
+        let body = (parts.isEmpty ? L("%@ событий", "\(events.count)") : parts.joined(separator: ", ")) + now
         ToastController.shared.show(ToastContent(key: "morning", kind: .info, provider: nil, title: L("Пока вас не было"),
                                                  body: body, actions: [.openFeed], life: .sticky))
     }

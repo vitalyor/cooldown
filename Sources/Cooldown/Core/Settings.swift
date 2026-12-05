@@ -9,6 +9,7 @@ enum SettingsKey {
     static let showPercent = "showPercent"
     static let menuSource = "menuSource"
     static let menuWindow = "menuWindow"
+    static let limitsShowUsed = "limitsShowUsed"
     static let notifyThresholds = "notifyThresholds"
     static let notifyReset = "notifyReset"
     static let notifyTasks = "notifyTasks"
@@ -120,6 +121,9 @@ enum Settings {
     }
     /// "session" (5 hours) or "weekly" for the line/number in the menu bar.
     static var menuWindow: String { defaults.string(forKey: SettingsKey.menuWindow) ?? "session" }
+    /// Limits shown as the share spent instead of the share left (only the display; warnings,
+    /// colours and thresholds always work on what is left). Off by default, as before.
+    static var limitsShowUsed: Bool { bool(SettingsKey.limitsShowUsed, false) }
     static var notifyThresholds: Bool { bool(SettingsKey.notifyThresholds, true) }
     static var notifyReset: Bool { bool(SettingsKey.notifyReset, true) }
     static var notifyTasks: Bool { bool(SettingsKey.notifyTasks, true) }

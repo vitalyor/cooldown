@@ -1601,5 +1601,15 @@
  "Codex отвечает не так, как раньше — возможно, он обновился. Попробую снова через несколько минут.": "Codex responde de forma distinta a antes; puede que se haya actualizado. Lo intentaré de nuevo en unos minutos.",
  "Cooldown %@ не прошла проверку": "Cooldown %@ no superó la verificación",
  "Загруженный файл не совпал с контрольной суммой или подписью. Сама Cooldown больше не будет его загружать; версию можно скачать со страницы релиза.": "El archivo descargado no coincidía con su suma de comprobación o su firma. Cooldown no volverá a descargarlo por su cuenta; puedes obtener esta versión en la página de la versión.",
- "Часы iPhone спешат на %@ мин относительно Mac, поэтому команда не выполнена. Включите на iPhone «Настройки → Основные → Дата и время → Автоматически».": "El reloj del iPhone va %@ min adelantado respecto al Mac, así que la orden no se ejecutó. En el iPhone, activa Ajustes → General → Fecha y hora → Ajuste automático."
+ "Часы iPhone спешат на %@ мин относительно Mac, поэтому команда не выполнена. Включите на iPhone «Настройки → Основные → Дата и время → Автоматически».": "El reloj del iPhone va %@ min adelantado respecto al Mac, así que la orden no se ejecutó. En el iPhone, activa Ajustes → General → Fecha y hora → Ajuste automático.",
+ "Проценты": "Porcentajes",
+ "Сколько осталось": "Cuánto queda",
+ "Сколько использовано": "Cuánto se ha usado",
+ "Так значок выглядит сейчас. Длина линии — сколько использовано в выбранном окне.": "Así se ve el icono ahora. La longitud de cada línea indica cuánto se ha usado en la ventana elegida.",
+ "использовано": "usado",
+ "использовано %@": "usado %@",
+ "%@: использовано %@": "%@: usado %@",
+ ". Сейчас использовано: Codex %@, Claude %@.": ". Usado ahora: Codex %@, Claude %@.",
+ "к сбросу останется около %@": "quedará alrededor de %@ al restablecimiento",
+ "Неделя: использовано %@%%": "Semana: usado el %@%%"
 }

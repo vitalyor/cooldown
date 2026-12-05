@@ -440,6 +440,7 @@ private struct MenuBarPane: View {
     @AppStorage(SettingsKey.showPercent) private var showPercent = true
     @AppStorage(SettingsKey.menuSource) private var menuSource = "lowest"
     @AppStorage(SettingsKey.menuWindow) private var menuWindow = "session"
+    @AppStorage(SettingsKey.limitsShowUsed) private var limitsShowUsed = false
     @AppStorage(SettingsKey.showActivity) private var showActivity = true
     @State private var image: NSImage?
 
@@ -478,7 +479,8 @@ private struct MenuBarPane: View {
             }
             .padding(.vertical, 10)
         } footer: {
-            Footnote(text: L("Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне."))
+            Footnote(text: limitsShowUsed ? L("Так значок выглядит сейчас. Длина линии — сколько использовано в выбранном окне.")
+                                          : L("Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне."))
         }
         Section {
             ForEach(ProviderID.shown) { provider in
@@ -494,6 +496,10 @@ private struct MenuBarPane: View {
                 Text(L("5 часов")).tag("session")
                 Text(L("Неделя")).tag("weekly")
             }
+            Picker(L("Проценты"), selection: $limitsShowUsed) {
+                Text(L("Сколько осталось")).tag(false)
+                Text(L("Сколько использовано")).tag(true)
+            }
             OptionToggle(title: L("Показывать, когда агент работает"),
                          detail: L("По линии работающего агента пробегает мягкий свет; оранжевая точка — агент ждёт вашего решения."),
                          isOn: $showActivity)
@@ -501,6 +507,13 @@ private struct MenuBarPane: View {
         .onChange(of: showPercent) { _, _ in model.updateMenuImage(animated: false) }
         .onChange(of: menuSource) { _, _ in model.updateMenuImage(animated: true) }
         .onChange(of: menuWindow) { _, _ in model.updateMenuImage(animated: true) }
+        .onChange(of: limitsShowUsed) { _, _ in
+            // The panel follows by itself (its views read the same key); the menu bar, its
+            // tooltip and the phone are told.
+            model.updateMenuImage(animated: true)
+            model.updateMenuTooltip()
+            PhoneLink.shared.scheduleState()
+        }
         .onChange(of: showActivity) { _, _ in model.activityChanged() }
         .onAppear { image = model.menuImage }
         .onReceive(model.menuImageChanges.throttle(for: .milliseconds(200), scheduler: RunLoop.main, latest: true)) { image = $0 }
