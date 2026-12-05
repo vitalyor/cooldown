@@ -58,6 +58,9 @@ final class ClaudeDesktopWatcher {
     }
 
     private var prompts: [String: Prompt] = [:]
+    /// Prompts answered from a card, and when: a look begun before that still shows them and
+    /// must not bring the card back.
+    private var answered: [String: (prompt: Prompt, at: Date)] = [:]
 
     func start() {
         timer?.invalidate()
@@ -87,14 +90,16 @@ final class ClaudeDesktopWatcher {
         let pid = app.processIdentifier
         let writingKeys = Set(writing.keys)
         // While Claude writes, a fuller look every 9 s catches a permission prompt (it pauses
-        // the answer); while one waits, every look, so an answer given in the app clears it.
-        let full = tick % 20 == 0 || !prompts.isEmpty || (!writing.isEmpty && tick % 3 == 0)
+        // the answer). While one waits, the cheap looks re-read just that prompt, so an answer
+        // given in the app clears it; the whole window every 15 s.
+        let full = tick % 20 == 0 || (prompts.isEmpty ? !writing.isEmpty && tick % 3 == 0 : tick % 5 == 0)
         let cache = self.cache
+        let began = Date()
         Task.detached(priority: .utility) {
             let looks = Self.read(pid: pid, cache: cache, writing: writingKeys, full: full)
             await MainActor.run {
                 ClaudeDesktopWatcher.shared.reading = false
-                ClaudeDesktopWatcher.shared.apply(looks)
+                ClaudeDesktopWatcher.shared.apply(looks, began: began)
             }
         }
     }
@@ -102,10 +107,18 @@ final class ClaudeDesktopWatcher {
     private var reading = false
     private let cache = WindowCache()
 
-    /// Elements found in the last full walk of each window: its page and its message box.
+    /// Elements found in the last full walk of each window: a chat's page, message box and waiting
+    /// prompt; for a window without a chat, its page's address and when it was walked.
     final class WindowCache: @unchecked Sendable {
+        struct Entry {
+            var page: AXUIElement?
+            var composer: AXUIElement?
+            var prompt: AXUIElement?
+            var url: String?
+            var walked = Date()
+        }
         let lock = NSLock()
-        var entries: [CFHashCode: (page: AXUIElement, composer: AXUIElement)] = [:]
+        var entries: [CFHashCode: Entry] = [:]
     }
 
     nonisolated private static func read(pid: pid_t, cache: WindowCache, writing: Set<String>, full: Bool) -> [Look] {
@@ -121,26 +134,43 @@ final class ClaudeDesktopWatcher {
             cache.lock.lock()
             let known = cache.entries[id]
             cache.lock.unlock()
-            if !full, let known, let chat = ClaudeSender.chat(of: known.page) {
-                let busy = containsStop(known.composer)
-                // An answer that just ended: read the whole window once for its first words.
-                if busy || !writing.contains(key(chat)) {
-                    looks.append(Look(chat: chat, busy: busy, answer: nil))
-                    continue
+            if let known, let page = known.page, let composer = known.composer {
+                if !full, let chat = ClaudeSender.chat(of: page) {
+                    // A waiting prompt is re-read on its own: a few hundred elements, not the window.
+                    let prompt = known.prompt.flatMap { Self.prompt(in: $0)?.prompt }
+                    let busy = containsStop(composer) || prompt != nil
+                    // An answer that just ended: read the whole window once for its first words.
+                    if busy || !writing.contains(key(chat)) {
+                        looks.append(Look(chat: chat, busy: busy, answer: nil, prompt: prompt))
+                        continue
+                    }
                 }
+            } else if let known, Date().timeIntervalSince(known.walked) < 60, url(of: known.page) == known.url {
+                // No chat there last time (settings, a new chat, Code): walked again once a minute
+                // or when its page moves, not on every look.
+                continue
             }
-            guard let walked = look(at: window) else { continue }
-            if let page = walked.page, let composer = walked.composer {
-                cache.lock.lock()
-                cache.entries[id] = (page, composer)
-                cache.lock.unlock()
+            let walked = look(at: window)
+            var entry = WindowCache.Entry(page: walked.page, composer: walked.composer, prompt: walked.promptContainer)
+            if walked.look == nil {
+                entry = WindowCache.Entry(page: walked.anyPage, url: url(of: walked.anyPage))
+            } else if walked.page == nil || walked.composer == nil {
+                entry = WindowCache.Entry(walked: .distantPast)   // a chat without its parts: walked whole each time
             }
-            looks.append(walked.look)
+            cache.lock.lock()
+            cache.entries[id] = entry
+            cache.lock.unlock()
+            if let look = walked.look { looks.append(look) }
         }
         cache.lock.lock()
         cache.entries = cache.entries.filter { seen.contains($0.key) }
         cache.lock.unlock()
         return looks
+    }
+
+    nonisolated private static func url(of page: AXUIElement?) -> String? {
+        guard let page, let value = ClaudeSender.value(page, kAXURLAttribute) else { return nil }
+        return (value as? URL)?.absoluteString ?? value as? String
     }
 
     /// The stop button lives in the message box: a few dozen elements instead of the window.
@@ -156,7 +186,7 @@ final class ClaudeDesktopWatcher {
         return false
     }
 
-    private func apply(_ looks: [Look]) {
+    private func apply(_ looks: [Look], began: Date) {
         var seen: [String: Look] = [:]
         for look in looks {
             seen[Self.key(look.chat)] = look
@@ -205,7 +235,7 @@ final class ClaudeDesktopWatcher {
         }
         activity.replace(.claude, source: .window, with: Set(writing.keys))
         firstLook = false
-        updatePrompts(seen)
+        updatePrompts(seen, began: began)
     }
 
     /// The answer has ended. Its words are read again a moment later, once the app has drawn
@@ -235,8 +265,11 @@ final class ClaudeDesktopWatcher {
         }
     }
 
-    private func updatePrompts(_ seen: [String: Look]) {
+    private func updatePrompts(_ seen: [String: Look], began: Date) {
+        answered = answered.filter { Date().timeIntervalSince($0.value.at) < 60 }
         for (key, look) in seen {
+            // Pressed from a card while this look was under way: it saw the prompt still there.
+            if let done = answered[key], look.prompt == done.prompt, began < done.at { continue }
             let old = prompts[key]
             guard old != look.prompt else { continue }
             if let old { RequestCenter.shared.resolved(Self.promptKey(key, old)) }
@@ -265,6 +298,12 @@ final class ClaudeDesktopWatcher {
                     throw ResumeError.refused(L("Claude не принял нажатие. Ответьте на запрос в чате."))
                 case .done:
                     AgentActivity.trace("claude desktop prompt in \(chat.id): pressed «\(label)», prompt gone")
+                    // Forgotten at once: the very same prompt asked again gets its own card.
+                    await MainActor.run {
+                        let watcher = ClaudeDesktopWatcher.shared
+                        if watcher.prompts[key] == prompt { watcher.prompts[key] = nil }
+                        watcher.answered[key] = (prompt, Date())
+                    }
                 }
             }
         }
@@ -286,11 +325,21 @@ final class ClaudeDesktopWatcher {
 
     /// One window, walked whole: its chat, whether an answer is being written, the latest
     /// answer's first words, and the page and message box for the cheap looks that follow.
-    nonisolated private static func look(at window: AXUIElement) -> (look: Look, page: AXUIElement?, composer: AXUIElement?)? {
+    struct Walk {
+        var look: Look?
+        var page: AXUIElement?
+        var composer: AXUIElement?
+        var promptContainer: AXUIElement?
+        /// The first page area, chat or not: its address tells when a chatless window changed.
+        var anyPage: AXUIElement?
+    }
+
+    nonisolated private static func look(at window: AXUIElement) -> Walk {
         var stack = [window]
         var visited = 0
         var chat: ClaudeChat?
         var page: AXUIElement?
+        var anyPage: AXUIElement?
         var input: AXUIElement?
         var busy = false
         var answer: String?
@@ -303,6 +352,7 @@ final class ClaudeDesktopWatcher {
             // One request for the three things needed from each element.
             let values = ClaudeSender.values(element, [kAXRoleAttribute, kAXDescriptionAttribute, kAXChildrenAttribute, kAXTitleAttribute, kAXValueAttribute])
             let role = values[0] as? String
+            if role == "AXWebArea", anyPage == nil { anyPage = element }
             if role == "AXWebArea", chat == nil, let found = ClaudeSender.chat(of: element) {
                 chat = found
                 page = element
@@ -337,14 +387,15 @@ final class ClaudeDesktopWatcher {
             }
             stack.append(contentsOf: ((values[2] as? [AXUIElement]) ?? []).reversed())
         }
-        guard let chat else { return nil }
+        guard let chat else { return Walk(anyPage: anyPage) }
         // The message box: a few levels above the text field, holding the send/stop buttons.
         var composer = input
         for _ in 0..<4 {
             guard let current = composer, let parent = ClaudeSender.element(ClaudeSender.value(current, kAXParentAttribute)) else { break }
             composer = parent
         }
-        let prompt = Self.prompt(from: promptButtons)
+        let found = Self.promptAndContainer(from: promptButtons)
+        let prompt = found?.prompt
         if debug {
             let logs = Settings.appSupport.appendingPathComponent("logs", isDirectory: true)
             try? FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -352,12 +403,36 @@ final class ClaudeDesktopWatcher {
                 .write(to: logs.appendingPathComponent("claude-window-buttons.txt"), atomically: true, encoding: .utf8)
         }
         // A prompt pauses the answer: the turn is not over while it waits.
-        return (Look(chat: chat, busy: busy || prompt != nil, answer: answer, prompt: prompt), page, composer)
+        return Walk(look: Look(chat: chat, busy: busy || prompt != nil, answer: answer, prompt: prompt),
+                    page: page, composer: composer, promptContainer: found?.container, anyPage: anyPage)
+    }
+
+    /// A prompt seen before, read again from its own container only.
+    nonisolated private static func prompt(in container: AXUIElement) -> (prompt: Prompt, container: AXUIElement)? {
+        var buttons: [(label: String, parent: AXUIElement?)] = []
+        var stack = [container]
+        var visited = 0
+        while let element = stack.popLast(), visited < 300 {
+            visited += 1
+            let values = ClaudeSender.values(element, [kAXRoleAttribute, kAXDescriptionAttribute, kAXTitleAttribute, kAXChildrenAttribute])
+            if values[0] as? String == "AXButton",
+               let label = [values[1] as? String, values[2] as? String].compactMap({ $0 }).first(where: { !$0.isEmpty }),
+               permissionRole(label) != nil {
+                buttons.append((label, ClaudeSender.element(ClaudeSender.value(element, kAXParentAttribute))))
+            }
+            stack.append(contentsOf: ((values[3] as? [AXUIElement]) ?? []).reversed())
+        }
+        return promptAndContainer(from: buttons)
     }
 
     /// Two or more permission buttons side by side make a prompt; its words are the texts
     /// around them (a couple of levels up).
     nonisolated private static func prompt(from buttons: [(label: String, parent: AXUIElement?)]) -> Prompt? {
+        promptAndContainer(from: buttons)?.prompt
+    }
+
+    /// The prompt and the element holding its words and buttons (re-read alone on the cheap looks).
+    nonisolated private static func promptAndContainer(from buttons: [(label: String, parent: AXUIElement?)]) -> (prompt: Prompt, container: AXUIElement)? {
         var groups: [CFHashCode: (parent: AXUIElement, labels: [String])] = [:]
         for button in buttons {
             guard let parent = button.parent else { continue }
@@ -403,7 +478,7 @@ final class ClaudeDesktopWatcher {
         }
         // The tool's input can be long (a whole prompt): a card needs its start only.
         texts = texts.map { $0.count > 240 ? String($0.prefix(240)) + "…" : $0 }
-        return Prompt(text: texts.joined(separator: "\n"), buttons: group.labels)
+        return (Prompt(text: texts.joined(separator: "\n"), buttons: group.labels), container)
     }
 
     /// "Claude хочет использовать X из Y" / "Claude wants to use X from Y" and the like.
