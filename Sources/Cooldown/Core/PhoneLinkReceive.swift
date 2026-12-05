@@ -70,7 +70,8 @@ extension PhoneLink {
         case .resolve:
             // Closed on the phone: closed here too.
             if let key = box.key {
-                cards.removeValue(forKey: key)
+                // Through resolve: other phones and the notifications are told too.
+                resolve(key, by: phone)
                 ToastController.shared.dismiss(key: key)
             }
         default:

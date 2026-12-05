@@ -607,6 +607,9 @@ final class HookEventReader {
     private var codexThreads: [String: String] = [:]      // transcript path → conversation id
     /// Claude Code session → its name and, for a Code tab session, its Desktop id ("local_…").
     private var claudeTitles: [String: (title: String, desktop: String?)] = [:]
+    /// Background tasks a Claude Code session's "finished" was already held for, by session: one
+    /// that never ends by itself (a dev server) holds one turn, not every turn after it.
+    private var heldFor: [String: Set<String>] = [:]
     private var claudeTitlesRead = Date.distantPast
     /// Whether events came recently, per agent: then hooks are the live source.
     private(set) var lastEvent: [AgentHooks.Agent: Date] = [:]
@@ -692,23 +695,28 @@ final class HookEventReader {
         guard let path, let handle = FileHandle(forReadingAtPath: path) else { return [] }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
-        // ponytail: the last 8 MB only; a launch further back is not looked for.
-        try? handle.seek(toOffset: size > 8 << 20 ? size - (8 << 20) : 0)
+        // ponytail: the last 2 MB only (read on every Stop, on the main thread); a launch further back
+        // is not looked for, and the turn is then announced as before.
+        try? handle.seek(toOffset: size > 2 << 20 ? size - (2 << 20) : 0)
         guard let data = try? handle.readToEnd() else { return [] }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var running: [String: Date] = [:]
         var done = Set<String>()
-        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
-            guard line.contains("backgroundTaskId") || line.contains("async_launched") || line.contains("task-notification")
-                    || line.contains("\"task_id\""),
-                  let object = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+        let markers = ["backgroundTaskId", "async_launched", "task-notification", "\"task_id\""].map { Data($0.utf8) }
+        for line in data.split(separator: 0x0A) {
+            // Only the few lines that can matter are decoded.
+            guard markers.contains(where: { line.range(of: $0) != nil }),
+                  let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
                   object["isSidechain"] as? Bool != true else { continue }
             if object["type"] as? String == "user", let result = object["toolUseResult"] as? [String: Any] {
                 let at = (object["timestamp"] as? String).flatMap { iso.date(from: $0) } ?? now
                 if let id = result["backgroundTaskId"] as? String { running[id] = at }
                 if result["status"] as? String == "async_launched", let id = result["agentId"] as? String { running[id] = at }
                 if let id = result["task_id"] as? String, (result["message"] as? String)?.hasPrefix("Successfully stopped") == true { done.insert(id) }
+                // The model read the task's end itself (its output tool): no notice follows then.
+                if let task = result["task"] as? [String: Any], let id = task["task_id"] as? String,
+                   let status = task["status"] as? String, !["running", "pending"].contains(status) { done.insert(id) }
             }
             // "It ended": the session's next message, or one queued for its next turn.
             let content = (object["message"] as? [String: Any])?["content"]
@@ -748,18 +756,24 @@ final class HookEventReader {
             guard !ownWake else { return }
             cache.prompted(session)
             activity.started(.claude, key: session, title: info.title, source: .hook, at: time)
+            activity.noteTranscript(.claude, key: session, path: p["transcript_path"] as? String)
         case "Stop":
             cache.stopped(session, title: info.title, transcript: p["transcript_path"] as? String, at: time)
             guard !ownWake else { return }
             // The turn handed work to the background (a shell command, an agent): the session wakes
             // when that reports back, and the end of that turn is the real one. Shown at work till then.
-            let running = Self.backgroundRunning(p["transcript_path"] as? String, now: time)
-            if !running.isEmpty {
-                AgentActivity.trace("claude \(session): \(running.count) background task(s) still running, no «finished» yet")
+            // A turn the limit stopped is told as such at once, background work or not.
+            let message = p["last_assistant_message"] as? String ?? ""
+            let running = AgentActivity.looksLikeLimit(message) ? [] : Self.backgroundRunning(p["transcript_path"] as? String, now: time)
+            let new = Set(running).subtracting(heldFor[session] ?? [])
+            if !new.isEmpty {
+                heldFor[session, default: []].formUnion(new)
+                AgentActivity.trace("claude \(session): \(new.count) background task(s) still running, no «finished» yet")
                 activity.started(.claude, key: session, title: info.title, source: .hook, at: time)
+                activity.noteTranscript(.claude, key: session, path: p["transcript_path"] as? String)
                 return
             }
-            activity.finished(.claude, key: session, title: info.title, message: p["last_assistant_message"] as? String ?? "",
+            activity.finished(.claude, key: session, title: info.title, message: message,
                               duration: nil, source: .hook, opener: opener, at: time,
                               project: p["cwd"] as? String, model: Self.lastModel(p["transcript_path"] as? String))
         case "StopFailure":
@@ -769,12 +783,16 @@ final class HookEventReader {
             activity.failed(.claude, key: session, title: info.title, reason: reason, opener: opener)
         case "SessionEnd":
             cache.ended(session)
+            heldFor[session] = nil
             activity.ended(.claude, key: session)
         case "Notification":
             let type = p["notification_type"] as? String ?? ""
             guard ["permission_prompt", "elicitation_dialog"].contains(type) else { return }
             let message = (p["message"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? L("Нужно ваше разрешение.")
-            activity.waiting(.claude, key: session, title: info.title, reason: message, opener: opener)
+            // Cooldown already holds this question as a card with its answers (ClaudeAsks): no second one.
+            activity.waiting(.claude, key: session, title: info.title, reason: message, opener: opener,
+                             announce: !RequestCenter.shared.hasPending(prefix: "claude-code|"))
+            activity.noteTranscript(.claude, key: session, path: p["transcript_path"] as? String)
         default:
             break
         }

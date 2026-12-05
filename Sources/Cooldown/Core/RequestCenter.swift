@@ -183,7 +183,12 @@ final class RequestCenter: ObservableObject {
     private func reveal(_ key: String, force: Bool = false) {
         guard let entry = pending[key], force || Settings.notifyAttention else { return }
         let request = entry.request
-        if !force && ToastController.isFront(request.appBundleIDs) { return }
+        if !force && ToastController.isFront(request.appBundleIDs) {
+            // Its app in front shows it; the phone gets it still, for a person who walked away
+            // (it pushes only when they are). The Mac card waits for the app to be left.
+            PhoneLink.shared.forward(content(request))
+            return
+        }
         shown.insert(key)
         let content = self.content(request)
         if ToastController.shared.canShow && !QuietHours.active {

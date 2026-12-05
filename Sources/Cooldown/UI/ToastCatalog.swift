@@ -96,7 +96,9 @@ enum ToastCatalog {
         } ?? L("Снова можно работать после сброса лимита.")
         // A reset further away than a five-hour window can be: the week is spent.
         let weekly = reset.map { $0.timeIntervalSinceNow > 5.5 * 3600 } ?? false
-        let next = provider == .claude ? L("После сброса придёт карточка «Продолжить».")
+        let chat: Bool
+        switch opener { case .claudeChat, .claudeApp: chat = true; default: chat = false }
+        let next = provider == .claude ? (chat ? L("После сброса придёт карточка «Продолжить».") : "")
                                        : (AppModel.shared.watches.contains(where: \.enabled) ? L("Отслеживаемые задачи Cooldown продолжит сам.") : "")
         return ToastContent(key: "out-\(provider.rawValue)", kind: .warning, provider: provider,
                             title: L("%@ упёрся в лимит", "\(provider.displayName)"),

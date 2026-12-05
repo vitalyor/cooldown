@@ -131,6 +131,7 @@ final class AgentActivity: ObservableObject {
             sessions[id]?.state = .working
             sessions[id]?.reason = nil
             sessions[id]?.updated = now
+            ToastController.shared.dismiss(key: "wait-\(id)")
             changed()
             return
         }
@@ -142,6 +143,15 @@ final class AgentActivity: ObservableObject {
     private var pulse: [String: Date] = [:]
 
     private func lastSign(_ id: String, _ session: Session) -> Date { max(session.updated, pulse[id] ?? .distantPast) }
+
+    /// Claude Code transcripts by session id: hooks say when a turn starts and ends, not that it is
+    /// still going, so a growing transcript is the sign of life (a long turn, a question answered).
+    private var transcripts: [String: String] = [:]
+
+    func noteTranscript(_ provider: ProviderID, key: String, path: String?) {
+        guard let path, !path.isEmpty else { return }
+        transcripts["\(provider.rawValue):\(key)"] = path
+    }
 
     /// Codex asks for permission for every command that needs it — also when "approve for me"
     /// is on and its own reviewer answers in seconds. So the card waits: if within 20 seconds
@@ -213,6 +223,7 @@ final class AgentActivity: ObservableObject {
                   project: String? = nil, model: String? = nil) {
         let id = "\(provider.rawValue):\(key)"
         let session = sessions.removeValue(forKey: id)
+        ToastController.shared.dismiss(key: "wait-\(id)")
         changed()
         if provider == .claude {
             // The answer has used some of the limit: read it again shortly (the server counts it in a moment).
@@ -332,8 +343,9 @@ final class AgentActivity: ObservableObject {
         if provider == .claude, ClaudeSender.pendingChat == nil {
             switch opener {
             case .claudeChat(let chat): ClaudeSender.rememberChatForReset(chat)
-            case .claudeApp, .claudeCode: ClaudeSender.rememberChatForReset()
-            case .codexThread, .none: break
+            case .claudeApp: ClaudeSender.rememberChatForReset()
+            // A Code tab session is not a chat "Продолжить" can type into; no other chat stands in for it.
+            case .claudeCode, .codexThread, .none: break
             }
         }
         let content = ToastCatalog.limitStopped(provider, name: name, reset: reset, opener: opener)
@@ -390,6 +402,7 @@ final class AgentActivity: ObservableObject {
     func failed(_ provider: ProviderID, key: String, title: String, reason: String, opener: Opener) {
         let id = "\(provider.rawValue):\(key)"
         let session = sessions.removeValue(forKey: id)
+        ToastController.shared.dismiss(key: "wait-\(id)")
         changed()
         Self.trace("failed \(provider.rawValue) \(key) \(reason)")
         let name = !title.isEmpty ? title : (session?.title ?? provider.displayName)
@@ -410,6 +423,7 @@ final class AgentActivity: ObservableObject {
 
     /// Interrupted, closed or gone: no card, just no longer busy.
     func ended(_ provider: ProviderID, key: String) {
+        ToastController.shared.dismiss(key: "wait-\(provider.rawValue):\(key)")
         if sessions["\(provider.rawValue):\(key)"] != nil { Self.trace("end \(provider.rawValue) \(key)") }
         if sessions.removeValue(forKey: "\(provider.rawValue):\(key)") != nil { changed() }
     }
@@ -426,6 +440,13 @@ final class AgentActivity: ObservableObject {
 
     private func dropStale() {
         let now = Date()
+        for (id, session) in sessions {
+            guard let path = transcripts[id],
+                  let written = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
+                  written > lastSign(id, session) else { continue }
+            touch(session.provider, key: session.key)
+        }
+        transcripts = transcripts.filter { sessions[$0.key] != nil }
         let before = sessions
         // Hooks and files tell when a turn ends; if that word never came (crash, closed app),
         // forget the session after a long silence instead of showing it busy forever.

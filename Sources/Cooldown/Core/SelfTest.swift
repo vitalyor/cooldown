@@ -406,6 +406,12 @@ enum SelfTest {
             expect(running([shell, agent, shellDone]) == ["a1"], "background: the shell command reported, the agent did not")
             expect(running([shell, agent, shellDone, agentDone]).isEmpty, "background: all reported, the turn is over")
             expect(running([shell, agent, shellDone, agentStopped]).isEmpty, "background: a stopped task counts as over")
+            let agentRead = #"{"type":"user","toolUseResult":{"retrieval_status":"success","task":{"task_id":"a1","status":"completed"}}}"# // l10n:skip
+            let agentStillRunning = #"{"type":"user","toolUseResult":{"task":{"task_id":"a1","status":"running"}}}"# // l10n:skip
+            expect(running([shell, agent, shellDone, agentRead]).isEmpty, "background: a task whose end the model read itself is over")
+            expect(running([shell, agent, shellDone, agentStillRunning]) == ["a1"], "background: a task read while still running is not over")
+            let sidechain = #"{"type":"user","isSidechain":true,"timestamp":"\#(at)","toolUseResult":{"backgroundTaskId":"b9"}}"# // l10n:skip
+            expect(running([sidechain]).isEmpty, "background: a subagent's own background work does not hold the main turn")
             try? FileManager.default.removeItem(at: file)
         }
         // A card's open button and a click on its system notification lead to the very chat.

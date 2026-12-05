@@ -65,9 +65,21 @@ final class TrafficFilter: NSObject, ObservableObject {
         return found.flatMap(Bundle.init(url:))
     }
 
-    private var machName: String? {
-        (bundle?.object(forInfoDictionaryKey: "NetworkExtension") as? [String: Any])?["NEMachServiceName"] as? String
+    /// The link's name in the extension inside this app; the running extension may still be an
+    /// older one (its replacement not done, or put off to a restart), under its own name: the
+    /// build number after the base name, or the base name alone before 1.4.8-beta.11.
+    private var machNames: [String] {
+        guard let current = (bundle?.object(forInfoDictionaryKey: "NetworkExtension") as? [String: Any])?["NEMachServiceName"] as? String else { return [] }
+        let build = (bundle?.object(forInfoDictionaryKey: "CFBundleVersion") as? String).map { "." + $0 } ?? ""
+        let base = build.isEmpty || !current.hasSuffix(build) ? current : String(current.dropLast(build.count))
+        return [current] + (Self.replacedBuild.map { [base + "." + $0] } ?? []) + (base == current ? [] : [base])
     }
+    /// Tried in turn while the link fails.
+    private var nameIndex = 0
+    private var linkAnswered = false
+    private var machName: String? { machNames.isEmpty ? nil : machNames[nameIndex % machNames.count] }
+    /// The build of the extension macOS was asked to replace (it runs until the replacement is done).
+    nonisolated(unsafe) static var replacedBuild: String?
 
     // MARK: On and off
 
@@ -263,11 +275,17 @@ final class TrafficFilter: NSObject, ObservableObject {
             let link = NSXPCConnection(machServiceName: name, options: .privileged)
             link.remoteObjectInterface = NSXPCInterface(with: FilterService.self)
             link.setCodeSigningRequirement(FilterLink.requirement(identifier))
-            let drop: @Sendable () -> Void = { DispatchQueue.main.async { MainActor.assumeIsolated { TrafficFilter.shared.connection = nil } } }
+            let drop: @Sendable () -> Void = { DispatchQueue.main.async { MainActor.assumeIsolated {
+                let filter = TrafficFilter.shared
+                filter.connection = nil
+                // A link that never answered (no such service): the next try asks under the next name.
+                if !filter.linkAnswered { filter.nameIndex += 1 }
+            } } }
             link.invalidationHandler = drop
             link.interruptionHandler = drop
             link.resume()
             connection = link
+            linkAnswered = false
         }
         return connection?.remoteObjectProxyWithErrorHandler { _ in failed() } as? FilterService
     }
@@ -281,6 +299,7 @@ final class TrafficFilter: NSObject, ObservableObject {
             service.report(after: after) { finish($0) }
             DispatchQueue.global().asyncAfter(deadline: .now() + 3) { finish(nil) }
         }
+        if data != nil { linkAnswered = true }
         return data.flatMap { try? JSONDecoder().decode(FilterReport.self, from: $0) }
     }
 
@@ -345,7 +364,10 @@ final class TrafficFilter: NSObject, ObservableObject {
 
 extension TrafficFilter: OSSystemExtensionRequestDelegate {
     nonisolated func request(_ request: OSSystemExtensionRequest, actionForReplacingExtension existing: OSSystemExtensionProperties,
-                             withExtension ext: OSSystemExtensionProperties) -> OSSystemExtensionRequest.ReplacementAction { .replace }
+                             withExtension ext: OSSystemExtensionProperties) -> OSSystemExtensionRequest.ReplacementAction {
+        TrafficFilter.replacedBuild = existing.bundleVersion
+        return .replace
+    }
 
     nonisolated func requestNeedsUserApproval(_ request: OSSystemExtensionRequest) {
         DispatchQueue.main.async { MainActor.assumeIsolated {
