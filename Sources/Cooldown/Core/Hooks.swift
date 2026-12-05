@@ -635,9 +635,6 @@ final class HookEventReader {
     /// thread, and the events after it wait for that Stop.
     private var queue: [(agent: AgentHooks.Agent, payload: [String: Any], time: Date)] = []
     private var reading = false
-    /// Background tasks a Claude Code session's "finished" was already held for, by session: one
-    /// that never ends by itself (a dev server) holds one turn, not every turn after it.
-    private var heldFor: [String: Set<String>] = [:]
     private var claudeTitlesRead = Date.distantPast
     /// Whether events came recently, per agent: then hooks are the live source.
     private(set) var lastEvent: [AgentHooks.Agent: Date] = [:]
@@ -801,12 +798,19 @@ final class HookEventReader {
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var running: [String: Date] = [:]
         var done = Set<String>()
-        let markers = ["backgroundTaskId", "async_launched", "task-notification", "\"task_id\""].map { Data($0.utf8) }
+        // The person's last own message: work started before it belongs to an earlier request
+        // (a dev server left running), work started after it is still this request's.
+        var lastPrompt = Date.distantPast
+        let markers = ["backgroundTaskId", "async_launched", "task-notification", "\"task_id\"", "\"kind\":\"human\"", "\"content\":\""]
+            .map { Data($0.utf8) }
         for line in data.split(separator: 0x0A) {
             // Only the few lines that can matter are decoded.
             guard markers.contains(where: { line.range(of: $0) != nil }),
                   let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
                   object["isSidechain"] as? Bool != true else { continue }
+            if Self.isPersonsPrompt(object), let at = (object["timestamp"] as? String).flatMap({ iso.date(from: $0) }) {
+                lastPrompt = max(lastPrompt, at)
+            }
             if object["type"] as? String == "user", let result = object["toolUseResult"] as? [String: Any] {
                 let at = (object["timestamp"] as? String).flatMap { iso.date(from: $0) } ?? now
                 if let id = result["backgroundTaskId"] as? String { running[id] = at }
@@ -827,8 +831,18 @@ final class HookEventReader {
         }
         // ponytail: a task that never reports (Claude Code restarted under it) would hold the card for
         // good, so a launch older than 3 hours no longer counts.
-        return running.filter { !done.contains($0.key) && now.timeIntervalSince($0.value) < 3 * 3600 }
+        return running.filter { !done.contains($0.key) && $0.value >= lastPrompt && now.timeIntervalSince($0.value) < 3 * 3600 }
             .sorted { $0.value < $1.value }.map(\.key)
+    }
+
+    /// A message the person typed, not a task's notice, another agent's message or a reminder.
+    /// Claude Code marks those with `origin.kind`; without it, a plain text message counts.
+    nonisolated static func isPersonsPrompt(_ object: [String: Any]) -> Bool {
+        guard object["type"] as? String == "user", object["isMeta"] as? Bool != true,
+              object["isCompactSummary"] as? Bool != true else { return false }
+        if let kind = (object["origin"] as? [String: Any])?["kind"] as? String { return kind == "human" }
+        guard let text = (object["message"] as? [String: Any])?["content"] as? String else { return false }
+        return !text.hasPrefix("<task-notification>") && !text.hasPrefix("<system-reminder>")
     }
 
     private nonisolated static func tag(_ name: String, _ text: String) -> String? {
@@ -870,10 +884,9 @@ final class HookEventReader {
             // A turn the limit stopped is told as such at once, background work or not.
             let message = p["last_assistant_message"] as? String ?? ""
             let running = AgentActivity.looksLikeLimit(message) ? [] : Self.backgroundRunning(in: tail, now: time)
-            let new = Set(running).subtracting(heldFor[session] ?? [])
-            if !new.isEmpty {
-                heldFor[session, default: []].formUnion(new)
-                AgentActivity.trace("claude \(session): \(new.count) background task(s) still running, no «finished» yet")
+            // Only work started since the person's last message counts (see backgroundRunning).
+            if !running.isEmpty {
+                AgentActivity.trace("claude \(session): \(running.count) background task(s) still running, no «finished» yet")
                 activity.started(.claude, key: session, title: info.title, source: .hook, at: time)
                 activity.noteTranscript(.claude, key: session, path: p["transcript_path"] as? String)
                 return
@@ -888,7 +901,6 @@ final class HookEventReader {
             activity.failed(.claude, key: session, title: info.title, reason: reason, opener: opener)
         case "SessionEnd":
             cache.ended(session)
-            heldFor[session] = nil
             notDesktop[session] = nil
             activity.ended(.claude, key: session)
         case "Notification":

@@ -427,6 +427,18 @@ enum SelfTest {
             expect(running([shell, agent, shellDone, agentStillRunning]) == ["a1"], "background: a task read while still running is not over")
             let sidechain = #"{"type":"user","isSidechain":true,"timestamp":"\#(at)","toolUseResult":{"backgroundTaskId":"b9"}}"# // l10n:skip
             expect(running([sidechain]).isEmpty, "background: a subagent's own background work does not hold the main turn")
+            // Two tasks started for one request, one reports and wakes the session: the other still
+            // holds that request's "finished". A dev server from an earlier request holds nothing.
+            let prompt = #"{"type":"user","timestamp":"2026-12-04T15:19:00.000Z","origin":{"kind":"human"},"message":{"role":"user","content":"ship it"}}"# // l10n:skip
+            let later = #"{"type":"user","timestamp":"2026-12-04T15:21:00.000Z","origin":{"kind":"human"},"message":{"role":"user","content":"next"}}"# // l10n:skip
+            let release = #"{"type":"user","timestamp":"2026-12-04T15:20:10.000Z","toolUseResult":{"backgroundTaskId":"b2"}}"# // l10n:skip
+            let woke = #"{"type":"user","timestamp":"2026-12-04T15:20:30.000Z","origin":{"kind":"task-notification"},"message":{"role":"user","content":"<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>"}}"# // l10n:skip
+            expect(running([prompt, shell, release, woke]) == ["b2"], "background: the second task of the same request still holds it after the first one woke the session")
+            expect(running([prompt, shell, release, later]).isEmpty, "background: work started before the person's newer message does not hold it")
+            let plain = #"{"type":"user","timestamp":"2026-12-04T15:21:00.000Z","message":{"role":"user","content":"next"}}"# // l10n:skip
+            expect(running([prompt, release, plain]).isEmpty, "background: a typed message without origin counts as the person's")
+            let notice = #"{"type":"user","timestamp":"2026-12-04T15:21:00.000Z","message":{"role":"user","content":"<task-notification>\n<task-id>zz</task-id>\n<status>completed</status>\n</task-notification>"}}"# // l10n:skip
+            expect(running([prompt, release, notice]) == ["b2"], "background: a task notice is not the person's message")
             try? FileManager.default.removeItem(at: file)
         }
         // A card's open button and a click on its system notification lead to the very chat.
