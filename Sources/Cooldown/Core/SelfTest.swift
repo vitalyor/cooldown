@@ -598,6 +598,80 @@ enum SelfTest {
         expect(NetWatch.routableIPv6(v6("2a02:6b8::1")) && NetWatch.routableIPv6(v6("fd00::5")), "guard: global and ULA IPv6 count")
         expect(!NetWatch.routableIPv6(v6("fe80::1")) && !NetWatch.routableIPv6(v6("febf::1")) && !NetWatch.routableIPv6(v6("::1"))
                && !NetWatch.routableIPv6(v6("::")) && NetWatch.routableIPv6(v6("fec0::1")), "guard: link-local and loopback IPv6 do not")
+        // Phone link: keep-alives are rare and their list stays small.
+        expect(PhoneLink.keepAliveEvery(wifi: false) >= 600 && PhoneLink.keepAliveEvery(wifi: true) <= 900,
+               "keep-alive: at most every 10–15 minutes")
+        do {
+            let now = Date()
+            var ids: [String: Date] = ["old": now.addingTimeInterval(-7200)]
+            for i in 0..<50 { ids["k\(i)"] = now.addingTimeInterval(-Double(i)) }
+            let trimmed = PhoneLink.trimKeepAlive(ids, now: now)
+            expect(trimmed.count == PhoneLink.maxKeepAliveIDs && trimmed["old"] == nil && trimmed["k0"] != nil, "keep-alive: the id list is capped")
+        }
+        // Phone link: the waiting frames after an outage.
+        do {
+            let client = LinkClient(relay: URL(string: "http://127.0.0.1:1")!, token: "t")
+            let state = LiveState(items: [])
+            client.send(.live("start", state, alert: LiveAlert(title: "T", body: "B"))) // l10n:skip
+            client.send(.live("update", state))
+            client.got(["a", "b"])
+            client.got(["b", "c"])
+            client.flushGot()
+            client.got(["d"])
+            client.flushGot()
+            let waiting = client.waiting
+            expect(waiting.filter { $0.t == "la" }.map(\.event) == ["update"], "outbox: only the newest Live Activity frame waits")
+            expect(waiting.filter { $0.t == "got" }.map { $0.ids ?? [] } == [["a", "b", "c", "d"]], "outbox: confirmations go as one frame")
+            let old = LinkFrame.live("start", state, alert: LiveAlert(title: "T", body: "B")) // l10n:skip
+            expect(LinkClient.afterOutage(old, queued: Date().addingTimeInterval(-600))?.alert == nil
+                   && LinkClient.afterOutage(old, queued: Date().addingTimeInterval(-60))?.alert != nil,
+                   "outbox: an old Live Activity start does not ring")
+        }
+        // Phone link: the state always fits in one box.
+        do {
+            let body = String(repeating: "Длинный текст карточки. ", count: 40) // l10n:skip
+            let cards = (0..<120).map { i in
+                LinkCard(key: "k\(i)", kind: "info", provider: nil, title: "Card \(i)", body: body, actions: [], // l10n:skip
+                         created: Date().addingTimeInterval(Double(i)))
+            }
+            let mac = LinkMac(name: "Mac", version: "1", locked: false, language: "ru")
+            let big = PhoneLink.fitted(LinkState(limits: [], agents: [], watches: [], cards: cards, mac: mac))
+            expect(big.size <= PhoneLink.stateBudget && !big.state.cards.isEmpty && big.state.cards.first?.key == "k119",
+                   "state: trimmed to one box, the newest cards kept")
+            let small = LinkState(limits: [], agents: [], watches: [], cards: Array(cards.prefix(2)), mac: mac)
+            expect(PhoneLink.fitted(small).state == small, "state: a small one is left as it is")
+        }
+        // Phone link: a phone clock far ahead is reported, not silently dropped; a few minutes are fine.
+        do {
+            let macKey = LinkCrypto.newPrivateKey(), phoneKey = LinkCrypto.newPrivateKey()
+            var macAccount = LinkAccount(relay: URL(string: "https://relay.test")!, space: "s", device: "mac", token: "t", privateKey: macKey)
+            var phoneAccount = LinkAccount(relay: URL(string: "https://relay.test")!, space: "s", device: "phone", token: "t", privateKey: phoneKey)
+            macAccount.peers = [LinkPeer(id: "phone", name: "iPhone", key: phoneAccount.publicKey)]
+            phoneAccount.peers = [LinkPeer(id: "mac", name: "Mac", key: macAccount.publicKey)]
+            if let macSession = LinkSession(macAccount), let phoneSession = LinkSession(phoneAccount) {
+                func sent(ahead: TimeInterval) -> LinkFrame? {
+                    var box = LinkBox.command(LinkCommand(op: .refresh))
+                    box.ts = Date().addingTimeInterval(ahead)
+                    var frame = try? phoneSession.envelope(box, to: "mac")
+                    frame?.from = "phone"
+                    return frame
+                }
+                if let near = sent(ahead: 600), let far = sent(ahead: 1800) {
+                    expect((try? macSession.open(near)) != nil, "clock: ten minutes ahead still opens")
+                    var reported = false
+                    do { _ = try macSession.open(far) } catch let ahead as LinkSession.ClockAhead { reported = ahead.box.cmd != nil && ahead.by > 1700 } catch {}
+                    var replayed = false
+                    do { _ = try macSession.open(far) } catch LinkSession.Failure.replay { replayed = true } catch {}
+                    expect(reported && replayed, "clock: far ahead is reported once, then it is a replay")
+                    let result = PhoneLink.clockResult(cmd: "c", ahead: 1800)
+                    expect(result.code == "clock" && !result.ok && result.text.contains("30"), "clock: the phone is told by how much")
+                } else {
+                    failures.append("clock: sealing failed")
+                }
+            } else {
+                failures.append("clock: sessions")
+            }
+        }
         failures += historyChecks()
         return failures
     }

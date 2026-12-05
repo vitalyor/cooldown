@@ -38,7 +38,14 @@ extension PhoneLink {
             // box too old for the clock) would only come back at every reconnect.
             client?.got([id])
             let box: LinkBox
-            do { box = try session.open(frame) } catch {
+            do { box = try session.open(frame) } catch let ahead as LinkSession.ClockAhead {
+                // Sealed by the phone, only stamped too far ahead: say why nothing happened.
+                AgentActivity.trace("phone: a box from a clock \(Int(ahead.by)) s ahead was refused")
+                if let phone = frame.from, let cmd = ahead.box.cmd, ahead.box.m == .cmd {
+                    reply(Self.clockResult(cmd: cmd.id, ahead: ahead.by), to: phone)
+                }
+                return
+            } catch {
                 AgentActivity.trace("phone: an envelope did not open (\(error)); a phone clock far off can cause this")
                 return
             }
@@ -77,6 +84,13 @@ extension PhoneLink {
         default:
             break
         }
+    }
+
+    /// The answer to a command refused because the phone's clock runs ahead of the Mac's.
+    static func clockResult(cmd: String, ahead: TimeInterval) -> LinkResult {
+        let minutes = max(1, Int((ahead / 60).rounded()))
+        return LinkResult(cmd: cmd, code: "clock",
+                          text: L("Часы iPhone спешат на %@ мин относительно Mac, поэтому команда не выполнена. Включите на iPhone «Настройки → Основные → Дата и время → Автоматически».", "\(minutes)"))
     }
 
     func remember(_ id: String) {

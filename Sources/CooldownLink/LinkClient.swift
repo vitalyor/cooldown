@@ -161,6 +161,14 @@ public final class LinkSession: @unchecked Sendable {
 
     public enum Failure: Error { case unknownPeer, badBox, replay, tooOld }
 
+    /// A box sealed by a sender whose clock runs this far or more ahead is refused, but its sender
+    /// can be told why (a command from a phone set to the wrong time would otherwise just vanish).
+    public static let maxClockAhead: TimeInterval = 15 * 60
+    public struct ClockAhead: Error {
+        public var box: LinkBox
+        public var by: TimeInterval
+    }
+
     public init?(_ account: LinkAccount) {
         guard let key = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: account.privateKey) else { return nil }
         self.account = account
@@ -208,20 +216,26 @@ public final class LinkSession: @unchecked Sendable {
         // The sealed ttl decides; a box from an older sender has none, and then the carrier's
         // figure is believed only up to the relay's own limit of a day.
         let ttl = TimeInterval(box.ttl ?? min(frame.ttl ?? 600, LinkSession.maxCarriedTTL))
-        if box.ts < now.addingTimeInterval(-(ttl + 300)) || box.ts > now.addingTimeInterval(300) { throw Failure.tooOld }
+        if box.ts < now.addingTimeInterval(-(ttl + 300)) { throw Failure.tooOld }
         if seenSet.contains(id) { throw Failure.replay }
-        seenSet.insert(id)
-        seen.append(id)
-        if seen.count > 4000 {
-            for old in seen.prefix(1000) { seenSet.remove(old) }
-            seen.removeFirst(1000)
-        }
+        note(id)
+        // Seen even when refused for the clock: a second copy is a replay, not a second report.
+        if box.ts > now.addingTimeInterval(LinkSession.maxClockAhead) { throw ClockAhead(box: box, by: box.ts.timeIntervalSince(now)) }
         if box.m == .state {
             // A late, older state must not overwrite a newer one.
             if let last = lastState[from], box.ts < last { throw Failure.replay }
             lastState[from] = box.ts
         }
         return box
+    }
+
+    private func note(_ id: String) {
+        seenSet.insert(id)
+        seen.append(id)
+        if seen.count > 4000 {
+            for old in seen.prefix(1000) { seenSet.remove(old) }
+            seen.removeFirst(1000)
+        }
     }
 }
 
@@ -353,6 +367,7 @@ public final class LinkClient {
     }
 
     public func stop() {
+        flushGot()
         wanted = false
         generation += 1
         heartbeat?.cancel()
@@ -370,22 +385,56 @@ public final class LinkClient {
         if status == .online, let task {
             write(frame, on: task)
         } else {
-            // Only the newest of frames that replace each other ("keep": the state, a Live
-            // Activity): after an outage the phone gets today's picture, not every one before it.
-            if let keep = frame.keep, let to = frame.to { outbox.removeAll { $0.frame.keep == keep && $0.frame.to == to } }
-            outbox.append((frame, Date()))
-            if outbox.count > 200 { outbox.removeFirst(outbox.count - 200) }
+            queue(frame, at: Date())
         }
     }
 
+    /// Keeps a frame for the next connection. Only the newest of frames that replace each other
+    /// (a "keep" slot like the state, a Live Activity frame): after an outage the phone gets
+    /// today's picture, not every one before it. Confirmations waiting go as one.
+    private func queue(_ frame: LinkFrame, at: Date) {
+        var frame = frame
+        if let keep = frame.keep, let to = frame.to { outbox.removeAll { $0.frame.keep == keep && $0.frame.to == to } }
+        if frame.t == "la" { outbox.removeAll { $0.frame.t == "la" } }
+        if frame.t == "got", let index = outbox.firstIndex(where: { $0.frame.t == "got" && ($0.frame.ids?.count ?? 0) < Self.maxGotPerFrame }) {
+            let earlier = outbox.remove(at: index).frame.ids ?? []
+            frame.ids = earlier + (frame.ids ?? []).filter { !earlier.contains($0) }
+        }
+        outbox.append((frame, at))
+        if outbox.count > 200 { outbox.removeFirst(outbox.count - 200) }
+    }
+
+    /// Confirmations not yet sent: those of one moment go in one frame (the relay limits how many
+    /// frames a device sends; a burst of envelopes after a reconnect would hit it).
+    private var gotIDs: [String] = []
+    private var gotFlush: Task<Void, Never>?
+    static let maxGotPerFrame = 200
+
     /// Confirms envelopes so the relay stops keeping them.
     public func got(_ ids: [String]) {
-        guard !ids.isEmpty else { return }
-        var f = LinkFrame(t: "got")
-        f.ids = ids
-        f.net = network
-        send(f)
+        for id in ids where !gotIDs.contains(id) { gotIDs.append(id) }
+        guard !gotIDs.isEmpty, gotFlush == nil else { return }
+        gotFlush = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            self?.flushGot()
+        }
     }
+
+    public func flushGot() {
+        gotFlush?.cancel()
+        gotFlush = nil
+        while !gotIDs.isEmpty {
+            let batch = Array(gotIDs.prefix(Self.maxGotPerFrame))
+            gotIDs.removeFirst(batch.count)
+            var f = LinkFrame(t: "got")
+            f.ids = batch
+            f.net = network
+            send(f)
+        }
+    }
+
+    /// Frames waiting for the next connection (for checks).
+    public var waiting: [LinkFrame] { outbox.map(\.frame) }
 
     /// `queued`: when the frame was first meant to go, kept through resends so its age is the real one.
     private func write(_ frame: LinkFrame, on task: URLSessionWebSocketTask, queued: Date = Date()) {
@@ -404,10 +453,12 @@ public final class LinkClient {
 
     /// A frame sent late, after an outage: dropped once its own time is over, and silent (no
     /// alert) once it is a few minutes old — a "20 % left" from hours ago must not ring now.
-    nonisolated static func afterOutage(_ frame: LinkFrame, queued: Date, now: Date = Date()) -> LinkFrame? {
+    public nonisolated static func afterOutage(_ frame: LinkFrame, queued: Date, now: Date = Date()) -> LinkFrame? {
         let age = now.timeIntervalSince(queued)
         if let ttl = frame.ttl, age > Double(ttl) { return nil }
         var frame = frame
+        // A Live Activity from before the outage still shows how things stand, without ringing.
+        if frame.t == "la", age > 5 * 60 { frame.alert = nil }
         // Quiet, not gone: what it takes off the phone ("remove") and the badge still count.
         if age > 5 * 60, frame.push != nil {
             frame.push?.sound = false
@@ -419,7 +470,7 @@ public final class LinkClient {
 
     func writeFailed(_ error: Error, frame: LinkFrame, queued: Date, on connection: URLSessionWebSocketTask) {
         guard wanted, task === connection else { return }
-        outbox.append((frame, queued))
+        queue(frame, at: queued)
         dropped(error.localizedDescription)
     }
 
@@ -534,10 +585,38 @@ public final class LinkClient {
             unacked = []
             outbox = []
             for (f, at) in waiting { write(f, on: t, queued: at) }
+        } else if frame.t == "error", frame.code == "rate", let id = frame.id {
+            // Too many at once: not refused for good, it goes again a little later.
+            requeue(id)
         } else if frame.t == "ack" || frame.t == "error", let id = frame.id {
             unacked.removeAll { $0.id == id }
+            rateTries[id] = nil
         }
         onFrame?(frame)
+    }
+
+    /// Envelopes the relay turned away as too many at once, and how often.
+    private var rateTries: [String: Int] = [:]
+    static let maxRateTries = 5
+
+    /// An envelope refused for the rate goes again after a pause that grows with each refusal.
+    func requeue(_ id: String, after wait: TimeInterval? = nil) {
+        guard let entry = unacked.first(where: { $0.id == id }) else { return }
+        unacked.removeAll { $0.id == id }
+        let tries = (rateTries[id] ?? 0) + 1
+        guard tries <= Self.maxRateTries else { rateTries[id] = nil; return }
+        if rateTries.count > 200 { rateTries = [:] }
+        rateTries[id] = tries
+        let pause = wait ?? 10 * Double(tries)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(pause))
+            guard let self, self.wanted else { return }
+            if self.status == .online, let task = self.task {
+                self.write(entry.frame, on: task, queued: entry.at)
+            } else {
+                self.queue(entry.frame, at: entry.at)
+            }
+        }
     }
 
     /// When the connection last said "ready": the retry pace starts over only after it stayed up

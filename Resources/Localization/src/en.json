@@ -1600,5 +1600,6 @@
  "Ответ уйдёт в Codex, когда он закончит ход: «%@».": "The answer will go to Codex when it finishes its turn: “%@”.",
  "Codex отвечает не так, как раньше — возможно, он обновился. Попробую снова через несколько минут.": "Codex answers differently than before — it may have been updated. I’ll try again in a few minutes.",
  "Cooldown %@ не прошла проверку": "Cooldown %@ failed its checks",
- "Загруженный файл не совпал с контрольной суммой или подписью. Сама Cooldown больше не будет его загружать; версию можно скачать со страницы релиза.": "The downloaded file did not match its checksum or signature. Cooldown will not download it again by itself; you can get this version from the release page."
+ "Загруженный файл не совпал с контрольной суммой или подписью. Сама Cooldown больше не будет его загружать; версию можно скачать со страницы релиза.": "The downloaded file did not match its checksum or signature. Cooldown will not download it again by itself; you can get this version from the release page.",
+ "Часы iPhone спешат на %@ мин относительно Mac, поэтому команда не выполнена. Включите на iPhone «Настройки → Основные → Дата и время → Автоматически».": "The iPhone's clock is %@ min ahead of the Mac's, so the command was not carried out. On the iPhone, turn on Settings → General → Date & Time → Set Automatically."
 }

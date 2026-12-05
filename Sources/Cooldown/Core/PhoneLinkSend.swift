@@ -87,21 +87,27 @@ extension PhoneLink {
     /// arrive in batches, minutes late (measured: a push every 10 minutes took 1.5–6 minutes to
     /// arrive; one every 3 minutes, under a second and a half). So while something may come — an
     /// agent at work, a card waiting for a press, a limit about to come back — and nobody is at the
-    /// Mac, a silent push goes every two and a half minutes (the network closed the line after 3–5 quiet minutes); the phone shows nothing and it is taken off again.
+    /// Mac, a silent push goes now and then; the phone shows nothing. Not more often than every
+    /// ten minutes: iOS gives each app a small budget of background pushes, and the same budget
+    /// carries the pushes that take answered cards off the phone and close the Live Activity.
 
     /// `phoneProbeMinutes` (diagnostics) sends them always, at that interval, for measuring.
     var keepAliveInterval: TimeInterval? {
         let probe = UserDefaults.standard.double(forKey: "phoneProbeMinutes")
         if probe > 0 { return probe * 60 }
-        guard Settings.phoneKeepAlive, paired else { return nil }
+        // At the Mac nothing goes to the phone as a notification: its line need not be awake.
+        guard Settings.phoneKeepAlive, paired, away else { return nil }
         let working = ProviderID.agents.contains { !AgentActivity.shared.working($0).isEmpty }
         let waitingPress = liveCards.contains { !$0.card.actions.filter { $0.input != true }.isEmpty }
         let resetSoon = ProviderID.agents.contains { p in AgentActivity.spent(p).map { $0.timeIntervalSinceNow < 15 * 60 } ?? false }
         guard working || waitingPress || resetSoon else { return nil }
         // Only mobile data puts the phone's line to sleep. On Wi-Fi a rare one is enough to notice
-        // that it left the Wi-Fi (you went out); on mobile data often enough to keep it awake.
-        return phoneOnWiFi ? 600 : 150
+        // that it left the Wi-Fi (you went out).
+        return Self.keepAliveEvery(wifi: phoneOnWiFi)
     }
+    static func keepAliveEvery(wifi: Bool) -> TimeInterval { wifi ? 900 : 600 }
+    /// Keep-alive envelopes remembered, at most (the relay does not confirm silent pushes).
+    static let maxKeepAliveIDs = 20
     /// The network the phone named with its last confirmation (unknown counts as mobile data).
     var phoneOnWiFi: Bool {
         guard let phoneNet, Date().timeIntervalSince(phoneNet.at) < 15 * 60 else { return false }
@@ -115,7 +121,15 @@ extension PhoneLink {
         let card = LinkCard(key: "keepalive", kind: "info", provider: nil, title: "", body: "", actions: [])
         let ids = send(.card(card), ttl: 600, push: LinkPush(background: true))
         for id in ids { keepAliveIDs[id] = Date() }
+        keepAliveIDs = Self.trimKeepAlive(keepAliveIDs)
         AgentActivity.trace("phone: keep-alive sent env=\(ids.joined(separator: ","))")
+    }
+
+    /// The newest few from the last hour: a silent push is never confirmed, so the list must not grow.
+    static func trimKeepAlive(_ ids: [String: Date], now: Date = Date()) -> [String: Date] {
+        let fresh = ids.filter { now.timeIntervalSince($0.value) < 3600 }
+        guard fresh.count > maxKeepAliveIDs else { return fresh }
+        return Dictionary(uniqueKeysWithValues: fresh.sorted { $0.value > $1.value }.prefix(maxKeepAliveIDs).map { ($0.key, $0.value) })
     }
 
     func keepAliveAnswered(_ id: String) -> Bool {
