@@ -117,6 +117,7 @@ struct FeedScreen: View {
             } else if let thread = event.threadId {
                 Button { CodexApp.open(thread: thread) } label: { Image(systemName: "arrow.up.forward.app") }
                     .buttonStyle(.plain).foregroundStyle(.secondary).help(L("Открыть в Codex"))
+                    .accessibilityLabel(L("Открыть в Codex"))
             }
         }
     }

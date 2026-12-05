@@ -430,6 +430,7 @@ struct GlassSegments<Value: Hashable, Label: View>: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(3)

@@ -186,6 +186,7 @@ struct RouteScreen: View {
         }
         .buttonStyle(.plain).foregroundStyle(.secondary)
         .help(L("Скопировать адрес"))
+        .accessibilityLabel(L("Скопировать адрес"))
     }
 
     // MARK: Each agent
