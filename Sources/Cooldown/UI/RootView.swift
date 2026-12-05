@@ -86,12 +86,12 @@ struct RootView: View {
         .frame(width: StatusController.size.width, height: render ? nil : StatusController.size.height, alignment: .top)
         .background(GlassVeil())
         .animation(.smooth(duration: 0.32), value: screen)
+        // Reopened soon after: the same screen, with whatever was typed there. A minute unused
+        // brings the main screen back (positionResets below).
         .onChange(of: model.openCount) { _, _ in
             if let route = model.route {
                 screen = route
                 model.route = nil
-            } else if screen != .home && Self.debugScreen == nil {
-                screen = .home
             }
         }
         .onChange(of: model.route) { _, route in
