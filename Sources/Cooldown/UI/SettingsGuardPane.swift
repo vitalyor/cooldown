@@ -37,6 +37,7 @@ struct GuardPane: View {
                                 .settingsSwitch(bare: true)
                                 .controlSize(.mini)
                                 .help(L("Защита для %@", service.name))
+                                .accessibilityLabel(L("Защита для %@", service.name))
                         }
                     }
                 }
@@ -48,7 +49,7 @@ struct GuardPane: View {
                 }
                 HStack {
                     if let until = Settings.guardPausedUntil, until > now {
-                        Text(L("Защита выключена до %@", Format.clock(until))).font(.caption).foregroundStyle(Theme.amber)
+                        Text(L("Защита выключена до %@", Format.clock(until))).font(.caption).foregroundStyle(Theme.amberText)
                         Spacer()
                         Button(L("Включить снова")) { RouteGuard.shared.pause(nil) }
                     } else {
@@ -133,15 +134,15 @@ struct GuardPane: View {
             case .ok:
                 let exit = reading.exit
                 let name = exit.flatMap { RouteGuard.exitName(service, $0.ip) }
-                Text(L("%@ · %@ · %@ назад", exit?.countryName ?? "", name ?? exit?.ip ?? "", age)).foregroundStyle(Theme.mint)
+                Text(L("%@ · %@ · %@ назад", exit?.countryName ?? "", name ?? exit?.ip ?? "", age)).foregroundStyle(Theme.mintText)
             case .forbidden:
                 Text(L("%@ — работа остановлена", reading.exit?.countryName ?? "")).foregroundStyle(Theme.signal)
             case .refused:
                 Text(L("адрес %@ запрещён", reading.exit?.ip ?? "")).foregroundStyle(Theme.signal)
             case .unknown:
-                Text(L("новый адрес %@ — ждёт ответа", reading.exit?.ip ?? "")).foregroundStyle(Theme.amber)
+                Text(L("новый адрес %@ — ждёт ответа", reading.exit?.ip ?? "")).foregroundStyle(Theme.amberText)
             case .unchecked:
-                Text(L("не удалось проверить")).foregroundStyle(Theme.amber)
+                Text(L("не удалось проверить")).foregroundStyle(Theme.amberText)
             }
         } else {
             Text(L("проверяю…")).foregroundStyle(.secondary)
@@ -159,8 +160,8 @@ struct GuardPane: View {
         VStack(alignment: .leading, spacing: 3) {
             LabeledContent(name) {
                 switch status {
-                case .on: Text(L("включён")).foregroundStyle(Theme.mint)
-                case .needsTrust: Text(L("ждёт одобрения")).foregroundStyle(Theme.amber)
+                case .on: Text(L("включён")).foregroundStyle(Theme.mintText)
+                case .needsTrust: Text(L("ждёт одобрения")).foregroundStyle(Theme.amberText)
                 case .off: Text(L("не установлен")).foregroundStyle(.secondary)
                 }
             }
@@ -174,8 +175,30 @@ struct GuardPane: View {
 private struct ExitRow: View {
     let services: [GuardService]
     let ip: String
-    @State var name: String
+    /// The name as saved; `name` is what the field shows while it is being edited.
+    let saved: String
+    @State private var name: String
+    @FocusState private var editing: Bool
     let refused: Bool
+
+    init(services: [GuardService], ip: String, name: String, refused: Bool) {
+        self.services = services
+        self.ip = ip
+        self.saved = name
+        _name = State(initialValue: name)
+        self.refused = refused
+    }
+
+    /// Return, leaving the field or closing the pane all keep the name.
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != saved.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        // Forgotten meanwhile (the row goes away then): a rename must not bring the address back.
+        let exits = Settings.guardExits
+        for service in services where exits[service.rawValue]?[ip] != nil {
+            RouteGuard.shared.rename(service, ip: ip, to: trimmed)
+        }
+    }
 
     var body: some View {
         HStack {
@@ -190,11 +213,17 @@ private struct ExitRow: View {
                     .lineLimit(1)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 170)
-                    .onSubmit { services.forEach { RouteGuard.shared.rename($0, ip: ip, to: name) } }
+                    .focused($editing)
+                    .onSubmit(save)
+                    .onChange(of: editing) { _, now in if !now { save() } }
+                    .onDisappear(perform: save)
+                    // Renamed elsewhere (the same address on a card): show the new name unless it is being typed.
+                    .onChange(of: saved) { _, new in if !editing { name = new } }
             }
             Button { (services.isEmpty ? [.anthropic] : services).forEach { RouteGuard.shared.forget($0, ip: ip) } } label: { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .help(L("Забыть адрес"))
+                .accessibilityLabel(L("Забыть адрес"))
         }
     }
 }

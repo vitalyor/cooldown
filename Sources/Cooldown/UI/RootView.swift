@@ -47,6 +47,7 @@ struct RootView: View {
     @State private var stats: StatsTab
     @State private var range: StatsRange
     @State private var position = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let render: Bool
 
     /// Starting points for `--snapshot` design checks.
@@ -68,30 +69,30 @@ struct RootView: View {
             switch screen {
             case .home:
                 HomeView(screen: $screen, tab: $tab, stats: $stats, range: $range, position: position, render: render)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .transition(slide(.leading))
             case .addTask:
                 AddTaskScreen(screen: $screen, provider: model.selected, render: render)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(slide(.trailing))
             case .schedule:
                 ScheduleScreen(screen: $screen)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(slide(.trailing))
             case .feed:
                 FeedScreen(screen: $screen)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(slide(.trailing))
             case .route:
                 RouteScreen(screen: $screen, render: render)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(slide(.trailing))
             }
         }
         .frame(width: StatusController.size.width, height: render ? nil : StatusController.size.height, alignment: .top)
         .background(GlassVeil())
         .animation(.smooth(duration: 0.32), value: screen)
+        // Reopened soon after: the same screen, with whatever was typed there. A minute unused
+        // brings the main screen back (positionResets below).
         .onChange(of: model.openCount) { _, _ in
             if let route = model.route {
                 screen = route
                 model.route = nil
-            } else if screen != .home && Self.debugScreen == nil {
-                screen = .home
             }
         }
         .onChange(of: model.route) { _, route in
@@ -112,6 +113,11 @@ struct RootView: View {
             range = .day
             position += 1 // also back to the top of the list
         }
+    }
+
+    /// Screens slide in from the side; with Reduce Motion they only fade.
+    private func slide(_ edge: Edge) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
     }
 }
 
@@ -195,7 +201,7 @@ private struct DemoBanner: View {
             HStack(spacing: 6) {
                 Text(L("ДЕМО · %@ из %@", "\(demo.index + 1)", "\(demo.steps.count)"))
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Theme.amber)
+                    .foregroundStyle(Theme.amberText)
                 Spacer()
                 if demo.index + 1 < demo.steps.count {
                     Button(L("Дальше")) { demo.next() }.buttonStyle(.link).font(.caption)

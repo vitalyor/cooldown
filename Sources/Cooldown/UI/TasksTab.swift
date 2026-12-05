@@ -195,9 +195,12 @@ private struct TaskRow: View {
     @EnvironmentObject private var model: AppModel
     let item: TaskItem
     let provider: ProviderID
-    @State private var confirming = false
+    /// When "Выключить" turned into "Точно?" (nil: not asking).
+    @State private var confirmingSince: Date?
     @State private var stopping = false
     @State private var error: String?
+
+    private var confirming: Bool { confirmingSince != nil }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -210,7 +213,7 @@ private struct TaskRow: View {
                 if TaskStatus.needsAttention(item.status) || (item.enabled && provider == .claude) {
                     Text(item.reason)
                         .font(.caption)
-                        .foregroundStyle(TaskStatus.needsAttention(item.status) ? Theme.amber : .secondary)
+                        .foregroundStyle(TaskStatus.needsAttention(item.status) ? Theme.amberText : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let error { Text(error).font(.caption).foregroundStyle(Theme.signal) }
@@ -228,11 +231,14 @@ private struct TaskRow: View {
     }
 
     private func stop() {
-        guard confirming else {
-            confirming = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { confirming = false }
+        guard let since = confirmingSince else {
+            let asked = Date()
+            confirmingSince = asked
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if confirmingSince == asked { confirmingSince = nil } }
             return
         }
+        // The second click of a double-click is not a confirmation.
+        guard Date().timeIntervalSince(since) >= 0.5 else { return }
         stopping = true
         Task {
             if provider == .codex {
@@ -241,7 +247,7 @@ private struct TaskRow: View {
                 model.claudeTasks.stop(item.id)
             }
             stopping = false
-            confirming = false
+            confirmingSince = nil
         }
     }
 }
@@ -251,19 +257,23 @@ private struct StatusDot: View {
     let enabled: Bool
     let tint: Color
     @State private var breathing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle()
             .fill(color)
             .frame(width: 8, height: 8)
-            .opacity(waiting && breathing ? 0.35 : 1)
-            .onAppear {
-                guard waiting else { return }
-                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { breathing = true }
-            }
+            .opacity(breathing ? 0.35 : 1)
+            // Repeats only while breathing; turning it off replaces the endless animation.
+            .animation(breathing ? .easeInOut(duration: 1.4).repeatForever(autoreverses: true) : .default, value: breathing)
+            .onAppear { breathing = pulses }
+            // The task starts or stops waiting while the row is shown: the pulse follows.
+            .onChange(of: pulses) { _, now in breathing = now }
     }
 
     private var waiting: Bool { enabled && status == "waiting_quota" }
+    /// Waiting for the limit breathes, unless motion is reduced.
+    private var pulses: Bool { waiting && !reduceMotion }
 
     private var color: Color {
         guard enabled else { return .secondary.opacity(0.5) }
@@ -412,7 +422,7 @@ private struct CodexAddFlow: View {
                 if let result {
                     Text(ResumeStatus.taskStateTitle(result.taskState))
                         .font(.callout.weight(.semibold))
-                        .foregroundStyle(result.canMonitor ? Theme.mint : Theme.amber)
+                        .foregroundStyle(result.canMonitor ? Theme.mintText : Theme.amberText)
                     Text(result.reason).font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -529,7 +539,7 @@ private struct ClaudeAddFlow: View {
                 Text(Stats.projectName(session.cwd)).font(.caption).foregroundStyle(.secondary)
                 Text(session.state.title)
                     .font(.callout.weight(.semibold))
-                    .foregroundStyle(session.state.canWatch ? Theme.mint : Theme.amber)
+                    .foregroundStyle(session.state.canWatch ? Theme.mintText : Theme.amberText)
                 Text(explanation(session.state)).font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             if session.state.canWatch {

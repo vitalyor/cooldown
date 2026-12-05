@@ -15,7 +15,7 @@ struct UpdatesPane: View {
                     Text("Cooldown \(GitHubUpdater.current)").font(.headline)
                     if let available = updater.available {
                         Text(updater.readyVersion == available.version ? L("Версия %@ загружена и готова", "\(available.version)") : L("Доступна версия %@", "\(available.version)"))
-                            .font(.callout).foregroundStyle(Theme.mint)
+                            .font(.callout).foregroundStyle(Theme.mintText)
                     } else {
                         Text(updater.state ?? L("Установлена эта версия")).font(.callout).foregroundStyle(.secondary)
                     }

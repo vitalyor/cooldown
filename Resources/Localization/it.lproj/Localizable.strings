@@ -298,6 +298,7 @@
 "«Рефакторинг парсера» продолжится автоматически в %@." = "«Refactoring del parser» riprenderà automaticamente alle %@.";
 "«Рефакторинг парсера»: Codex спрашивает разрешение выполнить команду." = "«Refactoring del parser»: Codex chiede il permesso di eseguire un comando.";
 "«Рефакторинг парсера»: лимит восстановился, продолжение отправлено." = "«Refactoring del parser»: il limite è stato ripristinato, la ripresa è stata inviata.";
+"Автозапуск ждёт разрешения: Системные настройки → Основные → Объекты входа." = "L’apertura al login attende l’approvazione: Impostazioni di Sistema → Generali → Elementi login.";
 "Автозапуск: %@" = "Apertura al login: %@";
 "Автопродолжение" = "Ripresa automatica";
 "Автопродолжение Codex" = "Ripresa automatica di Codex";

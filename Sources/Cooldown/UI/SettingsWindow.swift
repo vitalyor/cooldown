@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CooldownLink
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
@@ -59,7 +60,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         // Back to a menu bar app: no Dock icon once the last window is gone.
         let closing = notification.object as? NSWindow
-        DispatchQueue.main.async { AppWindows.leftClosed(closing) }
+        DispatchQueue.main.async {
+            AppWindows.leftClosed(closing)
+            // Let the content go: a closed window's panes must not keep polling (hook files, route
+            // ticks). The next show builds it again where it was (pane and frame are remembered).
+            if let closing, closing === self.window, !closing.isVisible { self.window = nil }
+        }
     }
 }
 
@@ -297,6 +303,9 @@ private struct GeneralPane: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(SettingsKey.refreshInterval) private var refreshInterval: Double = 60
     @State private var launchAtLogin = LoginItem.isEnabled
+    /// The switch is being set to what macOS reports: not a change by the person.
+    @State private var syncingLogin = false
+    @State private var loginNeedsApproval = false
     @State private var problem: String?
 
     var body: some View {
@@ -307,11 +316,21 @@ private struct GeneralPane: View {
         Section {
             OptionToggle(title: L("Открывать при входе в систему"), detail: L("Cooldown запустится сам после перезагрузки Mac."), isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, enabled in
+                    guard !syncingLogin else { syncingLogin = false; return }
+                    problem = nil
                     do { try LoginItem.set(enabled) } catch {
                         problem = L("Автозапуск: %@", "\(error.localizedDescription)")
-                        launchAtLogin = LoginItem.isEnabled
                     }
+                    syncLoginItem()
                 }
+                .onAppear(perform: syncLoginItem)
+            if loginNeedsApproval {
+                HStack {
+                    Footnote(text: L("Автозапуск ждёт разрешения: Системные настройки → Основные → Объекты входа."))
+                    Spacer()
+                    Button(L("Открыть Системные настройки")) { SMAppService.openSystemSettingsLoginItems() }
+                }
+            }
             Picker(selection: $refreshInterval) {
                 Text(L("Каждые 30 секунд")).tag(30.0)
                 Text(L("Каждую минуту")).tag(60.0)
@@ -328,6 +347,18 @@ private struct GeneralPane: View {
             LabeledContent(L("Быстрое меню")) { Text(L("Правый клик по значку")).foregroundStyle(.secondary) }
             if let problem { Footnote(text: problem) }
         } header: { Text(L("Запуск")) }
+    }
+
+    /// The switch shows what macOS says, not what was asked: a failed change or one still
+    /// waiting for approval in System Settings shows as off.
+    private func syncLoginItem() {
+        let status = SMAppService.mainApp.status
+        loginNeedsApproval = status == .requiresApproval
+        let actual = status == .enabled
+        if actual != launchAtLogin {
+            syncingLogin = true
+            launchAtLogin = actual
+        }
     }
 }
 
@@ -389,14 +420,17 @@ private final class ReadinessState: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()
-                self?.notifications = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-                self?.accessibility = ClaudeSender.hasPermission
+                // The pane went away without onDisappear (its window was released): stop looking.
+                guard let self else { return }
+                self.notifications = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+                self.accessibility = ClaudeSender.hasPermission
                 try? await Task.sleep(for: .seconds(2))
             }
         }
     }
 
     func stop() { task?.cancel() }
+    deinit { task?.cancel() }
 }
 
 // MARK: Строка меню
@@ -594,7 +628,7 @@ private struct CodexPane: View {
             })
             LabeledContent(L("Приложение Codex")) {
                 Text(CodexApp.url.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? L("не найдено"))
-                    .foregroundStyle(CodexApp.url == nil ? Theme.amber : .secondary)
+                    .foregroundStyle(CodexApp.url == nil ? Theme.amberText : .secondary)
             }
         } header: { Text(L("Где Codex")) } footer: {
             Footnote(text: L("Лимиты Codex идут из его файлов сессий, пока он работает, и из `codex app-server` — в остальное время."))
@@ -611,10 +645,7 @@ private struct CodexPane: View {
             if let error = model.relayError { Footnote(text: error) }
             HStack {
                 Spacer()
-                Button(L("Открыть задачи")) {
-                    AppModel.shared.selected = .codex
-                    StatusController.shared?.open()
-                }
+                Button(L("Открыть задачи")) { StatusController.shared?.open(.tasks, for: .codex) }
             }
         } header: { Text(L("Автопродолжение")) } footer: {
             Footnote(text: L("Задача, упёршаяся в лимит, продолжается сама сразу после сброса — одно сообщение на раунд, без одобрений за вас. Включается для каждой задачи на вкладке «Задачи»."))
@@ -646,7 +677,7 @@ private struct AntigravityPane: View {
             })
             LabeledContent(L("Приложение Antigravity")) {
                 Text(app.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? L("не найдено"))
-                    .foregroundStyle(app == nil ? Theme.amber : .secondary)
+                    .foregroundStyle(app == nil ? Theme.amberText : .secondary)
             }
         } header: { Text(L("Где Antigravity")) } footer: {
             Footnote(text: L("Лимиты Cooldown читает командой agy /usage: локально, без обращения к модели и без расхода квоты. Команду agy ставит само приложение Antigravity при первом запуске."))
@@ -654,7 +685,7 @@ private struct AntigravityPane: View {
         Section {
             LabeledContent(L("Хук защиты")) {
                 switch AntigravityGuard.status {
-                case .on: Text(L("включён")).foregroundStyle(Theme.mint)
+                case .on: Text(L("включён")).foregroundStyle(Theme.mintText)
                 default: Text(guardEnabled ? L("не установлен") : L("защита выключена")).foregroundStyle(.secondary)
                 }
             }
@@ -801,7 +832,7 @@ private struct DiagnosticsPane: View {
                             Text(check.title)
                             if !check.detail.isEmpty { Footnote(text: check.detail) }
                             if let advice = check.advice {
-                                Text(advice).font(.caption).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+                                Text(advice).font(.caption).foregroundStyle(Theme.amberText).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         Spacer()
@@ -901,7 +932,7 @@ private struct PathRow: View {
                 Text(label)
                 Text(path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? L("не найдена"))
                     .font(.caption)
-                    .foregroundStyle(path == nil ? Theme.amber : .secondary)
+                    .foregroundStyle(path == nil ? Theme.amberText : .secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)

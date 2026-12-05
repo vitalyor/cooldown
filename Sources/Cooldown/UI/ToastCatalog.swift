@@ -52,33 +52,33 @@ enum ToastCatalog {
     }
 
     static func taskWaiting(_ provider: ProviderID, title: String, until: Date?) -> ToastContent {
-        ToastContent(key: "task-\(title)", kind: .waiting, provider: provider, title: L("«%@» ждёт сброса", "\(title)"),
+        ToastContent(key: "task-\(title)", kind: .waiting, provider: provider, title: L("«%@» ждёт сброса", "\(short(title))"),
                      body: until.map { L("Лимит кончился. Cooldown продолжит задачу сам в %@.", "\(Format.time($0))") }
                         ?? L("Лимит кончился. Cooldown продолжит задачу сам сразу после сброса."),
                      actions: [.open(.tasks)], life: .auto(9))
     }
 
     static func taskResumed(_ provider: ProviderID, title: String) -> ToastContent {
-        ToastContent(key: "task-\(title)", kind: .reset, provider: provider, title: L("«%@» продолжена", "\(title)"),
+        ToastContent(key: "task-\(title)", kind: .reset, provider: provider, title: L("«%@» продолжена", "\(short(title))"),
                      body: L("Лимит восстановился, Cooldown отправил «продолжай». Задача снова работает."),
                      actions: [.app(provider)], life: .auto(9))
     }
 
     static func taskFinished(_ provider: ProviderID, title: String, detail: String, threadId: String? = nil) -> ToastContent {
-        ToastContent(key: "task-\(title)", kind: .finished, provider: provider, title: L("%@ закончил «%@»", "\(provider.displayName)", "\(title)"),
+        ToastContent(key: "task-\(title)", kind: .finished, provider: provider, title: L("%@ закончил «%@»", "\(provider.displayName)", "\(short(title))"),
                      body: detail.isEmpty ? L("Задача завершена, можно посмотреть результат.") : detail,
                      actions: [threadId.map { .openCodexThread($0) } ?? .app(provider)],
                      life: .auto(12), threadId: threadId)
     }
 
     static func taskAttention(_ provider: ProviderID, title: String, reason: String) -> ToastContent {
-        ToastContent(key: "task-\(title)", kind: .attention, provider: provider, title: L("«%@» ждёт вашего решения", "\(title)"),
+        ToastContent(key: "task-\(title)", kind: .attention, provider: provider, title: L("«%@» ждёт вашего решения", "\(short(title))"),
                      body: reason.isEmpty ? L("Автопродолжение остановилось, нужно ваше участие.") : reason,
                      actions: [.app(provider)], life: .sticky)
     }
 
     static func taskBudget(_ provider: ProviderID, title: String) -> ToastContent {
-        ToastContent(key: "task-\(title)", kind: .warning, provider: provider, title: L("«%@»: попытки закончились", "\(title)"),
+        ToastContent(key: "task-\(title)", kind: .warning, provider: provider, title: L("«%@»: попытки закончились", "\(short(title))"),
                      body: L("Задача несколько раз упиралась в лимит. Автопродолжение остановлено, загляните в диалог."),
                      actions: [.app(provider)], life: .sticky)
     }
@@ -105,6 +105,13 @@ enum ToastCatalog {
                             body: (weekly ? L("«%@» остановлен: недельный лимит исчерпан. %@", "\(name)", "\(when)")
                                           : L("«%@» остановлен: лимит на 5 часов исчерпан. %@", "\(name)", "\(when)")) + (next.isEmpty ? "" : " " + next),
                             actions: actions.isEmpty ? [.openPanel] : actions, life: .sticky)
+    }
+
+    /// A thread's title may be its whole first message: its first line, shortened, on the card
+    /// (the key keeps the full title).
+    static func short(_ title: String) -> String {
+        let line = title.split(whereSeparator: \.isNewline).first.map(String.init) ?? title
+        return line.count > 80 ? String(line.prefix(80)).trimmingCharacters(in: .whitespaces) + "…" : line
     }
 
     static func failure(_ title: String, _ body: String, provider: ProviderID? = nil, retry: [ToastAction] = []) -> ToastContent {

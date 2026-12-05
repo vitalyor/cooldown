@@ -8,13 +8,16 @@ struct FeedScreen: View {
     @State private var seenBefore = EventLog.shared.lastSeen
     @State private var query = ""
     @State private var filter: ProviderID?
+    /// "Очистить" asks "Точно?" first: one click must not wipe the whole feed.
+    @State private var clearAskedAt: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 BackBar(title: L("События")) { screen = .home }
                 if !log.events.isEmpty {
-                    Button(L("Очистить")) { log.clear() }.buttonStyle(.link).font(.caption)
+                    Button(clearAskedAt == nil ? L("Очистить") : L("Точно?")) { clear() }
+                        .buttonStyle(.link).font(.caption)
                 }
             }
             if !log.events.isEmpty {
@@ -64,6 +67,19 @@ struct FeedScreen: View {
         .onAppear { log.markSeen() }
     }
 
+    private func clear() {
+        guard let asked = clearAskedAt else {
+            let now = Date()
+            clearAskedAt = now
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if clearAskedAt == now { clearAskedAt = nil } }
+            return
+        }
+        // The second click of a double-click is not a confirmation.
+        guard Date().timeIntervalSince(asked) >= 0.5 else { return }
+        clearAskedAt = nil
+        log.clear()
+    }
+
     private var groups: [(title: String, events: [CooldownEvent])] {
         let calendar = Calendar.current
         var result: [(String, [CooldownEvent])] = []
@@ -101,6 +117,7 @@ struct FeedScreen: View {
             } else if let thread = event.threadId {
                 Button { CodexApp.open(thread: thread) } label: { Image(systemName: "arrow.up.forward.app") }
                     .buttonStyle(.plain).foregroundStyle(.secondary).help(L("Открыть в Codex"))
+                    .accessibilityLabel(L("Открыть в Codex"))
             }
         }
     }

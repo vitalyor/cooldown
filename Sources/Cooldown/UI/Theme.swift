@@ -8,6 +8,10 @@ enum Theme {
     static let mint = dynamic(light: (0.05, 0.56, 0.45), dark: (0.33, 0.83, 0.68))
     static let amber = dynamic(light: (0.80, 0.55, 0.04), dark: (0.98, 0.76, 0.26))
     static let signal = dynamic(light: (0.83, 0.22, 0.24), dark: (1.00, 0.44, 0.44))
+    /// Amber and mint for text: the light-mode shades above are too pale to read on white
+    /// (under 4.5:1), so text gets deeper ones; dark mode is unchanged.
+    static let amberText = dynamic(light: (0.62, 0.40, 0.00), dark: (0.98, 0.76, 0.26))
+    static let mintText = dynamic(light: (0.02, 0.47, 0.37), dark: (0.33, 0.83, 0.68))
 
     static func tint(for provider: ProviderID) -> Color {
         switch provider {
@@ -430,6 +434,7 @@ struct GlassSegments<Value: Hashable, Label: View>: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(3)

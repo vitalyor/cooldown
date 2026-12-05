@@ -2,7 +2,6 @@ import Charts
 import SwiftUI
 
 struct LimitsTab: View {
-    @EnvironmentObject private var model: AppModel
     @ObservedObject var store: ProviderStore
     @Binding var screen: Screen
     let render: Bool
@@ -141,28 +140,34 @@ private struct ResetPlan: View {
                     Text(L("Через %@.", "\(Format.duration(max(60, reset.timeIntervalSince(now))))")).font(.callout).foregroundStyle(.secondary)
                 }
             }
-            HStack(spacing: 8) {
-                if let reminder {
-                    Button { ResetReminder.cancel(provider); self.reminder = nil } label: {
-                        Label(L("Напомню в %@", "\(Format.clock(reminder))"), systemImage: "bell.fill")
-                    }
-                    .buttonStyle(.glass)
-                    .help(L("Нажмите, чтобы отменить"))
-                } else if ResetReminder.possible(before: reset) {
-                    Button {
-                        ResetReminder.set(provider, reset: reset)
-                        reminder = ResetReminder.when(provider)
-                    } label: { Label(L("Напомнить за 10 минут"), systemImage: "bell") }
-                    .buttonStyle(.glass)
-                }
-                if provider == .codex {
-                    Button { screen = .schedule } label: { Label(L("Задача на момент сброса"), systemImage: "calendar.badge.clock") }
-                        .buttonStyle(.glass)
-                }
+            // Side by side when they fit; one under the other in longer languages.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons }
+                VStack(alignment: .leading, spacing: 8) { buttons }
             }
             .font(.callout)
         }
         .onAppear { reminder = ResetReminder.when(provider) }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if let reminder {
+            Button { ResetReminder.cancel(provider); self.reminder = nil } label: {
+                Label(L("Напомню в %@", "\(Format.clock(reminder))"), systemImage: "bell.fill")
+            }
+            .buttonStyle(.glass)
+            .help(L("Нажмите, чтобы отменить"))
+        } else if ResetReminder.possible(before: reset) {
+            Button {
+                ResetReminder.set(provider, reset: reset)
+                reminder = ResetReminder.when(provider)
+            } label: { Label(L("Напомнить за 10 минут"), systemImage: "bell") }
+            .buttonStyle(.glass)
+        }
+        if provider == .codex {
+            Button { screen = .schedule } label: { Label(L("Задача на момент сброса"), systemImage: "calendar.badge.clock") }
+                .buttonStyle(.glass)
+        }
     }
 }
 
@@ -173,6 +178,7 @@ private struct HeroRings: View {
     let now: Date
     let render: Bool
     @State private var shown: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The week's ring (or its line in the legend) under the pointer: the big number shows the week.
     @State private var weekFocused = false
 
@@ -246,6 +252,8 @@ private struct HeroRings: View {
 
     private func animateIn() {
         guard !render else { return }
+        // Reduce Motion: the rings are simply full, without the spring.
+        guard !reduceMotion else { shown = 1; return }
         shown = 0
         withAnimation(.spring(response: 1.1, dampingFraction: 0.85).delay(0.08)) { shown = 1 }
     }
@@ -585,7 +593,6 @@ private struct SourceLine: View {
 
 /// Shown on the Claude side until its limits have a source.
 private struct ClaudeConnect: View {
-    @EnvironmentObject private var model: AppModel
     @State private var message: String?
     @State private var failed = false
 

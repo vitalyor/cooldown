@@ -36,6 +36,7 @@ struct ClaudeChatsSection: View {
                                 Button(L("Убрать")) { list.remove(entry) }
                             } label: { Image(systemName: "ellipsis") }
                             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 28, height: 22)
+                            .accessibilityLabel(L("Ещё…"))
                         }
                     }
                 }

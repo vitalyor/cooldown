@@ -298,6 +298,7 @@
 "«Рефакторинг парсера» продолжится автоматически в %@." = "« Refonte du parseur » reprendra automatiquement à %@.";
 "«Рефакторинг парсера»: Codex спрашивает разрешение выполнить команду." = "« Refonte du parseur » : Codex demande l’autorisation d’exécuter une commande.";
 "«Рефакторинг парсера»: лимит восстановился, продолжение отправлено." = "« Refonte du parseur » : la limite est réinitialisée, la reprise a été envoyée.";
+"Автозапуск ждёт разрешения: Системные настройки → Основные → Объекты входа." = "Le lancement à l’ouverture de session attend votre autorisation : Réglages Système → Général → Ouverture.";
 "Автозапуск: %@" = "Lancement à l’ouverture de session : %@";
 "Автопродолжение" = "Reprise automatique";
 "Автопродолжение Codex" = "Reprise automatique de Codex";

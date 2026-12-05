@@ -298,6 +298,7 @@
 "«Рефакторинг парсера» продолжится автоматически в %@." = "“Parser refactoring” will continue automatically at %@.";
 "«Рефакторинг парсера»: Codex спрашивает разрешение выполнить команду." = "“Parser refactoring”: Codex asks for permission to run a command.";
 "«Рефакторинг парсера»: лимит восстановился, продолжение отправлено." = "“Parser refactoring”: the limit reset, the continuation was sent.";
+"Автозапуск ждёт разрешения: Системные настройки → Основные → Объекты входа." = "Launch at login is waiting for approval: System Settings → General → Login Items.";
 "Автозапуск: %@" = "Launch at login: %@";
 "Автопродолжение" = "Auto-continue";
 "Автопродолжение Codex" = "Codex auto-continue";
