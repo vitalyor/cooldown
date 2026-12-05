@@ -288,8 +288,14 @@ enum AgentHooks {
     [ -f "$dir/$service" ] && read -r state at < "$dir/$service"
     case "$at" in ''|*[!0-9]*) at=0;; esac
     # A fresh answer from Cooldown counts; "unchecked" (a network just changed) is checked here,
-    # and so is everything when this terminal names a proxy: its route is not Cooldown's.
-    proxy="$HTTPS_PROXY$https_proxy$ALL_PROXY$all_proxy"
+    # and so is everything when this terminal names a proxy the agent itself takes: its route is
+    # not Cooldown's. Claude Code (Node) follows only HTTPS_PROXY, and not a SOCKS one; Codex
+    # follows ALL_PROXY too. A proxy the agent ignores is ignored here as well.
+    case "$service" in
+      anthropic) proxy="$HTTPS_PROXY$https_proxy"; case "$proxy" in socks*|SOCKS*) proxy="";; esac;;
+      *) proxy="$HTTPS_PROXY$https_proxy$ALL_PROXY$all_proxy";;
+    esac
+    [ -z "$proxy" ] && export NO_PROXY='*' no_proxy='*' 
     cache="$dir/self-$service"
     cached=""; cached_at=0
     [ -z "$proxy" ] && [ -f "$cache" ] && read -r cached cached_at < "$cache"
@@ -309,7 +315,7 @@ enum AgentHooks {
       case "$service" in anthropic) hosts="api.anthropic.com claude.ai";; openai) hosts="chatgpt.com api.openai.com";; google) hosts="cloudcode-pa.googleapis.com";; *) pass;; esac
       # Each address the agent talks to, IPv4 and IPv6 apart (per-site VPN rules may let one of
       # them out directly; a VPN that carries one family lets the other out), all at once.
-      verdict=unchecked; known=""
+      verdict=unchecked; unknown=""
       tmp=$(mktemp -d "${TMPDIR:-/tmp}/cooldown-guard.XXXXXX" 2>/dev/null)
       if [ -n "$tmp" ]; then
         n=0; jobs=""
@@ -335,12 +341,12 @@ enum AgentHooks {
           [ -n "$loc" ] || continue
           if grep -qw "$loc" "$dir/forbidden" 2>/dev/null; then verdict=block; break; fi
           if [ -n "$ip" ] && grep -qxF "$ip" "$dir/refused" 2>/dev/null; then verdict=block; break; fi
-          [ -n "$ip" ] && grep -qxF "$ip" "$dir/known" 2>/dev/null && known=1
+          [ -n "$ip" ] && ! grep -qxF "$ip" "$dir/known" 2>/dev/null && unknown=1
           verdict=ok
         done
-        # New addresses hold work (when the person asked for that): none of the answers is one
-        # already allowed. An unfamiliar IPv6 beside a familiar IPv4 is the same VPN.
-        if [ "$verdict" = ok ] && [ -s "$dir/known" ] && [ -z "$known" ]; then verdict=new; fi
+        # New addresses hold work (when the person asked for that): any answer from an address not
+        # allowed yet, as Cooldown itself judges (an IPv6 or the second host may go another way).
+        if [ "$verdict" = ok ] && [ -s "$dir/known" ] && [ -n "$unknown" ]; then verdict=new; fi
         rm -rf "$tmp"
       fi
       # Only a passing answer is kept: a slow round or a VPN that just came back must not hold the

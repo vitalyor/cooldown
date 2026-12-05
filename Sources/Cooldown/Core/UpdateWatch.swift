@@ -47,6 +47,12 @@ enum UpdateWatch {
                 L("Новая версия подписана не тем же сертификатом — не устанавливаю.")))
             return
         }
+        // A restart would let the apps the guard paused go for a moment.
+        guard !RouteGuard.shared.holding else {
+            ToastController.shared.show(ToastCatalog.failure(L("Обновление отложено"),
+                L("Обновлю, когда защита VPN отпустит приложения и команды с телефона выполнятся.")))
+            return
+        }
         do {
             try GitHubUpdater.replaceApp(with: source)
         } catch {

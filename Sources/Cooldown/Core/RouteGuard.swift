@@ -243,7 +243,7 @@ final class RouteGuard: ObservableObject {
     /// Whether Cooldown and the agents may reach `provider` now: both routes right and fresh.
     nonisolated static func allows(_ provider: ProviderID, now: Date = Date()) -> Bool {
         guard live(now), !GuardService.of(provider).off else { return true }
-        guard let reading = state.get(GuardService.of(provider)), now.timeIntervalSince(reading.at) < freshFor else { return false }
+        guard let reading = state.get(GuardService.of(provider)), reading.at <= now, now.timeIntervalSince(reading.at) < freshFor else { return false }
         return reading.verdict == .ok && reading.appVerdict == .ok
     }
 
@@ -265,7 +265,8 @@ final class RouteGuard: ObservableObject {
     /// `settling` keeps the apps paused meanwhile, without a card).
     private func holds(_ verdict: RouteVerdict, _ reading: RouteReading) -> Bool {
         // An answer too old to let requests out (checks stalled) does not keep the apps going either.
-        if reading.at != .distantPast, Date().timeIntervalSince(reading.at) > Self.freshFor { return true }
+        // Nor one "from the future" (the clock was set back).
+        if reading.at != .distantPast, reading.at > Date() || Date().timeIntervalSince(reading.at) > Self.freshFor { return true }
         switch verdict {
         case .ok: return false
         case .forbidden, .refused, .unknown: return true
@@ -319,7 +320,12 @@ final class RouteGuard: ObservableObject {
         Freezer.recover()
         if quitObserver == nil {
             quitObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { Freezer.shared.thawAll() }
+                MainActor.assumeIsolated {
+                    // Cooldown is going (quit, update): the hooks no longer lean on its last "ok",
+                    // they check by themselves until the next run has checked.
+                    RouteGuard.shared.age()
+                    Freezer.shared.thawAll()
+                }
             }
         }
         apply()
@@ -416,7 +422,10 @@ final class RouteGuard: ObservableObject {
         }
         // Until the first check the apps wait, as after any network change.
         for service in GuardService.watched where readings[service] == nil {
-            readings[service] = RouteReading(verdict: .unchecked, exit: nil, appVerdict: .unchecked, appExit: nil, at: .distantPast)
+            let reading = RouteReading(verdict: .unchecked, exit: nil, appVerdict: .unchecked, appExit: nil, at: .distantPast)
+            readings[service] = reading
+            // The files may still hold the last run's "ok": the hooks must not trust it now.
+            writeState(service, reading)
         }
         settlingSince = Date()
         if unsettledSince == nil { unsettledSince = Date() }
@@ -639,6 +648,9 @@ final class RouteGuard: ObservableObject {
         // The network moved during the last pass: its answers counted, but they may be from before
         // the change. Checked again at once rather than at the next timer.
         let again = (rerun || started != generation) && Self.live(Date())
+        // Those answers may have left before the change: an "ok" among them lets nothing out
+        // until the check again says so (a wrong route keeps holding).
+        if again { age(); enforce() }
         let took = Date().timeIntervalSince(roundStart)
         if took > 8 || passes > 1 { AgentActivity.trace(String(format: "guard: round took %.1f s, %d passes", took, passes)) }
         // Paced by what must be caught quickly: the apps' route, and the direct one unless a proxy
@@ -673,7 +685,7 @@ final class RouteGuard: ObservableObject {
         } else {
             every = running || reading.verdict != .ok ? 15 : 60
         }
-        return Date().timeIntervalSince(reading.at) >= every * 0.9
+        return reading.at > Date() || Date().timeIntervalSince(reading.at) >= every * 0.9
     }
 
     private func releaseWaiters() {
@@ -853,7 +865,7 @@ final class RouteGuard: ObservableObject {
         // Another service seen from a new country: the VPN switched, so Google is due again now
         // (its reading stays valid meanwhile; at most every 15 s).
         if service != .google, let before = readings[service]?.exit?.country, let now = trace.direct?.country, before != now,
-           var google = readings[.google], google.at != .distantPast, Date().timeIntervalSince(google.at) > 15 {
+           var google = readings[.google], google.at != .distantPast, google.at > Date() || Date().timeIntervalSince(google.at) > 15 {
             google.at = min(google.at, Date().addingTimeInterval(-60))
             readings[.google] = google
             Self.state.set(.google, google)

@@ -240,6 +240,11 @@ final class GitHubUpdater: ObservableObject {
                 app = try await prepare(release)
             }
             if dryRun { state = L("Проверено: %@ готова к установке.", "\(release.version)"); return }
+            // The download took a while: the guard may have paused the apps meanwhile.
+            if RouteGuard.shared.holding || PhoneLink.shared.commandsWaiting {
+                state = L("Обновлю, когда защита VPN отпустит приложения и команды с телефона выполнятся.")
+                return
+            }
             state = L("Устанавливаю %@…", "\(release.version)")
             UserDefaults.standard.set(release.version, forKey: "updatingTo")
             try Self.replaceApp(with: app)
