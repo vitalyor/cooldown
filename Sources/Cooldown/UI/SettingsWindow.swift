@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CooldownLink
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
@@ -297,6 +298,9 @@ private struct GeneralPane: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(SettingsKey.refreshInterval) private var refreshInterval: Double = 60
     @State private var launchAtLogin = LoginItem.isEnabled
+    /// The switch is being set to what macOS reports: not a change by the person.
+    @State private var syncingLogin = false
+    @State private var loginNeedsApproval = false
     @State private var problem: String?
 
     var body: some View {
@@ -307,11 +311,21 @@ private struct GeneralPane: View {
         Section {
             OptionToggle(title: L("Открывать при входе в систему"), detail: L("Cooldown запустится сам после перезагрузки Mac."), isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, enabled in
+                    guard !syncingLogin else { syncingLogin = false; return }
+                    problem = nil
                     do { try LoginItem.set(enabled) } catch {
                         problem = L("Автозапуск: %@", "\(error.localizedDescription)")
-                        launchAtLogin = LoginItem.isEnabled
                     }
+                    syncLoginItem()
                 }
+                .onAppear(perform: syncLoginItem)
+            if loginNeedsApproval {
+                HStack {
+                    Footnote(text: L("Автозапуск ждёт разрешения: Системные настройки → Основные → Объекты входа."))
+                    Spacer()
+                    Button(L("Открыть Системные настройки")) { SMAppService.openSystemSettingsLoginItems() }
+                }
+            }
             Picker(selection: $refreshInterval) {
                 Text(L("Каждые 30 секунд")).tag(30.0)
                 Text(L("Каждую минуту")).tag(60.0)
@@ -328,6 +342,18 @@ private struct GeneralPane: View {
             LabeledContent(L("Быстрое меню")) { Text(L("Правый клик по значку")).foregroundStyle(.secondary) }
             if let problem { Footnote(text: problem) }
         } header: { Text(L("Запуск")) }
+    }
+
+    /// The switch shows what macOS says, not what was asked: a failed change or one still
+    /// waiting for approval in System Settings shows as off.
+    private func syncLoginItem() {
+        let status = SMAppService.mainApp.status
+        loginNeedsApproval = status == .requiresApproval
+        let actual = status == .enabled
+        if actual != launchAtLogin {
+            syncingLogin = true
+            launchAtLogin = actual
+        }
     }
 }
 
