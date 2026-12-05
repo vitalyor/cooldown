@@ -461,6 +461,137 @@ enum SelfTest {
                    "the answer to a Codex question is the app's own reply, and it is recognised as answered")
         }
         expect(PhoneLink.card(long).body.count <= PhoneLink.maxBody, "a card fits inside the push, so the phone needs no network to show it")
+        failures += historyChecks()
+        return failures
+    }
+
+    /// The history file and the readings: the clock set back, incremental thinning, lenient
+    /// reading of files from other versions, bounded cursors.
+    static func historyChecks() -> [String] {
+        var failures: [String] = []
+        func expect(_ condition: Bool, _ name: String) { if !condition { failures.append(name) } }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+        // The clock set back: a reading "from the future" gives way and is not restored.
+        do {
+            let future = LimitSnapshot(provider: .codex, fetchedAt: now.addingTimeInterval(3600))
+            let fresh = LimitSnapshot(provider: .codex, fetchedAt: now)
+            expect(future.isFutureDated(now) && !fresh.isFutureDated(now)
+                   && !LimitSnapshot(provider: .codex, fetchedAt: now.addingTimeInterval(60)).isFutureDated(now),
+                   "clock: only a reading over two minutes ahead is from the future")
+            expect(ProviderStore.supersedes(fresh, future, now: now) && ProviderStore.supersedes(fresh, nil, now: now)
+                   && !ProviderStore.supersedes(LimitSnapshot(provider: .codex, fetchedAt: now.addingTimeInterval(-60)), fresh, now: now),
+                   "clock: a fresh reading replaces one from the future, not a newer one")
+            expect(!ProviderStore.isFresh(age: -3600, limit: 600) && ProviderStore.isFresh(age: 30, limit: 600)
+                   && !ProviderStore.isFresh(age: 700, limit: 600), "clock: a negative age is stale")
+            var file = HistoryFile()
+            file.last = future
+            expect(HistoryFile.prepared(file, now: now).last == nil, "clock: a saved reading from the future is not restored")
+            file.last = fresh
+            expect(HistoryFile.prepared(file, now: now).last == fresh, "clock: a saved reading from the past is restored")
+            var moved = fresh
+            moved.fetchedAt = now.addingTimeInterval(10)
+            expect(!ProviderStore.differs(moved, fresh) && ProviderStore.differs(fresh, nil), "readings: the same numbers a moment later redraw nothing")
+        }
+
+        // Adding readings re-thins only the tail, with the same result as thinning everything.
+        do {
+            var all: [LimitSample] = []
+            var batch: [LimitSample] = []
+            var file = HistoryFile()
+            for i in 0..<400 {
+                let t = now.addingTimeInterval(Double(i) * 37 + Double(i % 5) * 3)
+                // A reset time that wobbles by a minute, then a new window.
+                let reset = now.addingTimeInterval(i < 200 ? 18000 + Double(i % 3) * 60 : 36000)
+                let sample = LimitSample(t: t, kind: i % 4 == 0 ? .weekly : .session, used: Double(i) / 4, resetsAt: reset)
+                all.append(sample)
+                batch.append(sample)
+                if i % 7 == 0 {
+                    file.add(samples: batch, now: now)
+                    batch = []
+                }
+            }
+            file.add(samples: batch, now: now)
+            // Late readings reaching back into the middle.
+            let late = [LimitSample(t: now.addingTimeInterval(1019), kind: .session, used: 99, resetsAt: now.addingTimeInterval(18030)),
+                        LimitSample(t: now.addingTimeInterval(5000), kind: .weekly, used: 98, resetsAt: now.addingTimeInterval(18000))]
+            all += late
+            file.add(samples: late, now: now)
+            expect(file.samples == HistoryFile.thin(all), "history: adding readings re-thins only the tail, same as thinning everything")
+            let count = file.samples.count
+            expect(!file.add(samples: [file.samples[count - 1]], now: now) && file.samples.count == count, "history: a reading already held changes nothing")
+            // Past a week, one point per window per ten minutes.
+            let old = (0..<30).map { LimitSample(t: now.addingTimeInterval(-10 * 86400 + Double($0) * 60), kind: .session, used: Double($0), resetsAt: now) }
+            let coarse = HistoryFile.coarsened(old + [LimitSample(t: now, kind: .session, used: 1, resetsAt: now)], before: now.addingTimeInterval(-7 * 86400))
+            expect(coarse.count == 4 && coarse[0].used == 9 && coarse.last?.t == now, "history: samples older than a week thinned to ten minutes")
+        }
+
+        // Files from other versions: a missing field takes its default; one bad part costs only itself.
+        do {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .secondsSince1970
+            func read(_ json: String) -> HistoryFile? { try? decoder.decode(HistoryFile.self, from: Data(json.utf8)) }
+            let bucket = #"{"key":{"hour":1800000000,"project":"/p","model":"m"},"counts":{"input":10,"output":5}}"# // l10n:skip
+            let old = read(#"{"version":1,"buckets":["# + bucket + #"],"samples":[{"t":1800000000,"kind":"session","used":5,"resetsAt":1800018000},"# // l10n:skip
+                           + #"{"t":1800000100,"kind":"monthly","used":5,"resetsAt":1800018000}],"cursors":{"/a.jsonl":{"offset":42}},"# // l10n:skip
+                           + #""last":{"provider":"codex","fetchedAt":1800000000,"session":{"kind":"session","usedPercent":5,"resetsAt":1800018000}}}"#) // l10n:skip
+            expect(old?.buckets.first?.counts == TokenCounts(input: 10, cached: 0, output: 5) && old?.samples.count == 1
+                   && old?.cursors["/a.jsonl"]?.offset == 42 && old?.cursors["/a.jsonl"]?.size == 42
+                   && old?.last?.session?.durationMinutes == 300 && old?.last?.extras == [] && old?.last?.limitReached == false,
+                   "history: an old file missing fields still reads")
+            let badLast = read(#"{"version":1,"buckets":["# + bucket + #"],"samples":[],"cursors":{"/a":{"offset":1}},"last":{"provider":"codex"}}"#) // l10n:skip
+            expect(badLast?.buckets.count == 1 && badLast?.last == nil, "history: an unreadable last reading costs only itself")
+            let badCursor = read(#"{"version":1,"buckets":["# + bucket + #"],"samples":[],"cursors":{"/a":{"size":1}}}"#) // l10n:skip
+            expect(badCursor != nil && badCursor?.buckets.isEmpty == true && badCursor?.cursors.isEmpty == true,
+                   "history: unreadable cursors drop the counts too, so nothing is counted twice")
+            // What is written now keeps every field an earlier version requires.
+            var file = HistoryFile()
+            file.last = LimitSnapshot(provider: .codex, session: LimitWindow(kind: .session, usedPercent: 1, durationMinutes: 300, resetsAt: now), fetchedAt: now)
+            file.cursors["/b"] = FileCursor(offset: 1, size: 2)
+            let text = (try? JSONEncoder().encode(file)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            expect(["\"version\"", "\"buckets\"", "\"samples\"", "\"cursors\"", "\"extras\"", "\"limitReached\"", "\"durationMinutes\"", "\"size\""]
+                    .allSatisfy(text.contains), "history: a file written now still reads in the previous version")
+        }
+
+        // Cursors stay small: a few recent response ids, in order; files gone are let go.
+        do {
+            var cursor = FileCursor(offset: 0, size: 0)
+            cursor.seen = Dictionary(uniqueKeysWithValues: (0..<64).map { ("old\($0)", TokenCounts()) })
+            for i in 0..<20 { cursor.remember("id\(i)", TokenCounts(input: i)) }
+            expect(cursor.seen?.count == FileCursor.seenLimit && cursor.seenOrder == (12..<20).map { "id\($0)" }, "cursors: only the latest responses are remembered, in order")
+            cursor.remember("id12", TokenCounts(input: 1))
+            expect(cursor.seenOrder?.last == "id12" && cursor.seen?.count == FileCursor.seenLimit, "cursors: a repeat moves to the end")
+            let here = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-selftest-\(UUID().uuidString)")
+            FileManager.default.createFile(atPath: here.path, contents: nil)
+            defer { try? FileManager.default.removeItem(at: here) }
+            var file = HistoryFile()
+            file.cursors = ["/nowhere/gone.jsonl": cursor, here.path: cursor, "/listed.jsonl": cursor]
+            var kept = file
+            kept.pruneTokens(now: Date(), listed: [])
+            file.pruneTokens(now: Date(), listed: ["/listed.jsonl"])
+            expect(Set(file.cursors.keys) == [here.path, "/listed.jsonl"] && kept.cursors.count == 3,
+                   "cursors: those of files gone are dropped, all kept when nothing could be listed")
+        }
+
+        // Things said once: the oldest let go first.
+        do {
+            var keys: [String] = []
+            for i in 0..<205 { keys = Insights.remembering("k\(i)", in: keys) ?? keys }
+            expect(keys.count == Insights.saidLimit && keys.first == "k5" && keys.last == "k204" && Insights.remembering("k204", in: keys) == nil,
+                   "insights: said keys trimmed oldest first")
+        }
+
+        // The weekly share per day: a drop away from a reset is a plan change, not a new week.
+        do {
+            let day: TimeInterval = 86400
+            let reset = now.addingTimeInterval(3 * day)
+            let readings: [(t: Date, used: Double)] = [(now, 50), (now.addingTimeInterval(day), 60), (now.addingTimeInterval(1.5 * day), 20),
+                                                       (now.addingTimeInterval(2 * day), 25), (reset.addingTimeInterval(600), 4)]
+            // Sums, so the test holds in any time zone (days split where the Mac's zone says).
+            let total = DailyLog.weekUse(readings, resets: [reset]).values.reduce(0, +)
+            expect(total == 10 + 5 + 4, "daily: a plan change mid-week is not a new week")
+            expect(DailyLog.weekUse(readings).values.reduce(0, +) == 10 + 20 + 5 + 4, "daily: without known resets a drop still starts a week")
+        }
         return failures
     }
 }

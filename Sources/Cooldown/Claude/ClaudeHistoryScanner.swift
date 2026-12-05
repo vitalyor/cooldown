@@ -45,14 +45,12 @@ final class ClaudeHistoryScanner: HistoryScanning {
         guard !counts.isZero else { return }
 
         let id = (message["id"] as? String) ?? (object["uuid"] as? String) ?? UUID().uuidString
-        var seen = cursor.seen ?? [:]
-        let already = seen[id] ?? TokenCounts()
+        let already = cursor.seen?[id] ?? TokenCounts()
         let delta = counts - already
-        seen[id] = TokenCounts(input: max(counts.input, already.input), cached: max(counts.cached, already.cached),
-                               output: max(counts.output, already.output))
-        // Repeats of one response sit next to each other, so a short memory is enough.
-        if seen.count > 64, let current = seen[id] { seen = [id: current] }
-        cursor.seen = seen
+        // Repeats of one response sit next to each other, so a short memory (the latest few, in
+        // order) is enough; a long one would be carried in every file's cursor.
+        cursor.remember(id, TokenCounts(input: max(counts.input, already.input), cached: max(counts.cached, already.cached),
+                                        output: max(counts.output, already.output)))
         guard !delta.isZero else { return }
 
         let key = BucketKey(hour: hourStart(time), project: cursor.cwd ?? "", model: model)

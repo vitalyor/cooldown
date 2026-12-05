@@ -334,6 +334,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        // The history is written every few minutes; what came since is written now.
+        MainActor.assumeIsolated { AppModel.shared.flushHistory() }
+    }
+
     @MainActor
     private func prepareSnapshot() -> URL? {
         let arguments = CommandLine.arguments
