@@ -299,7 +299,7 @@ final class RouteGuard: ObservableObject {
     struct Blocked: LocalizedError {
         let provider: ProviderID
         var errorDescription: String? {
-            L("Пауза: маршрут к %@ сейчас идёт мимо VPN или не проверен. Cooldown не обращается к нему, пока всё не придёт в норму.", provider.displayName)
+            L("Пауза: %@ сейчас видит вас без VPN, или это не удалось проверить. Cooldown не обращается к нему, пока всё не наладится.", provider.displayName)
         }
     }
 
@@ -1079,17 +1079,19 @@ final class RouteGuard: ObservableObject {
             .sorted { ($0.service.rawValue, $0.exit.ip) < ($1.service.rawValue, $1.exit.ip) }
         guard !items.isEmpty else { dismiss("route-exit"); return }
         let services = GuardService.watched.filter { service in items.contains { $0.service == service } }
+        // "Now through Germany, 198.51.100.7 (before: USA-1)": the country first, the address for those who know it.
         let lines = items.map { item -> String in
-            let before = lastGood[item.service].map { Self.exitName(item.service, $0.ip) ?? $0.ip } ?? L("прежний адрес")
-            return L("%@: %@ → %@, %@", item.service.name, before, item.exit.ip, item.exit.countryName)
+            let now = items.count == 1 ? L("Теперь через: %@, %@.", item.exit.countryName, item.exit.ip)
+                : L("%@ — теперь через: %@, %@.", item.service.name, item.exit.countryName, item.exit.ip)
+            guard let before = lastGood[item.service].map({ Self.exitName(item.service, $0.ip) ?? $0.ip }) else { return now }
+            return now + " " + L("Раньше: %@.", before)
         }
         let key = pendingKey
-        let one = Set(items.map(\.exit.ip)).count == 1
         let question = Settings.guardHoldNew ? L("Работа на паузе, пока вы не ответите. Это ваш VPN?")
-            : (one ? L("Работа не остановлена. Разрешить этот адрес?") : L("Работа не остановлена. Разрешить эти адреса?"))
+            : L("Работа не остановлена. Это ваш VPN?")
         // While it holds work it is a decision that waits for you, like an agent's question.
         var content = ToastContent(key: "route-exit", kind: Settings.guardHoldNew ? .attention : .info, provider: services.count == 1 ? services[0].provider : nil,
-                                   title: L("Маршрут к %@ сменился", Self.names(services)),
+                                   title: services.count == 1 ? L("%@ выходит в сеть через новый адрес", Self.names(services)) : L("%@ выходят в сеть через новый адрес", Self.names(services)),
                                    body: lines.joined(separator: "\n") + "\n" + question,
                                    actions: [.guardExit(.remember, key), .guardExit(.once, key), .guardExit(.refuse, key)], life: .sticky)
         // While it holds work, only an answer takes it away (a closed card would leave the work held).
@@ -1226,8 +1228,8 @@ final class RouteGuard: ObservableObject {
             cliNoted = true
             let tools = quietOnes.map(\.terminalName).joined(separator: L(" и "))
             present(ToastContent(key: "route-cli", kind: .info, provider: quietOnes.count == 1 ? quietOnes[0].provider : nil,
-                                 title: L("Приложения работают через прокси"),
-                                 body: L("%@ в Терминале без прокси пошёл бы напрямую — его сообщения задерживаются. Задайте HTTPS_PROXY в Терминале, и хук пропустит их.", tools),
+                                 title: L("Терминал идёт мимо VPN"),
+                                 body: L("Приложения работают через VPN, а %@ в Терминале — мимо него, поэтому сообщения из Терминала пока не уходят. Включите в приложении VPN режим для всего трафика (TUN) или задайте в Терминале HTTPS_PROXY.", tools),
                                  actions: [.openSettings(.vpn)], life: .auto(12)), notify: false)
         }
         let blocked = self.blocked.filter(alarming)
@@ -1242,7 +1244,7 @@ final class RouteGuard: ObservableObject {
                 dismiss("route-guard")
                 if announced {
                     present(ToastContent(key: "route-ok", kind: .reset, provider: nil, title: L("VPN снова работает"),
-                                         body: L("Маршрут в норме, всё продолжено."), actions: [], life: .auto(8)), notify: true)
+                                         body: L("Агенты снова выходят в сеть через VPN, всё продолжено."), actions: [], life: .auto(8)), notify: true)
                 }
                 announced = false
             }
@@ -1304,29 +1306,29 @@ final class RouteGuard: ObservableObject {
         // Grouped by country: "Claude and Codex see Russia".
         let byCountry = Dictionary(grouping: forbidden) { verdict($0).1?.countryName ?? "?" }
         for (country, services) in byCountry.sorted(by: { $0.key < $1.key }) {
-            lines.append(services.count == 1 ? L("%@ видит страну «%@».", Self.names(services), country) : L("%@ видят страну «%@».", Self.names(services), country))
+            lines.append(services.count == 1 ? L("%@ видит вас в стране «%@».", Self.names(services), country) : L("%@ видят вас в стране «%@».", Self.names(services), country))
         }
         for service in refused {
-            lines.append(L("%@: адрес %@ вы запретили.", service.name, verdict(service).1?.ip ?? "?"))
+            lines.append(L("%@: адрес VPN %@ вы запретили.", service.name, verdict(service).1?.ip ?? "?"))
         }
-        if !unchecked.isEmpty { lines.append(L("%@: не удалось проверить маршрут.", Self.names(unchecked))) }
+        if !unchecked.isEmpty { lines.append(L("%@: не удалось проверить, работает ли VPN.", Self.names(unchecked))) }
         let frozen = Freezer.shared.frozenNames
         if !frozen.isEmpty { lines.append(L("На паузе: %@.", frozen.joined(separator: ", "))) }
         let tools = blocked.filter {
             $0 == .google ? AntigravityGuard.status == .on : AgentHooks.guardStatus($0 == .anthropic ? .claude : .codex) == .on
         }.map { $0 == .google ? "Antigravity" : $0.terminalName }
-        if tools.count == 1 { lines.append(L("%@ не отправит сообщения, пока маршрут не придёт в норму.", tools[0])) }
-        if tools.count > 1 { lines.append(L("%@ не отправят сообщения, пока маршрут не придёт в норму.", tools.joined(separator: L(" и ")))) }
+        if tools.count == 1 { lines.append(L("%@ пока не отправит сообщения.", tools[0])) }
+        if tools.count > 1 { lines.append(L("%@ пока не отправят сообщения.", tools.joined(separator: L(" и ")))) }
         lines.append(L("Продолжу сам, когда всё наладится."))
         // The title says the real reason: a forbidden country is the VPN's fault, a refused address
         // is the person's own choice (the VPN may be fine), and no answer is neither.
         let title: String
         if !forbidden.isEmpty {
-            title = everything && refused.isEmpty ? L("VPN не работает — работа остановлена") : L("Маршрут к %@ идёт мимо VPN", Self.names(forbidden))
+            title = everything && refused.isEmpty ? L("VPN не работает — работа остановлена") : (forbidden.count == 1 ? L("%@ видит вас без VPN", Self.names(forbidden)) : L("%@ видят вас без VPN", Self.names(forbidden)))
         } else if !refused.isEmpty {
-            title = L("Запрещённый адрес — %@ на паузе", Self.names(refused))
+            title = L("Запрещённый адрес VPN — %@ на паузе", Self.names(refused))
         } else {
-            title = L("Не удалось проверить маршрут к %@", Self.names(unchecked))
+            title = L("Не удалось проверить VPN для %@", Self.names(unchecked))
         }
         return ToastContent(key: "route-guard", kind: .warning, provider: blocked.count == 1 ? blocked[0].provider : nil,
                             title: title, body: lines.joined(separator: "\n"),
@@ -1397,7 +1399,7 @@ final class RouteGuard: ObservableObject {
             dismiss("route-exit")
             // Said on a card (and on the phone), with the way back.
             present(ToastContent(key: "route-paused", kind: .info, provider: nil, title: L("Защита VPN выключена"),
-                                 body: L("До %@. Пока она выключена, агенты работают без проверки маршрута.", Format.clock(Date().addingTimeInterval(seconds ?? 0))),
+                                 body: L("До %@. Пока она выключена, агенты работают без проверки VPN.", Format.clock(Date().addingTimeInterval(seconds ?? 0))),
                                  actions: [.guardResume], life: .sticky), notify: false)
         } else {
             dismiss("route-paused")
@@ -1448,8 +1450,8 @@ final class RouteGuard: ObservableObject {
             // Switched off for this agent: its hook lets everything through.
             files.append(("skip-" + service.rawValue, service.off ? "off\n" : nil))
             let block = L("Cooldown: %@ сейчас видит вас не через VPN. Запрос не отправлен — повторите, когда VPN заработает.", service.name)
-            let unchecked = L("Cooldown: не удалось проверить маршрут к %@. Запрос не отправлен — проверьте VPN и повторите.", service.name)
-            let new = L("Cooldown: маршрут к %@ идёт через новый адрес. Запрос не отправлен — разрешите адрес в Cooldown, если это ваш VPN.", service.name)
+            let unchecked = L("Cooldown: не удалось проверить, видит ли %@ вас через VPN. Запрос не отправлен — проверьте VPN и повторите.", service.name)
+            let new = L("Cooldown: %@ видит вас через новый адрес. Запрос не отправлен — если это ваш VPN, разрешите адрес в Cooldown.", service.name)
             files.append(("msg-\(service.rawValue)-block", clean(block)))
             files.append(("msg-\(service.rawValue)-unchecked", clean(unchecked)))
             files.append(("msg-\(service.rawValue)-new", clean(new)))
@@ -1621,10 +1623,10 @@ enum RouteHoldReason {
     /// One line about `name`'s route, for the window.
     func line(_ name: String) -> String {
         switch self {
-        case .bypass(let exit): return L("%@: маршрут идёт через %@ — мимо VPN.", name, exit.countryName)
-        case .refused(let exit): return L("%@: адрес %@ запрещён в настройках защиты.", name, exit.ip)
-        case .newAddress(let exit): return L("%@: новый адрес %@ ждёт вашего ответа.", name, exit.ip)
-        case .unanswered: return L("%@: маршрут не удаётся проверить.", name)
+        case .bypass(let exit): return L("%@ видит вас в стране «%@» — без VPN.", name, exit.countryName)
+        case .refused(let exit): return L("%@: адрес VPN %@ запрещён в настройках защиты.", name, exit.ip)
+        case .newAddress(let exit): return L("%@: новый адрес VPN %@ ждёт вашего ответа.", name, exit.ip)
+        case .unanswered: return L("%@: не удаётся проверить VPN.", name)
         }
     }
 }
