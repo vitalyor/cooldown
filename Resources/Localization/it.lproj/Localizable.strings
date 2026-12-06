@@ -376,7 +376,6 @@
 "В релизе нет SHA256SUMS.txt — обновление не установлено." = "La versione non ha SHA256SUMS.txt — l’aggiornamento non è stato installato.";
 "В среднем на одну задачу: доля лимита на 5 часов, токены и время. Помогает выбрать модель под задачу." = "In media per attività: quota del limite di 5 ore, token e tempo. Aiuta a scegliere il modello giusto.";
 "В углу экрана появляется карточка: агент закончил, просит разрешения выполнить команду или упёрся в лимит. Отвечать можно прямо на ней, не переключаясь в окно агента." = "Nell’angolo dello schermo compare una scheda: un agente ha finito, chiede il permesso di eseguire un comando o ha raggiunto un limite. Puoi rispondere direttamente lì, senza passare alla finestra dell’agente.";
-"В этой сборке Cooldown нет сетевого фильтра: он есть только в сборке, подписанной у Apple." = "Questa build di Cooldown non ha il filtro di rete: c’è solo nelle build firmate con Apple.";
 "Вариант ответа не найден." = "Opzione di risposta non trovata.";
 "Ваш Mac" = "Il tuo Mac";
 "Ваш ответ" = "La tua risposta";
@@ -1438,6 +1437,7 @@
 "Чтобы хватило до сброса: до %@ в день" = "Per arrivare al ripristino: fino a %@ al giorno";
 "Чуть сбавьте обороты — или запланируйте паузу." = "Rallenta un po’, oppure pianifica una pausa.";
 "Эта кнопка уже не актуальна." = "Questo pulsante non è più valido.";
+"Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub." = "Questa copia di Cooldown è stata compilata senza il filtro di rete. La versione scaricata da GitHub lo include.";
 "Эта сессия сейчас не работает и не остановлена лимитом, продолжать нечего." = "Questa sessione non è in corso e non è stata fermata dal limite: niente da riprendere.";
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "Queste conversazioni non hanno la ripresa automatica. «Collega», e se raggiungono il limite Cooldown le riprenderà dopo il ripristino.";
 "Это %@ всей работы %@ с начала недели." = "È il %@ di tutto il lavoro di %@ dall’inizio della settimana.";

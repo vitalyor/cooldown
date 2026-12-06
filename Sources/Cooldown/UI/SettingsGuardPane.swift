@@ -282,7 +282,7 @@ private struct FilterSection: View {
                 .disabled(filter.status == .missing || filter.status == .starting)
             switch filter.status {
             case .missing:
-                Note(symbol: "info.circle", text: L("В этой сборке Cooldown нет сетевого фильтра: он есть только в сборке, подписанной у Apple."), color: .secondary).font(.caption)
+                Note(symbol: "info.circle", text: L("Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub."), color: .secondary).font(.caption)
             case .starting:
                 Note(symbol: "hourglass", text: L("macOS спрашивает разрешение…"), color: Theme.amber).font(.caption)
             case .needsApproval:

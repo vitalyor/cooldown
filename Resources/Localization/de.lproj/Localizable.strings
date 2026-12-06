@@ -376,7 +376,6 @@
 "В релизе нет SHA256SUMS.txt — обновление не установлено." = "Im Release fehlt SHA256SUMS.txt — das Update wurde nicht installiert.";
 "В среднем на одну задачу: доля лимита на 5 часов, токены и время. Помогает выбрать модель под задачу." = "Im Schnitt pro Aufgabe: Anteil am 5-Stunden-Limit, Tokens und Zeit. Hilft, das passende Modell zu wählen.";
 "В углу экрана появляется карточка: агент закончил, просит разрешения выполнить команду или упёрся в лимит. Отвечать можно прямо на ней, не переключаясь в окно агента." = "In der Bildschirmecke erscheint eine Karte: Ein Agent ist fertig, bittet um Erlaubnis für einen Befehl oder hat ein Limit erreicht. Sie können direkt darauf antworten, ohne ins Fenster des Agenten zu wechseln.";
-"В этой сборке Cooldown нет сетевого фильтра: он есть только в сборке, подписанной у Apple." = "Dieser Build von Cooldown hat keinen Netzwerkfilter: Er ist nur in bei Apple signierten Builds enthalten.";
 "Вариант ответа не найден." = "Antwortoption nicht gefunden.";
 "Ваш Mac" = "Dein Mac";
 "Ваш ответ" = "Ihre Antwort";
@@ -1438,6 +1437,7 @@
 "Чтобы хватило до сброса: до %@ в день" = "Damit es bis zum Zurücksetzen reicht: bis zu %@ pro Tag";
 "Чуть сбавьте обороты — или запланируйте паузу." = "Etwas langsamer – oder plane eine Pause.";
 "Эта кнопка уже не актуальна." = "Diese Taste ist nicht mehr aktuell.";
+"Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub." = "Diese Kopie von Cooldown wurde ohne Netzwerkfilter gebaut. Die von GitHub geladene Version enthält ihn.";
 "Эта сессия сейчас не работает и не остановлена лимитом, продолжать нечего." = "Diese Sitzung läuft nicht und wurde nicht vom Limit gestoppt — nichts fortzusetzen.";
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "Diese Unterhaltungen haben kein Auto-Fortsetzen. „Verbinden“ — und stoßen sie ans Limit, setzt Cooldown sie nach dem Zurücksetzen fort.";
 "Это %@ всей работы %@ с начала недели." = "Das sind %@ der gesamten Arbeit von %@ seit Wochenbeginn.";

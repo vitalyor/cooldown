@@ -376,7 +376,6 @@
 "В релизе нет SHA256SUMS.txt — обновление не установлено." = "La versión no tiene SHA256SUMS.txt; la actualización no se instaló.";
 "В среднем на одну задачу: доля лимита на 5 часов, токены и время. Помогает выбрать модель под задачу." = "De media por tarea: parte del límite de 5 horas, tokens y tiempo. Ayuda a elegir el modelo para cada trabajo.";
 "В углу экрана появляется карточка: агент закончил, просит разрешения выполнить команду или упёрся в лимит. Отвечать можно прямо на ней, не переключаясь в окно агента." = "En la esquina de la pantalla aparece una tarjeta: un agente terminó, pide permiso para ejecutar un comando o llegó a un límite. Puedes responder en ella sin cambiar a la ventana del agente.";
-"В этой сборке Cooldown нет сетевого фильтра: он есть только в сборке, подписанной у Apple." = "Esta versión de Cooldown no tiene filtro de red: solo viene en versiones firmadas con Apple.";
 "Вариант ответа не найден." = "No se encontró la opción de respuesta.";
 "Ваш Mac" = "Tu Mac";
 "Ваш ответ" = "Su respuesta";
@@ -1438,6 +1437,7 @@
 "Чтобы хватило до сброса: до %@ в день" = "Para que alcance hasta el restablecimiento: hasta %@ al día";
 "Чуть сбавьте обороты — или запланируйте паузу." = "Baja un poco el ritmo, o planea una pausa.";
 "Эта кнопка уже не актуальна." = "Este botón ya no está vigente.";
+"Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub." = "Esta copia de Cooldown se compiló sin el filtro de red. La versión descargada de GitHub lo incluye.";
 "Эта сессия сейчас не работает и не остановлена лимитом, продолжать нечего." = "Esta sesión no está en marcha y no la detuvo el límite: no hay nada que reanudar.";
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "Estas conversaciones no tienen reanudación automática. «Conectar», y si llegan al límite, Cooldown las continuará tras el restablecimiento.";
 "Это %@ всей работы %@ с начала недели." = "Es el %@ de todo el trabajo de %@ desde el inicio de la semana.";

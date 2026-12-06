@@ -376,7 +376,6 @@
 "В релизе нет SHA256SUMS.txt — обновление не установлено." = "The release has no SHA256SUMS.txt — the update was not installed.";
 "В среднем на одну задачу: доля лимита на 5 часов, токены и время. Помогает выбрать модель под задачу." = "On average per task: share of the 5-hour limit, tokens and time. Helps pick a model for the job.";
 "В углу экрана появляется карточка: агент закончил, просит разрешения выполнить команду или упёрся в лимит. Отвечать можно прямо на ней, не переключаясь в окно агента." = "A card appears in the corner of the screen: an agent finished, asks permission to run a command or hit a limit. You can answer right on it without switching to the agent’s window.";
-"В этой сборке Cooldown нет сетевого фильтра: он есть только в сборке, подписанной у Apple." = "This build of Cooldown has no network filter: it comes only in builds signed with Apple.";
 "Вариант ответа не найден." = "Answer option not found.";
 "Ваш Mac" = "Your Mac";
 "Ваш ответ" = "Your answer";
@@ -1438,6 +1437,7 @@
 "Чтобы хватило до сброса: до %@ в день" = "To last until the reset: up to %@ a day";
 "Чуть сбавьте обороты — или запланируйте паузу." = "Ease off a little — or plan a pause.";
 "Эта кнопка уже не актуальна." = "This button is no longer current.";
+"Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub." = "This copy of Cooldown was built without the network filter. The version downloaded from GitHub has it.";
 "Эта сессия сейчас не работает и не остановлена лимитом, продолжать нечего." = "This session isn't running and wasn't stopped by the limit — nothing to continue.";
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "These conversations have no auto-continue. “Connect” — and if they hit the limit, Cooldown continues them after the reset.";
 "Это %@ всей работы %@ с начала недели." = "That's %@ of all %@ work since the start of the week.";

@@ -376,7 +376,6 @@
 "В релизе нет SHA256SUMS.txt — обновление не установлено." = "La version n’a pas de SHA256SUMS.txt — la mise à jour n’a pas été installée.";
 "В среднем на одну задачу: доля лимита на 5 часов, токены и время. Помогает выбрать модель под задачу." = "En moyenne par tâche : part de la limite de 5 heures, tokens et durée. Aide à choisir le modèle adapté.";
 "В углу экрана появляется карточка: агент закончил, просит разрешения выполнить команду или упёрся в лимит. Отвечать можно прямо на ней, не переключаясь в окно агента." = "Une carte apparaît dans le coin de l’écran : un agent a fini, demande l’autorisation d’exécuter une commande ou a atteint une limite. Vous pouvez répondre directement dessus, sans passer à la fenêtre de l’agent.";
-"В этой сборке Cooldown нет сетевого фильтра: он есть только в сборке, подписанной у Apple." = "Cette version de Cooldown n’a pas de filtre réseau : il n’existe que dans les versions signées auprès d’Apple.";
 "Вариант ответа не найден." = "Option de réponse introuvable.";
 "Ваш Mac" = "Votre Mac";
 "Ваш ответ" = "Votre réponse";
@@ -1438,6 +1437,7 @@
 "Чтобы хватило до сброса: до %@ в день" = "Pour tenir jusqu’à la réinitialisation : jusqu’à %@ par jour";
 "Чуть сбавьте обороты — или запланируйте паузу." = "Levez un peu le pied — ou prévoyez une pause.";
 "Эта кнопка уже не актуальна." = "Ce bouton n’est plus d’actualité.";
+"Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub." = "Cette copie de Cooldown a été compilée sans le filtre réseau. La version téléchargée sur GitHub l’inclut.";
 "Эта сессия сейчас не работает и не остановлена лимитом, продолжать нечего." = "Cette session ne tourne pas et n’a pas été arrêtée par la limite — rien à reprendre.";
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "Ces conversations n’ont pas de reprise automatique. « Connecter » — et si elles atteignent la limite, Cooldown les reprendra après la réinitialisation.";
 "Это %@ всей работы %@ с начала недели." = "C’est %@ de tout le travail de %@ depuis le début de la semaine.";

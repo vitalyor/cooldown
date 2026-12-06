@@ -1520,7 +1520,6 @@
  "Агенты работают без проверки VPN.": "Die Agenten arbeiten ohne VPN-Prüfung.",
  "Агенты снова выходят в сеть через VPN, всё продолжено.": "Die Agenten gehen wieder über das VPN ins Netz, alles läuft weiter.",
  "Адреса VPN": "VPN-Adressen",
- "В этой сборке Cooldown нет сетевого фильтра: он есть только в сборке, подписанной у Apple.": "Dieser Build von Cooldown hat keinen Netzwerkfilter: Er ist nur in bei Apple signierten Builds enthalten.",
  "Ваш Mac": "Dein Mac",
  "Вижу: США": "Ich sehe: USA",
  "Всё продолжится само, когда VPN снова заработает.": "Alles geht von selbst weiter, sobald das VPN wieder funktioniert.",
@@ -1686,5 +1685,6 @@
  "Claude: осталось 30%": "Claude: 30 % übrig",
  "В углу экрана появляется карточка: агент закончил, просит разрешения выполнить команду или упёрся в лимит. Отвечать можно прямо на ней, не переключаясь в окно агента.": "In der Bildschirmecke erscheint eine Karte: Ein Agent ist fertig, bittet um Erlaubnis für einen Befehl oder hat ein Limit erreicht. Sie können direkt darauf antworten, ohne ins Fenster des Agenten zu wechseln.",
  "«Продолжай»": "„Mach weiter“",
- "Карточка с пометкой «ждёт вас» не исчезнет, пока вы не ответите. «Открыть чат» переносит прямо в нужный разговор.": "Eine Karte mit „wartet auf Sie“ bleibt, bis Sie antworten. „Chat öffnen“ führt direkt zum richtigen Gespräch."
+ "Карточка с пометкой «ждёт вас» не исчезнет, пока вы не ответите. «Открыть чат» переносит прямо в нужный разговор.": "Eine Karte mit „wartet auf Sie“ bleibt, bis Sie antworten. „Chat öffnen“ führt direkt zum richtigen Gespräch.",
+ "Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub.": "Diese Kopie von Cooldown wurde ohne Netzwerkfilter gebaut. Die von GitHub geladene Version enthält ihn."
 }
