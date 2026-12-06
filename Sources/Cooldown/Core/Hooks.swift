@@ -511,12 +511,18 @@ enum AgentHooks {
     /// tokens, about what forty short messages cost). This Stop hook waits quietly in the
     /// background after each turn of an interactive session. When the person presses "Продлить"
     /// on Cooldown's card, Cooldown leaves a file and the hook wakes the session once (Claude Code's
-    /// `asyncRewake`): the model answers "ok", that answer reads the context from the cache, and
+    /// `asyncRewake`): the model answers with one short line (the cache's new time), that answer reads the context from the cache, and
     /// the cache lives another hour. Nothing happens without the press.
     static let keepMarker = "cooldown-keep"
     static var keepScript: URL { directory.appendingPathComponent(keepMarker) }
     static var keepDir: URL { Settings.appSupport.appendingPathComponent("keep", isDirectory: true) }
-    static let keepMessage = "Cooldown: the person asked to keep this session's prompt cache warm. Reply with the single word ok. Do not call any tools and do nothing else." // l10n:skip
+    /// The start of every wake's message: how the woken turn is told from the person's own.
+    static let keepMessage = "Cooldown: the person asked to keep this session's prompt cache warm." // l10n:skip
+    /// With no line from Cooldown (a press from an older version), the short answer.
+    static let keepPlain = keepMessage + " Reply with the single word ok. Do not call any tools and do nothing else." // l10n:skip
+    /// The answer Cooldown asks for: the line it put in the press file (the cache's new time, in
+    /// the person's language).
+    static let keepAsk = keepMessage + " Reply with exactly this line and nothing else, and do not call any tools:" // l10n:skip
 
     /// Only an interactive session waits: `claude -p` keeps running until its background hooks
     /// end, so there it leaves at once. One waiter per session (the newest turn's); it ends when
@@ -552,8 +558,9 @@ enum AgentHooks {
       # The session ended.
       if [ "$parent" -le 1 ] || ! kill -0 "$parent" 2>/dev/null; then rm -f "$dir/$sid.pid"; exit 0; fi
       if [ -f "$dir/$sid.go" ]; then
+        line=$(head -c 300 "$dir/$sid.go" 2>/dev/null | tr -d '\\r\\n')
         rm -f "$dir/$sid.go" "$dir/$sid.pid"
-        printf '%s\\n' "\(keepMessage)"
+        if [ -n "$line" ]; then printf '%s %s\\n' "\(keepAsk)" "$line"; else printf '%s\\n' "\(keepPlain)"; fi
         exit 2
       fi
     done

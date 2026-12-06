@@ -297,7 +297,7 @@
 "«%@»: работа не закончена, но новых шагов нет. Возможно, стоит заглянуть." = "«%@»: el trabajo no está terminado, pero no hay pasos nuevos. Quizá valga la pena echar un vistazo.";
 "«Настройки → Обновления»." = "Ajustes → Actualizaciones.";
 "«Настройки → Основные → Готовность» → «Исправить»." = "Ajustes → General → Preparación → «Arreglar».";
-"«Продлить» отправит в сессию одно короткое «ok»: кэш проживёт ещё час." = "«Mantener» envía un breve «ok» a la sesión: la caché dura otra hora.";
+"«Продлить» отправит в сессию одно короткое сообщение, Claude ответит одной строкой: кэш проживёт ещё час." = "«Mantener» envía un mensaje breve a la sesión y Claude responde con una línea: la caché dura otra hora.";
 "«Рефакторинг парсера» продолжится автоматически в %@." = "«Refactorización del parser» seguirá automáticamente a las %@.";
 "«Рефакторинг парсера»: Codex спрашивает разрешение выполнить команду." = "«Refactorización del parser»: Codex pide permiso para ejecutar un comando.";
 "«Рефакторинг парсера»: лимит восстановился, продолжение отправлено." = "«Refactorización del parser»: el límite se ha restablecido, se envió la reanudación.";
@@ -630,6 +630,7 @@
 "Контекст — %@ тыс. токенов. Если вернётесь к сессии после %@, Claude прочитает его заново целиком, а это в десятки раз дороже короткого сообщения." = "Contexto: %@ mil tokens. Si vuelves después de las %@, Claude lo leerá todo de nuevo, lo que cuesta decenas de veces un mensaje corto.";
 "Кончится" = "Se acaba";
 "Кэш Claude скоро остынет" = "La caché de Claude se enfriará pronto";
+"Кэш продлён до %@." = "Caché mantenida hasta las %@.";
 "Легче обычного: обычно к этому моменту %@, сейчас %@." = "Menos de lo habitual: normalmente %@ a estas alturas, ahora %@.";
 "Лимит %@ восстановился" = "El límite de %@ volvió";
 "Лимит %@ восстановлен" = "Límite de %@ restablecido";

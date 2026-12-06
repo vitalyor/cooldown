@@ -174,7 +174,7 @@ final class ClaudeCacheWatch {
         let size = "\(max(1, cache.context / 1000))"
         let clock = Format.clock(cache.expires)
         var body = L("Контекст — %@ тыс. токенов. Если вернётесь к сессии после %@, Claude прочитает его заново целиком, а это в десятки раз дороже короткого сообщения.", size, clock)
-        body += "\n" + (canExtend ? L("«Продлить» отправит в сессию одно короткое «ok»: кэш проживёт ещё час.")
+        body += "\n" + (canExtend ? L("«Продлить» отправит в сессию одно короткое сообщение, Claude ответит одной строкой: кэш проживёт ещё час.")
                                   : L("Чтобы продлить, напишите в сессию что-нибудь до %@.", clock))
         return ToastContent(key: cardKey(id), kind: .info, provider: .claude,
                             title: L("«%@»: кэш остынет в %@", title, clock), body: body,
@@ -195,7 +195,9 @@ final class ClaudeCacheWatch {
         }
         guard Self.waiting(id) else { return false }
         let go = AgentHooks.keepDir.appendingPathComponent("\(id).go")
-        guard FileManager.default.createFile(atPath: go.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { return false }
+        // The line the model answers with, so the chat says what the turn was for.
+        let line = L("Кэш продлён до %@.", Format.clock(Date().addingTimeInterval(3600)))
+        guard FileManager.default.createFile(atPath: go.path, contents: Data(line.utf8), attributes: [.posixPermissions: 0o600]) else { return false }
         let pressed = Date()
         wakes[id] = pressed
         AgentActivity.trace("cache: keep \(id) warm (\(sessions[id]?.cache.map { "\($0.context / 1000)k" } ?? "?"))")
