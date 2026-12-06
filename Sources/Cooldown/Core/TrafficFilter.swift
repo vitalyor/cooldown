@@ -186,6 +186,8 @@ final class TrafficFilter: NSObject, ObservableObject {
     private func poll() {
         guard timer == nil else { return }
         lastAnswer = Date()
+        pollStarted = Date()
+        canaryMisses = 0
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
             Task { @MainActor in await TrafficFilter.shared.tick() }
         }
@@ -211,7 +213,7 @@ final class TrafficFilter: NSObject, ObservableObject {
             // fails for good). macOS is asked before calling the filter silent.
             await refresh(every: 30)
             guard status == .on else { return }
-            if Date().timeIntervalSince(lastAnswer) > 30 { judge(.silent) }
+            if Date().timeIntervalSince(lastAnswer) > 30, settled { judge(.silent) }
             return
         }
         lastAnswer = Date()
@@ -235,11 +237,14 @@ final class TrafficFilter: NSObject, ObservableObject {
         if !report.configured || pushed != config, await push(config) { pushed = config }
         // The canary: sent once a minute; seen within 15 s, or the filter no longer sees flows.
         if let sent = canarySent {
-            if let seen = report.canary, seen >= sent { judge(.ok(seen)); canarySent = nil }
+            if let seen = report.canary, seen >= sent { judge(.ok(seen)); canarySent = nil; canaryMisses = 0 }
             else if Date().timeIntervalSince(sent) > 15 {
                 canarySent = nil
+                canaryMisses += 1
                 await refresh(every: 30)
-                if status == .on { judge(.silent) }
+                // Two misses in a row, and not in the first minutes: one late canary is not a
+                // dead filter.
+                if status == .on, canaryMisses >= 2, settled { judge(.silent) }
             }
         } else if Date().timeIntervalSince(lastCanary) > 60 {
             lastCanary = Date()
@@ -250,6 +255,11 @@ final class TrafficFilter: NSObject, ObservableObject {
     }
 
     private var lastCanary = Date.distantPast
+    /// When watching began (Cooldown started, or the filter was just turned on or replaced by an
+    /// update): macOS may take a minute or more to start the new extension and pass it flows.
+    private var pollStarted = Date.distantPast
+    private var canaryMisses = 0
+    private var settled: Bool { Date().timeIntervalSince(pollStarted) > 120 }
     private var lastRefresh = Date.distantPast
 
     /// `refresh()`, at most once per `every` seconds. Switched off meanwhile: polling stops and
@@ -409,6 +419,9 @@ extension TrafficFilter: OSSystemExtensionRequestDelegate {
                 filter.status = .off
             } else if filter.status == .on {
                 AgentActivity.trace("filter: extension up to date")
+                // A replaced extension starts again: the same grace as at start-up.
+                filter.pollStarted = Date()
+                filter.canaryMisses = 0
             } else {
                 AgentActivity.trace("filter: extension active")
                 filter.status = .starting
