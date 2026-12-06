@@ -162,9 +162,9 @@ private struct TourArt: View {
 
     private var hello: some View {
         HStack(spacing: 26) {
-            agent(L("Claude"), Theme.tint(for: .claude), "sparkle")
-            agent(L("Codex"), Theme.tint(for: .codex), "chevron.left.forwardslash.chevron.right")
-            agent(L("Antigravity"), Theme.tint(for: .antigravity), "arrow.up.circle.fill")
+            agent("Claude", Theme.tint(for: .claude), "sparkle")
+            agent("Codex", Theme.tint(for: .codex), "chevron.left.forwardslash.chevron.right")
+            agent("Antigravity", Theme.tint(for: .antigravity), "arrow.up.circle.fill")
         }
         .overlay(alignment: .top) {
             Image(systemName: "eye.circle.fill").font(.system(size: 40)).foregroundStyle(Theme.mint).offset(y: -66)
