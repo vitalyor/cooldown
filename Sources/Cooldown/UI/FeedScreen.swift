@@ -31,6 +31,10 @@ struct FeedScreen: View {
                         Text(L("Все")).tag(ProviderID?.none)
                         Text("Codex").tag(ProviderID?.some(.codex))
                         Text("Claude").tag(ProviderID?.some(.claude))
+                        // Antigravity only reports its limit resets: offered once there is one.
+                        if filter == .antigravity || log.events.contains(where: { $0.provider == .antigravity }) {
+                            Text("Antigravity").tag(ProviderID?.some(.antigravity))
+                        }
                     }
                     .labelsHidden()
                     .fixedSize()

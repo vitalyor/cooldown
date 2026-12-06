@@ -28,11 +28,11 @@ struct TasksTab: View {
 
         TabScroll(render: render) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(L("Автопродолжение")).font(.system(size: 17, weight: .semibold))
+                Text(L("Задачи")).font(.system(size: 17, weight: .semibold))
                     .task { if store.id == .codex { await model.loadThreads(force: false, maxAge: 60) } }
                 Text(store.id == .codex
-                     ? L("Задача, которая упёрлась в лимит, продолжится в том же диалоге Codex сразу после сброса.")
-                     : L("Что Cooldown делает, когда лимит Claude восстанавливается."))
+                     ? L("Задачи, которые Cooldown продолжит после лимита. Подключённый диалог Codex продолжится там же сразу после сброса.")
+                     : L("Задачи, которые Cooldown продолжит после лимита: чаты в приложении Claude и сессии Claude Code."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -44,11 +44,11 @@ struct TasksTab: View {
                 ClaudeDesktopCard()
                 ClaudeChatsSection(screen: $screen)
                 if usesClaudeCode {
-                    SectionTitle(text: L("Claude Code — продолжает сам"))
-                    Text(L("Сессии Claude Code в терминале или во вкладке Code. После сброса лимита Cooldown продолжит их сам, без вашего нажатия."))
+                    SectionTitle(text: L("Claude Code (терминал и вкладка Code)"))
+                    Text(L("Сессии, которые остановил лимит, Cooldown продолжит сам после сброса — нажимать ничего не нужно."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
-                    Toggle(L("Подхватывать остановленные сессии"), isOn: $autoCode)
+                    Toggle(L("Продолжать сессии, остановленные лимитом"), isOn: $autoCode)
                         .toggleStyle(.switch)
                         .padding(.horizontal, 4)
                 }
@@ -108,7 +108,7 @@ struct TasksTab: View {
                     AddTaskScreen.wantsClaudeCode = store.id == .claude
                     screen = .addTask
                 } label: {
-                    Label(store.id == .claude ? L("Добавить сессию Claude Code") : L("Добавить задачу"), systemImage: "plus").frame(maxWidth: .infinity)
+                    Label(store.id == .claude ? L("Подключить сессию Claude Code") : L("Подключить диалог"), systemImage: "plus").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(store.tint)
@@ -300,7 +300,7 @@ struct AddTaskScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            BackBar(title: provider == .claude && !claudeCode ? L("Чат для продолжения") : L("Новая задача, %@", "\(provider.displayName)")) {
+            BackBar(title: provider == .claude && !claudeCode ? L("Выбрать чат") : (provider == .codex ? L("Подключить диалог") : L("Подключить сессию Claude Code"))) {
                 AddTaskScreen.wantsClaudeCode = false
                 screen = .home
             }

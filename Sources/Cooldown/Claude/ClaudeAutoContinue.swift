@@ -18,6 +18,18 @@ final class ClaudeAutoContinue: ObservableObject {
     private var task: Task<Void, Never>?
     private var reset = Date()
 
+    /// After the reset Cooldown will try to continue the listed chats itself: the setting is on,
+    /// Accessibility is given and Claude Desktop speaks a language Cooldown can read.
+    static var willContinueChats: Bool {
+        Settings.claudeAutoContinue && ClaudeSender.hasPermission && ClaudeSender.knowsLanguage
+    }
+
+    /// What happens to a stopped Claude chat after the reset, in one sentence for cards.
+    static var afterResetSentence: String {
+        willContinueChats ? L("После сброса Cooldown продолжит чат сам, а если не выйдет — пришлёт карточку.")
+                          : L("После сброса придёт карточка «Продолжить».")
+    }
+
     /// A fresh reading shows work can go on: no window is spent and Claude does not report a limit.
     static func allowsWork(_ snapshot: LimitSnapshot?, now: Date = Date()) -> Bool {
         guard let snapshot, now.timeIntervalSince(snapshot.fetchedAt) < 20 * 60, !snapshot.limitReached else { return false }

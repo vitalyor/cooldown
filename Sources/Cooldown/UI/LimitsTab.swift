@@ -165,7 +165,7 @@ private struct ResetPlan: View {
             .buttonStyle(.glass)
         }
         if provider == .codex {
-            Button { screen = .schedule } label: { Label(L("Задача на момент сброса"), systemImage: "calendar.badge.clock") }
+            Button { screen = .schedule } label: { Label(L("Задача после сброса"), systemImage: "calendar.badge.clock") }
                 .buttonStyle(.glass)
         }
     }

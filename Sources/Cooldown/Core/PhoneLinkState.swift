@@ -87,10 +87,12 @@ extension PhoneLink {
         }
         // A chosen Claude chat waits only while the limit is spent; otherwise it is just looked after.
         let claudeReset = AgentActivity.spent(.claude, now: now)
+        let auto = ClaudeChatList.shared.entries.isEmpty ? false : ClaudeAutoContinue.willContinueChats
         watches += ClaudeChatList.shared.entries.map { e in
             LinkWatch(provider: "claude", id: e.id, title: e.chat.title, state: claudeReset != nil ? "waiting_reset" : "watching",
-                      detail: claudeReset != nil ? L("После сброса придёт карточка «Продолжить».")
-                                                 : L("Упрётся в лимит — после сброса придёт карточка «Продолжить»."),
+                      detail: claudeReset != nil ? (auto ? L("После сброса Cooldown продолжит чат сам.") : L("После сброса придёт карточка «Продолжить»."))
+                                                 : (auto ? L("Упрётся в лимит — Cooldown продолжит его сам после сброса.")
+                                                         : L("Упрётся в лимит — после сброса придёт карточка «Продолжить».")),
                       at: claudeReset)
         }
         cards = cards.filter { ($0.value.card.expires ?? .distantFuture) > now }

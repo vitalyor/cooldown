@@ -35,12 +35,17 @@ enum ToastCatalog {
 
     static func limitReset(_ provider: ProviderID, demo: Bool = false) -> ToastContent {
         if provider == .claude {
-            // Needs the person: Cooldown never writes into a Claude chat on its own.
             // The chat named on the card is the one the button continues, whenever it is pressed.
+            // A chat on the list is continued by ClaudeAutoContinue when it can; the button is for
+            // not waiting (it waits until the person stops typing elsewhere).
             let chat = demo ? nil : ClaudeSender.pendingChat
             let target = chat.map { L("в чат «%@»", "\($0.title)") } ?? L("в открытый чат Claude, если он остановлен лимитом")
+            let auto = chat.map { chat in
+                ClaudeAutoContinue.willContinueChats && ClaudeChatList.shared.entries.contains { $0.chat.matches(chat) }
+            } ?? false
             return ToastContent(key: "reset-claude", kind: .reset, provider: .claude, title: L("Лимит Claude восстановился"),
-                                body: L("Можно продолжать. «Продолжить» отправит «%@» %@.", "\(ClaudeSender.text)", "\(target)"),
+                                body: auto ? L("Cooldown продолжит «%@» сам. Не хотите ждать — нажмите «Продолжить».", "\(chat?.title ?? "")")
+                                           : L("Можно продолжать. «Продолжить» отправит «%@» %@.", "\(ClaudeSender.text)", "\(target)"),
                                 actions: [chat.map { .continueClaudeChat($0) } ?? .continueClaude(demo: demo), .openClaude], life: .sticky)
         }
         if provider == .antigravity {
@@ -60,7 +65,7 @@ enum ToastCatalog {
 
     static func taskResumed(_ provider: ProviderID, title: String) -> ToastContent {
         ToastContent(key: "task-\(title)", kind: .reset, provider: provider, title: L("«%@» продолжена", "\(short(title))"),
-                     body: L("Лимит восстановился, Cooldown отправил «продолжай». Задача снова работает."),
+                     body: L("Лимит восстановился, и Cooldown попросил %@ продолжить. Задача снова в работе.", "\(provider.displayName)"),
                      actions: [.app(provider)], life: .auto(9))
     }
 
@@ -78,8 +83,8 @@ enum ToastCatalog {
     }
 
     static func taskBudget(_ provider: ProviderID, title: String) -> ToastContent {
-        ToastContent(key: "task-\(title)", kind: .warning, provider: provider, title: L("«%@»: попытки закончились", "\(short(title))"),
-                     body: L("Задача несколько раз упиралась в лимит. Автопродолжение остановлено, загляните в диалог."),
+        ToastContent(key: "task-\(title)", kind: .warning, provider: provider, title: L("Cooldown больше не продолжит «%@»", "\(short(title))"),
+                     body: L("Задача снова упёрлась в лимит, а все попытки продолжения уже использованы. Посмотрите диалог и продолжите вручную."),
                      actions: [.app(provider)], life: .sticky)
     }
 
@@ -96,10 +101,19 @@ enum ToastCatalog {
         } ?? L("Снова можно работать после сброса лимита.")
         // A reset further away than a five-hour window can be: the week is spent.
         let weekly = reset.map { $0.timeIntervalSinceNow > 5.5 * 3600 } ?? false
-        let chat: Bool
-        switch opener { case .claudeChat, .claudeApp: chat = true; default: chat = false }
-        let next = provider == .claude ? (chat ? L("После сброса придёт карточка «Продолжить».") : "")
-                                       : (AppModel.shared.watches.contains(where: \.enabled) ? L("Отслеживаемые задачи Cooldown продолжит сам.") : "")
+        let next: String
+        switch opener {
+        case .claudeChat, .claudeApp:
+            next = ClaudeAutoContinue.afterResetSentence
+        case .claudeCode:
+            next = Settings.claudeAutoCode ? L("После сброса Cooldown продолжит сессию сам.") : ""
+        case .codexThread(let id):
+            next = AutoResume.shared.isWatched(id) ? L("После сброса Cooldown продолжит этот диалог сам.")
+                                                   : L("Чтобы Cooldown продолжил его сам, нажмите «Продолжить после сброса».")
+        case .none:
+            next = provider == .codex && AppModel.shared.watches.contains(where: \.enabled)
+                ? L("Если этот диалог подключён на вкладке «Задачи», Cooldown продолжит его сам.") : ""
+        }
         return ToastContent(key: "out-\(provider.rawValue)", kind: .warning, provider: provider,
                             title: L("%@ упёрся в лимит", "\(provider.displayName)"),
                             body: (weekly ? L("«%@» остановлен: недельный лимит исчерпан. %@", "\(name)", "\(when)")

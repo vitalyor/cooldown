@@ -76,7 +76,7 @@ enum ToastAction: Equatable {
         case .letCool: return L("Пусть остынет")
         case .filterOff: return L("Выключить фильтр")
         case .timeZoneSnooze(let seconds): return seconds < 2 * 3600 ? L("Отложить на час") : L("Отложить на день")
-        case .openSchedule: return L("Отложить задачу")
+        case .openSchedule: return L("Задача после сброса…")
         case .installUpdate: return L("Перезапустить")
         case .installRelease: return L("Обновить")
         case .openReleasePage: return L("Что нового")

@@ -160,7 +160,7 @@ final class StatusController: NSObject {
         }
         add(L("Обновить лимиты"), #selector(menuRefresh), "r")
         add(L("События"), #selector(menuFeed))
-        add(L("Запланировать задачу Codex…"), #selector(menuSchedule))
+        add(L("Задача Codex после сброса…"), #selector(menuSchedule))
         menu.addItem(.separator())
         add(L("Настройки…"), #selector(menuSettings), ",")
         add(L("Настройка агентов…"), #selector(menuSetup))

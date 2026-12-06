@@ -1012,10 +1012,10 @@ enum TaskStatus {
         case "resumed": return L("Продолжение отправлено")
         case "stopped": return L("Завершено")
         case "paused": return L("Выключено вами")
-        case "uncertain": return L("Отправка не подтверждена")
-        case "blocked": return L("Нужна проверка")
+        case "uncertain": return L("Не уверен, что сообщение дошло — проверьте")
+        case "blocked": return L("Проверьте диалог")
         case "budget": return L("Попытки закончились")
-        case "changed": return L("Задача изменилась")
+        case "changed": return L("Диалог изменился — подключите заново")
         case "retrying": return L("Повторная проверка")
         default: return L("Статус неизвестен")
         }

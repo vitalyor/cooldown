@@ -217,7 +217,7 @@ final class GitHubUpdater: ObservableObject {
         case checksum, checksumMissing, signature, unpack, postponed
         var errorDescription: String? {
             switch self {
-            case .postponed: return L("Обновлю, когда защита VPN отпустит приложения и команды с телефона выполнятся.")
+            case .postponed: return L("Обновлю чуть позже: сейчас агенты на паузе из-за защиты VPN или ещё не выполнены команды с iPhone.")
             case .checksum: return L("Файл повреждён при загрузке (не совпала контрольная сумма).")
             case .checksumMissing: return L("В релизе нет SHA256SUMS.txt — обновление не установлено.")
             case .signature: return L("Новая версия подписана не тем же сертификатом — не устанавливаю.")
@@ -241,7 +241,7 @@ final class GitHubUpdater: ObservableObject {
         }
         if !dryRun, RouteGuard.shared.holding || PhoneLink.shared.commandsWaiting {
             // A restart would let the paused apps go for a moment, or lose the phone's commands.
-            state = L("Обновлю, когда защита VPN отпустит приложения и команды с телефона выполнятся.")
+            state = L("Обновлю чуть позже: сейчас агенты на паузе из-за защиты VPN или ещё не выполнены команды с iPhone.")
             ToastController.shared.show(ToastCatalog.failure(L("Обновление отложено"), state ?? ""))
             return
         }
@@ -257,7 +257,7 @@ final class GitHubUpdater: ObservableObject {
             if dryRun { state = L("Проверено: %@ готова к установке.", "\(release.version)"); return }
             // The download took a while: the guard may have paused the apps meanwhile.
             if RouteGuard.shared.holding || PhoneLink.shared.commandsWaiting {
-                state = L("Обновлю, когда защита VPN отпустит приложения и команды с телефона выполнятся.")
+                state = L("Обновлю чуть позже: сейчас агенты на паузе из-за защиты VPN или ещё не выполнены команды с iPhone.")
                 return
             }
             state = L("Устанавливаю %@…", "\(release.version)")

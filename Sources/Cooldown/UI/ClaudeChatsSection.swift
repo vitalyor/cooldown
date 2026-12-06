@@ -8,7 +8,7 @@ struct ClaudeChatsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                SectionTitle(text: L("Чаты для продолжения"))
+                SectionTitle(text: L("Какие чаты продолжить"))
                 Spacer()
                 Button {
                     AddTaskScreen.wantsClaudeCode = false

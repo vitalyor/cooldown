@@ -45,7 +45,7 @@ enum UpdateWatch {
         // A restart would let the apps the guard paused go for a moment.
         guard !RouteGuard.shared.holding else {
             ToastController.shared.show(ToastCatalog.failure(L("Обновление отложено"),
-                L("Обновлю, когда защита VPN отпустит приложения и команды с телефона выполнятся.")))
+                L("Обновлю чуть позже: сейчас агенты на паузе из-за защиты VPN или ещё не выполнены команды с iPhone.")))
             return
         }
         // The signature check and the copy take seconds: not on the main thread.

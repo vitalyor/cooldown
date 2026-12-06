@@ -12,7 +12,7 @@ struct ScheduleScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            BackBar(title: L("Запуск после сброса")) { screen = .home }
+            BackBar(title: L("Задача после сброса")) { screen = .home }
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(waitingText)
@@ -37,7 +37,7 @@ struct ScheduleScreen: View {
                                 Button(L("Выбрать…")) { choose() }.buttonStyle(.link)
                             }
                             Toggle(L("Может менять файлы в этой папке"), isOn: $canEdit).toggleStyle(.switch)
-                            Text(canEdit ? L("Codex работает в песочнице этой папки и сам решает простые подтверждения. За её пределы он не выходит.")
+                            Text(canEdit ? L("Codex может менять файлы только в этой папке и сам решает простые вопросы — например, можно ли запустить команду.")
                                          : L("Только чтение: Codex изучит файлы и ответит, но ничего не изменит."))
                                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
@@ -96,7 +96,7 @@ struct ScheduledSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                SectionTitle(text: L("Запуск после сброса"))
+                SectionTitle(text: L("Задачи после сброса"))
                 Spacer()
                 Button { screen = .schedule } label: { Label(L("Запланировать"), systemImage: "plus") }
                     .buttonStyle(.link).font(.caption)

@@ -11,20 +11,25 @@ struct ClaudeDesktopCard: View {
 
     var body: some View {
         Well {
-            Label(L("Чаты Claude — продолжение после сброса"), systemImage: "bubble.left.and.text.bubble.right")
+            Label(L("Приложение Claude (чаты)"), systemImage: "bubble.left.and.text.bubble.right")
                 .font(.system(size: 13, weight: .semibold))
-            Text(L("Когда лимит восстановится, Cooldown продолжит выбранные чаты сам. Если не получится — например, нет разрешения или в поле ввода уже есть текст — придёт карточка «Продолжить»."))
+            Text(autoContinue
+                 ? L("Когда лимит восстановится, Cooldown сам продолжит чаты из списка ниже. Если не получится — например, нет разрешения или в поле ввода уже есть текст — придёт карточка «Продолжить».")
+                 : L("Когда лимит восстановится, для каждого чата из списка ниже придёт карточка «Продолжить»: чат продолжится, когда вы её нажмёте."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Toggle(L("Продолжать автоматически"), isOn: $autoContinue).toggleStyle(.switch)
+            Toggle(L("Продолжать чаты без нажатия"), isOn: $autoContinue).toggleStyle(.switch)
             Toggle(L("Сообщать, когда лимит восстановился"), isOn: $notifyReset).toggleStyle(.switch)
+            Text(L("Что написать в чат после сброса"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             TextField(ClaudeSender.defaultText, text: $continueText, axis: .vertical)
                 .lineLimit(1...3)
                 .textFieldStyle(.roundedBorder)
             HStack(spacing: 8) {
                 Button { send() } label: {
-                    Label(sending ? L("Отправляю…") : L("Продолжить сейчас"), systemImage: "paperplane").frame(maxWidth: .infinity)
+                    Label(sending ? L("Отправляю…") : L("Отправить в открытый чат"), systemImage: "paperplane").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Theme.coral)
