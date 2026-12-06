@@ -107,7 +107,7 @@ struct WeeklyReportView: View {
                 figure(Format.tokens(summary.codexTokens), L("токенов Codex"), Theme.tint(for: .codex))
                 figure(Format.tokens(summary.claudeTokens), L("токенов Claude Code"), Theme.tint(for: .claude))
                 figure("\(summary.done)", L("задач закончено"), Theme.mint)
-                figure(summary.dollars >= 1 ? "≈" + Pricing.format(summary.dollars) : "—", L("по ценам API"), Theme.amber)
+                figure(summary.dollars >= 1 ? "≈" + Pricing.format(summary.dollars) : "—", L("стоило бы без подписки"), Theme.amber)
             }
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("По дням")).font(.system(size: 15, weight: .semibold))

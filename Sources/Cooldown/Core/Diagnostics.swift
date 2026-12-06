@@ -49,8 +49,8 @@ final class Diagnostics: ObservableObject {
         finished = nil
         let plan: [(String, String)] = [
             ("codex-app", L("Приложение Codex")), ("codex-ipc", L("Связь с окнами Codex")), ("codex-limits", L("Лимиты Codex")),
-            ("codex-hooks", L("Хуки Codex")), ("autoresume", L("Автопродолжение")),
-            ("claude-binary", "Claude Code"), ("claude-usage", L("Лимиты Claude")), ("claude-hooks", L("Хуки Claude Code")),
+            ("codex-hooks", L("Сигналы от Codex")), ("autoresume", L("Автопродолжение")),
+            ("claude-binary", "Claude Code"), ("claude-usage", L("Лимиты Claude")), ("claude-hooks", L("Сигналы от Claude Code")),
             ("claude-window", L("Окно Claude Desktop")), ("notifications", L("Уведомления")), ("updates", L("Обновления с GitHub")),
             ("selftest", L("Правила безопасности")),
         ]
@@ -103,9 +103,9 @@ final class Diagnostics: ObservableObject {
         } }
 
         switch AgentHooks.status(.codex) {
-        case .off: set("codex-hooks", .warning, L("Не подключены"), advice: L("Подключите в «Настройки → Codex»: события придут сразу, а не по файлам."))
+        case .off: set("codex-hooks", .warning, L("Не подключены"), advice: L("Подключите в «Настройки → Codex»: Cooldown будет узнавать о работе Codex сразу, а не с опозданием."))
         case .on: set("codex-hooks", .ok, HookEventReader.shared.lastEvent[.codex].map { L("Последнее событие %@", "\(Format.relative($0))") } ?? L("Подключены"))
-        case .needsTrust(let count): set("codex-hooks", .warning, L("%@ ждут разрешения в Codex", "\(count)"), advice: L("Откройте Codex и разрешите хуки Cooldown (/hooks)."))
+        case .needsTrust(let count): set("codex-hooks", .warning, L("%@ ждут разрешения в Codex", "\(count)"), advice: L("Откройте Codex и разрешите хуки от Cooldown (в Терминале — командой /hooks)."))
         }
 
         let watches = AppModel.shared.watches
@@ -155,7 +155,7 @@ final class Diagnostics: ObservableObject {
             let update = AgentHooks.needsUpdate(.claude)
             set("claude-hooks", update ? .warning : .ok,
                 update ? L("Нет хука разрешений") : (HookEventReader.shared.lastEvent[.claude].map { L("Последнее событие %@", "\(Format.relative($0))") } ?? L("Подключены")),
-                advice: update ? L("Отключите и подключите хуки заново в «Настройки → Claude».") : nil)
+                advice: update ? L("Отключите и снова подключите сигналы в «Настройки → Claude».") : nil)
         }
         await window()
     }

@@ -176,7 +176,7 @@ private struct TokensHistory: View {
 
         VStack(alignment: .leading, spacing: 12) {
             if store.id == .claude {
-                Note(symbol: "info.circle", text: L("Токены считаются по Claude Code на этом Mac. Чаты и Cowork в Claude Desktop расход токенов локально не хранят, их активность на вкладке «Диалоги»."))
+                Note(symbol: "info.circle", text: L("Токены считаются по Claude Code на этом Mac. Чаты и Cowork в Claude Desktop не хранят расход на Mac — их работу видно на вкладке «Задачи»."))
                     .font(.caption)
                     .padding(.horizontal, 4)
             }
@@ -186,10 +186,10 @@ private struct TokensHistory: View {
                 let cost = Pricing.cost(store.buckets, range, now: now)
                 Figures(items: [
                     (Format.tokens(totals.total), L("токенов %@", "\(range.phrase)")),
-                    (Format.percent(cachedShare), L("входа прочитано из кеша")),
-                    ("≈" + Pricing.format(cost.dollars), L("стоило бы по API")),
+                    (Format.percent(cachedShare), L("прочитано повторно, со скидкой")),
+                    ("≈" + Pricing.format(cost.dollars), L("стоило бы без подписки")),
                 ])
-                Text(L("Оценка по ценам API на октябрь 2026") + (cost.partial ? L(", без моделей с неизвестной ценой") : "") + L(". По подписке вы платите только её цену."))
+                Text(L("Оценка, если платить за каждый запрос, по ценам на октябрь 2026") + (cost.partial ? L(", без моделей с неизвестной ценой") : "") + L(". По подписке вы платите только её цену."))
                     .font(.caption2).foregroundStyle(.tertiary).padding(.horizontal, 4)
                 Well {
                     Chart(points) { point in

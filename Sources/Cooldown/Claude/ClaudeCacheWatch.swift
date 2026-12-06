@@ -116,7 +116,7 @@ final class ClaudeCacheWatch {
         AgentActivity.trace("cache: \(id) wake failed — \(reason)")
         ToastController.shared.show(ToastContent(key: "cache-miss-\(id)", kind: .warning, provider: .claude,
                                                  title: L("Не удалось продлить"),
-                                                 body: reason.isEmpty ? L("Сессия ответила ошибкой. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час.") : reason,
+                                                 body: reason.isEmpty ? L("Разговор ответил ошибкой. Если он ещё нужен, напишите в него что-нибудь — Claude продержит его наготове ещё час.") : reason,
                                                  life: .auto(20)))
     }
 
@@ -171,13 +171,12 @@ final class ClaudeCacheWatch {
     static func worthAsking(_ cache: Cache) -> Bool { cache.ttl >= 3000 && cache.context >= minContext }
 
     static func card(id: String, title: String, cache: Cache, canExtend: Bool) -> ToastContent {
-        let size = "\(max(1, cache.context / 1000))"
         let clock = Format.clock(cache.expires)
-        var body = L("Контекст — %@ тыс. токенов. Если вернётесь к сессии после %@, Claude прочитает его заново целиком, а это в десятки раз дороже короткого сообщения.", size, clock)
-        body += "\n" + (canExtend ? L("«Продлить» отправит в сессию одно короткое сообщение, Claude ответит одной строкой: кэш проживёт ещё час.")
-                                  : L("Чтобы продлить, напишите в сессию что-нибудь до %@.", clock))
+        var body = L("Claude держит этот разговор наготове до %@. Если вернуться позже, он перечитает его целиком — это съест заметно больше лимита.", clock)
+        body += "\n" + (canExtend ? L("«Продлить на час» отправит в разговор одно короткое сообщение — и Claude продержит его наготове ещё час.")
+                                  : L("Чтобы продлить, напишите в разговор что-нибудь до %@.", clock))
         return ToastContent(key: cardKey(id), kind: .info, provider: .claude,
-                            title: L("«%@»: кэш остынет в %@", title, clock), body: body,
+                            title: L("«%@»: после %@ вернуться будет дороже", title, clock), body: body,
                             actions: canExtend ? [.keepWarm(id), .letCool(id)] : [.letCool(id)], life: .sticky)
     }
 
@@ -212,7 +211,7 @@ final class ClaudeCacheWatch {
             AgentActivity.trace("cache: \(id) did not wake")
             ToastController.shared.show(ToastContent(key: "cache-miss-\(id)", kind: .warning, provider: .claude,
                                                      title: L("Не удалось продлить"),
-                                                     body: L("Сессия не ответила. Если она ещё нужна, напишите в неё что-нибудь — кэш проживёт ещё час."),
+                                                     body: L("Разговор не ответил. Если он ещё нужен, напишите в него что-нибудь — Claude продержит его наготове ещё час."),
                                                      life: .auto(20)))
         }
         return true
@@ -231,8 +230,8 @@ final class ClaudeCacheWatch {
         AgentActivity.trace("cache: \(id) kept warm — read \(cache.read), wrote \(cache.written)")
         guard share < 0.8 else { return }
         ToastController.shared.show(ToastContent(key: "cache-miss-\(id)", kind: .warning, provider: .claude,
-                                                 title: L("Продление не попало в кэш"),
-                                                 body: L("Claude прочитал контекст заново (%@ тыс. токенов). Такое бывает после обновления Claude Code или смены модели.", "\(max(1, cache.written / 1000))"),
+                                                 title: L("Продление не сработало"),
+                                                 body: L("Claude всё равно перечитал разговор целиком. Так бывает после обновления Claude Code или смены модели."),
                                                  life: .auto(20)))
     }
 

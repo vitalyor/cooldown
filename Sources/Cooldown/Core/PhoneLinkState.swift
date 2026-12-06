@@ -241,7 +241,7 @@ extension PhoneLink {
             // Work waits only when new addresses hold it (the card says the same).
             title = Settings.guardHoldNew ? L("Это ваш VPN? Работа на паузе") : L("Новый адрес VPN: это ваш?")
         } else if key.hasPrefix("cache-") {
-            title = L("Кэш Claude скоро остынет")
+            title = L("Вернуться к Claude скоро станет дороже")
         } else if key.hasPrefix("low-") {
             title = L("%@ скоро упрётся в лимит", "\(name)")
         } else if key.hasPrefix("out-") {
@@ -279,8 +279,8 @@ extension PhoneLink {
             case "choice:elicit:accept": title = L("Подтвердить")
             case "guardCheck": title = L("Проверить")
             case "guardPause": title = L("Выключить на час")
-            case _ where action.id.hasPrefix("keepWarm:"): title = L("Продлить")
-            case _ where action.id.hasPrefix("letCool:"): title = L("Пусть остынет")
+            case _ where action.id.hasPrefix("keepWarm:"): title = L("Продлить на час")
+            case _ where action.id.hasPrefix("letCool:"): title = L("Не нужно")
             default: return nil // Custom answers belong only in the encrypted card.
             }
             // The session's id stays in the encrypted card; the Mac finds it from the card.

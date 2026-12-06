@@ -105,9 +105,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .iphone: return L("Пульт Cooldown в кармане")
         case .quiet: return L("Фокусировка и тихие часы")
         case .vpn: return L("Агенты не выходят в сеть мимо VPN")
-        case .codex: return L("Программа, хуки и автопродолжение")
-        case .claude: return L("Источники лимитов, Claude Desktop и Claude Code")
-        case .antigravity: return L("Программа agy, лимиты и защита VPN")
+        case .codex: return L("Программа, сигналы и автопродолжение")
+        case .claude: return L("Откуда брать лимиты, Claude Desktop и Claude Code")
+        case .antigravity: return L("Лимиты и защита VPN")
         case .updates: return L("Новые версии с GitHub")
         case .data: return L("История, таблица и демо")
         case .diagnostics: return L("Проверить, что всё работает")
@@ -160,8 +160,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .iphone: return L("телефон пульт qr код подключить live activity уведомления кнопки")
         case .quiet: return L("фокус не беспокоить сон ночь тихие часы")
         case .vpn: return L("vpn маршрут страна бан блокировка защита заморозка адрес сервер роутер")
-        case .codex: return L("codex путь хуки автопродолжение")
-        case .claude: return L("claude code desktop usage аккаунт строка статуса хуки окно")
+        case .codex: return L("codex путь хуки сигналы автопродолжение перезапуск")
+        case .claude: return L("claude code desktop usage аккаунт строка статуса хуки сигналы окно кэш продлить")
         case .antigravity: return L("antigravity agy google gemini лимиты путь хук")
         case .updates: return L("версия github обновить скачивать")
         case .data: return L("csv таблица экспорт пересобрать демо")
@@ -375,7 +375,7 @@ private struct ReadinessRows: View {
         Group {
             row(L("Лимиты Codex"), symbol: "gauge.with.dots.needle.67percent", ok: model.codex.snapshot != nil, detail: model.codex.limitError)
             row(L("Лимиты Claude"), symbol: "gauge.with.dots.needle.33percent", ok: model.claude.snapshot != nil && !usage.needsPermission,
-                detail: usage.needsPermission ? L("Нужно разрешение для Claude Code — на главном окне, вкладка Claude.") : model.claude.limitError)
+                detail: usage.needsPermission ? L("Нужно разрешение для Claude Code — в главном окне: выберите Claude наверху, вкладка «Лимиты».") : model.claude.limitError)
             row(L("Автопродолжение Codex"), symbol: "arrow.triangle.2.circlepath", ok: model.relayAvailable, detail: model.relayError)
             row(L("Уведомления"), symbol: "bell", ok: state.notifications ?? true,
                 detail: state.notifications == false ? L("Выключены в Системных настройках.") : nil) {
@@ -557,7 +557,7 @@ private struct NotificationsPane: View {
             }
         } header: { Text(L("Как показывать")) }
         Section(L("Лимиты")) {
-            OptionToggle(title: L("Осталось 20% и 5%"), detail: L("Только когда вас нет за Mac или карточка может что-то изменить."), isOn: $notifyThresholds)
+            OptionToggle(title: L("Осталось 20% и 5%"), detail: L("Приходит, если вас нет за Mac или если карточка предложит, что сделать."), isOn: $notifyThresholds)
             OptionToggle(title: L("Лимит восстановился"), isOn: $notifyReset)
             OptionToggle(title: L("Лимит кончится раньше сброса"), detail: L("Если в вашем темпе окно закончится до времени сброса."), isOn: $notifyPace)
         }
@@ -570,7 +570,7 @@ private struct NotificationsPane: View {
         }
         Section(L("Сводки")) {
             OptionToggle(title: L("Итоги недели"), detail: L("В воскресенье вечером."), isOn: $weeklySummary)
-            OptionToggle(title: L("Проект съедает много недели"), detail: L("Только для Codex."), isOn: $notifyProjects)
+            OptionToggle(title: L("Один проект тратит много недельного лимита"), detail: L("Только для Codex."), isOn: $notifyProjects)
         }
         Section {
             OptionToggle(title: L("Задача закончена"), isOn: $soundFinished)
@@ -632,6 +632,7 @@ private struct ShownSection: View {
 private struct CodexPane: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(SettingsKey.codexPath) private var codexPath = ""
+    @AppStorage(SettingsKey.autoRestartAgents) private var autoRestart = true
 
     var body: some View {
         ShownSection(provider: .codex)
@@ -647,12 +648,17 @@ private struct CodexPane: View {
                     .foregroundStyle(CodexApp.url == nil ? Theme.amberText : .secondary)
             }
         } header: { Text(L("Где Codex")) } footer: {
-            Footnote(text: L("Лимиты Codex идут из его файлов сессий, пока он работает, и из `codex app-server` — в остальное время."))
+            Footnote(text: L("Лимиты Cooldown берёт у самого Codex, даже когда тот закрыт. Это бесплатно и не тратит лимит."))
         }
         Section {
             HookRow(agent: .codex)
-        } header: { Text(L("Хуки")) } footer: {
-            Footnote(text: L("Codex сам сообщает Cooldown, когда начал и закончил работу или ждёт разрешения. Хук только дописывает строку в файл и выходит; хуки других программ остаются как были."))
+        } header: { Text(L("Связь с Codex")) } footer: {
+            Footnote(text: L("Codex сам сообщает Cooldown, что начал, закончил или спрашивает разрешение, — и Cooldown узнаёт об этом сразу. Cooldown добавляет в настройки Codex только свои записи (хуки), остальное не трогает."))
+        }
+        Section {
+            OptionToggle(title: L("Перезапускать Codex, если он перестал отвечать"),
+                         detail: L("Иногда Codex теряет связь с Cooldown: вопросы и автопродолжение перестают работать. Cooldown перезапустит его сам — только когда в нём ничего не идёт, как ⌘Q, — и скажет об этом. С iPhone перезапуск можно запустить кнопкой на карточке (с Face ID)."),
+                         isOn: $autoRestart)
         }
         Section {
             LabeledContent(L("Под наблюдением")) {
@@ -684,7 +690,7 @@ private struct AntigravityPane: View {
     var body: some View {
         ShownSection(provider: .antigravity)
         Section {
-            PathRow(label: L("Программа agy"), path: AntigravityLimits.binary?.path, choose: {
+            PathRow(label: L("Помощник Antigravity для Терминала"), path: AntigravityLimits.binary?.path, choose: {
                 if let path = chooseFile() {
                     antigravityPath = path
                     model.forceNext = true
@@ -696,13 +702,13 @@ private struct AntigravityPane: View {
                     .foregroundStyle(app == nil ? Theme.amberText : .secondary)
             }
         } header: { Text(L("Где Antigravity")) } footer: {
-            Footnote(text: L("Лимиты Cooldown читает командой agy /usage: локально, без обращения к модели и без расхода квоты. Команду agy ставит само приложение Antigravity при первом запуске."))
+            Footnote(text: L("Лимиты Cooldown узнаёт у этого помощника прямо на Mac — бесплатно, лимит не тратится. Помощник (команда agy) ставится вместе с приложением Antigravity при первом запуске."))
         }
         Section {
-            LabeledContent(L("Хук защиты")) {
+            LabeledContent(L("Остановка без VPN")) {
                 switch AntigravityGuard.status {
-                case .on: Text(L("включён")).foregroundStyle(Theme.mintText)
-                default: Text(guardEnabled ? L("не установлен") : L("защита выключена")).foregroundStyle(.secondary)
+                case .on: Text(L("включена")).foregroundStyle(Theme.mintText)
+                default: Text(guardEnabled ? L("не подключена") : L("защита выключена")).foregroundStyle(.secondary)
                 }
             }
             HStack {
@@ -710,7 +716,7 @@ private struct AntigravityPane: View {
                 Button(L("Открыть защиту VPN")) { SettingsWindow.shared.show(.vpn) }
             }
         } header: { Text(L("Защита VPN")) } footer: {
-            Footnote(text: L("Пока маршрут до Google неправильный, хук в ~/.gemini/config/hooks.json останавливает Antigravity перед обращением к модели, а Cooldown ставит приложение на паузу. Хуки других программ остаются как были."))
+            Footnote(text: L("Пока связь с Google идёт мимо VPN, Antigravity останавливается, не дойдя до модели, а Cooldown ставит приложение на паузу. Cooldown добавляет в настройки Antigravity только свою запись (хук), остальное не трогает."))
         }
     }
 }
@@ -730,14 +736,15 @@ private struct ClaudePane: View {
     var body: some View {
         ShownSection(provider: .claude)
         Section {
-            OptionToggle(title: L("Через Claude Code"),
-                         detail: L("Cooldown открывает экран /usage в Claude Code и сразу закрывает. Запросов к модели нет, токены не тратятся; лимиты общие для всей подписки."),
+            OptionToggle(title: L("Узнавать лимиты через Claude Code"),
+                         detail: L("Cooldown заглядывает в Claude Code, чтобы узнать лимиты. Это бесплатно и не тратит лимит. Лимиты общие для всей подписки, поэтому учитывается и расход в Claude Desktop."),
                          isOn: $claudeUsageCLI)
                 .onChange(of: claudeUsageCLI) { _, _ in Task { await model.refreshLimits() } }
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Строка статуса Claude Code"))
-                    Footnote(text: statusLine ? L("Подключена, прежняя команда работает дальше.") : L("Даёт самые свежие цифры, пока вы работаете в Claude Code."))
+                    Text(L("Свежие лимиты во время работы Claude Code"))
+                    Footnote(text: statusLine ? L("Подключено: после каждого ответа Claude Code сам передаёт Cooldown остаток лимита.")
+                                              : L("После каждого ответа Claude Code сам передаст Cooldown остаток лимита. Внизу Claude Code появится строка с ним; если там уже была своя строка, она останется."))
                 }
                 Spacer()
                 Button(statusLine ? L("Отключить") : L("Подключить")) { toggleStatusLine() }
@@ -750,9 +757,9 @@ private struct ClaudePane: View {
                          isOn: $watchClaudeWindow)
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("MCP-мост"))
-                    Footnote(text: mcp ? L("Подключён: Claude может сообщать о готовом ответе и читать лимиты.")
-                                         : L("Даёт Claude официальный способ сообщать Cooldown о готовом ответе. Перезапустите Claude после подключения."))
+                    Text(L("Прямая связь с приложением Claude"))
+                    Footnote(text: mcp ? L("Подключено: Claude сам сообщает Cooldown, что ответ готов, и может узнать ваши лимиты.")
+                                         : L("Claude сам сообщает Cooldown, что ответ готов. После подключения перезапустите Claude."))
                 }
                 Spacer()
                 Button(mcp ? L("Отключить") : L("Подключить")) { toggleMCP() }
@@ -760,15 +767,15 @@ private struct ClaudePane: View {
         } header: { Text("Claude Desktop") }
         Section {
             HookRow(agent: .claude)
-            OptionToggle(title: L("Предупреждать, что кэш остынет"),
-                         detail: L("За 15 минут до того, как кэш большой сессии остынет, карточка предложит его продлить. Иначе при возвращении Claude прочитает весь контекст заново, а это в десятки раз дороже короткого сообщения. Нужны хуки."),
+            OptionToggle(title: L("Предупреждать, что вернуться к длинному разговору станет дороже"),
+                         detail: L("Claude Code держит длинный разговор наготове около часа. Потом он перечитывает его целиком, а это тратит намного больше лимита. За 15 минут до этого карточка предложит «Продлить на час». Работает, когда подключены сигналы от Claude Code."),
                          isOn: $cacheWarn)
                 .onChange(of: cacheWarn) { _, _ in Task { await ClaudeCacheWatch.syncHook() } }
             PathRow(label: L("Программа claude"), path: ClaudePaths.binary(override: claudePath)?.path, choose: {
                 if let path = chooseFile() { claudePath = path }
             })
         } header: { Text("Claude Code") } footer: {
-            Footnote(text: L("Хуки сообщают, когда Claude Code работает, и приносят его запросы разрешений в карточки, пока вы в другом приложении. В самом терминале он спрашивает как обычно."))
+            Footnote(text: L("Сигналы показывают, что Claude Code работает, и приносят его запросы разрешений карточками, пока вы в другом приложении. В самом Терминале он спрашивает как обычно. Cooldown добавляет в настройки Claude Code только свои записи (хуки), остальное не трогает."))
         }
     }
 
@@ -776,7 +783,7 @@ private struct ClaudePane: View {
         do {
             if statusLine { try ClaudeStatusLine.uninstall() } else { try ClaudeStatusLine.install() }
             statusLine = ClaudeStatusLine.isInstalled
-            message = statusLine ? L("Подключена. Копия settings.json сохранена рядом с ним.") : L("Строка статуса возвращена как была.")
+            message = statusLine ? L("Подключено. Ваши настройки Claude Code сохранены копией.") : L("Отключено. Внизу Claude Code всё как было.")
         } catch {
             message = L("Не получилось: %@", "\(error.localizedDescription)")
         }
@@ -786,8 +793,8 @@ private struct ClaudePane: View {
         do {
             if mcp { try CooldownMCP.uninstall() } else { try CooldownMCP.install() }
             mcp = CooldownMCP.isInstalled
-            message = mcp ? L("MCP-мост подключён. Перезапустите Claude Desktop, чтобы он его увидел.")
-                          : L("MCP-мост отключён. Конфигурация Claude сохранена без него.")
+            message = mcp ? L("Подключено. Перезапустите Claude, чтобы связь заработала.")
+                          : L("Отключено. Остальные настройки Claude не изменились.")
         } catch {
             message = L("Не получилось: %@", "\(error.localizedDescription)")
         }
@@ -806,7 +813,7 @@ private struct DiagnosticsPane: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(headline).font(.headline)
-                    Footnote(text: L("Cooldown по очереди пробует каждое звено: приложения, лимиты, хуки, окно Claude, уведомления, обновления и свои правила безопасности. Ничего не отправляет и не меняет."))
+                    Footnote(text: L("Cooldown по очереди пробует каждое звено: приложения, лимиты, сигналы агентов, окно Claude, уведомления, обновления и свои правила безопасности. Ничего не отправляет и не меняет."))
                 }
                 Spacer()
                 Button {
@@ -970,7 +977,8 @@ private struct HookRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(agent == .claude ? L("Хуки Claude Code") : L("Хуки Codex"))
+                    Text(agent == .claude ? L("Сигналы от Claude Code: работает, закончил, спрашивает разрешение")
+                                          : L("Сигналы от Codex: начал, закончил, спрашивает разрешение"))
                     HStack(spacing: 5) {
                         Circle().fill(dot).frame(width: 7, height: 7)
                         Text(caption).font(.caption).foregroundStyle(.secondary)
@@ -980,10 +988,10 @@ private struct HookRow: View {
                 Button(status == .off ? L("Подключить") : L("Отключить")) { toggle() }
             }
             if case .needsTrust = status {
-                Footnote(text: L("Откройте Codex: он попросит проверить новые хуки — разрешите хуки Cooldown. В терминале то же делает команда /hooks."))
+                Footnote(text: L("Codex включает новые сигналы только с вашего согласия. Откройте Codex: он попросит проверить новые хуки — разрешите те, что от Cooldown. Если Codex у вас в Терминале, наберите там /hooks."))
             }
             if let foreign {
-                Footnote(text: L("Разрешения также обрабатывает другая программа: %@. Она может ответить раньше Cooldown; оставьте один обработчик, если карточки дублируются.", "\(foreign)"))
+                Footnote(text: L("Другая программа (%@) тоже отвечает на вопросы агента. Если карточки приходят дважды, отключите её или эту функцию.", Self.programName(foreign)))
             }
             if let error { Footnote(text: error) }
         }
@@ -998,6 +1006,18 @@ private struct HookRow: View {
     private func refresh() {
         status = AgentHooks.status(agent)
         foreign = AgentHooks.foreignPermissionHook(agent)
+    }
+
+    /// The other handler by a name a person knows: the app it belongs to (".../Application
+    /// Support/NotchBuddy/nb-hook" → NotchBuddy, ".../Foo.app/..." → Foo), else the command's own name.
+    static func programName(_ command: String) -> String {
+        let parts = command.split(separator: "/").map(String.init)
+        if let app = parts.first(where: { $0.hasSuffix(".app") }) { return String(app.dropLast(4)) }
+        if let index = parts.firstIndex(of: "Application Support"), index + 1 < parts.count - 1 { return parts[index + 1] }
+        let first = command.trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+            .split(whereSeparator: { $0 == " " || $0 == "\"" }).first.map(String.init) ?? command
+        let name = (first as NSString).lastPathComponent
+        return name.isEmpty ? command : name
     }
 
     private var dot: Color {

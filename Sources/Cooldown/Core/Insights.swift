@@ -67,11 +67,11 @@ enum Insights {
             let name = Stats.projectName(project)
             guard once("project-\(store.id.rawValue)-\(Int(week.resetsAt.timeIntervalSince1970))-\(project)") else { continue }
             Notifier.shared.post(id: "project-\(store.id.rawValue)-\(name)-\(Int(Date().timeIntervalSince1970))",
-                                 title: L("«%@» — около %@ недели %@", "\(name)", "\(Format.percent(ofLimit))", "\(store.id.displayName)"),
-                                 body: L("На этот проект ушло %@ работы %@ с начала недели.", "\(Format.percent(share * 100))", "\(store.id.displayName)"),
+                                 title: L("«%@» занял около %@ недельного лимита %@", "\(name)", "\(Format.percent(ofLimit))", "\(store.id.displayName)"),
+                                 body: L("Это %@ всей работы %@ с начала недели.", "\(Format.percent(share * 100))", "\(store.id.displayName)"),
                                  toast: ToastContent(key: "project-\(name)", kind: .info, provider: store.id,
                                                      title: L("«%@»: около %@ недельного лимита", "\(name)", "\(Format.percent(ofLimit))"),
-                                                     body: L("На этот проект ушло %@ работы %@ с начала недели. Всего неделя израсходована на %@.", "\(Format.percent(share * 100))", "\(store.id.displayName)", "\(Format.percent(week.usedPercent))"),
+                                                     body: L("Это %@ всей работы %@ с начала недели. Всего недельный лимит израсходован на %@.", "\(Format.percent(share * 100))", "\(store.id.displayName)", "\(Format.percent(week.usedPercent))"),
                                                      actions: [.open(PanelPlace(tab: .stats, stats: .projects, range: .week))], life: .auto(12)))
         }
     }
@@ -130,7 +130,7 @@ enum Insights {
         var parts: [String] = []
         if codexTokens > 0 { parts.append(L("Codex: %@ токенов", "\(Format.tokens(codexTokens))")) }
         if claudeTokens > 0 { parts.append("Claude Code: \(Format.tokens(claudeTokens))") }
-        if dollars >= 1 { parts.append(L("по API это стоило бы ≈%@", "\(Pricing.format(dollars))")) }
+        if dollars >= 1 { parts.append(L("без подписки это стоило бы ≈%@", "\(Pricing.format(dollars))")) }
         if done > 0 { parts.append(L("закончено задач: %@", "\(done)")) }
         let exhausted = Stats.exhaustedWindows(model.codex.samples, .week, now: now) + Stats.exhaustedWindows(model.claude.samples, .week, now: now)
         if exhausted > 0 { parts.append(L("в лимит упирались %@", "\(Format.count(exhausted, L("раз|раза|раз")))")) }
