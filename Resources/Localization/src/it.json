@@ -1754,5 +1754,11 @@
  "лицензия mit благодарности выйти помощь мастер рассказ горячая клавиша меню": "licenza mit ringraziamenti esci aiuto assistente tour scorciatoia menu",
  "%@ работает, поэтому вкладка и линия в строке меню вернулись. Скрыть снова можно в настройках, в разделе «Строка меню».": "%@ sta lavorando, quindi la scheda e la linea nella barra dei menu sono tornate. Puoi nasconderlo di nuovo in Impostazioni → Barra dei menu.",
  "Автопродолжение и связь с Codex": "Ripresa automatica e collegamento con Codex",
- "Лимиты, чаты и связь с Claude": "Limiti, chat e collegamento con Claude"
+ "Лимиты, чаты и связь с Claude": "Limiti, chat e collegamento con Claude",
+ "На значке и в окне": "Nell'icona e nella finestra",
+ "Только в окне": "Solo nella finestra",
+ "Скрыть совсем": "Nascondi del tutto",
+ "«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity.": "«Solo nella finestra»: l'agente ha la sua scheda nella finestra di Cooldown, ma nessuna linea nell'icona. «Nascondi del tutto»: niente scheda, niente linea, nessuna lettura dei limiti; se l'agente torna a lavorare, Cooldown lo mostra da solo. L'icona mostra una o due linee, nell'ordine Codex, Claude, Antigravity.",
+ "Когда": "Quando",
+ "до": "alle"
 }

@@ -601,16 +601,16 @@ private struct MenuBarPane: View {
         Section {
             ForEach(ProviderID.allCases) { provider in
                 Picker(provider.displayName, selection: placeBinding(provider)) {
-                    Text(L("Линия на значке")).tag(Place.line)
+                    Text(L("На значке и в окне")).tag(Place.line)
                         .selectionDisabled(chosen.count >= 2 && !chosen.contains(provider))
-                    Text(L("Без линии")).tag(Place.tab)
+                    Text(L("Только в окне")).tag(Place.tab)
                         .selectionDisabled(chosen == [provider])
                     Divider()
-                    Text(L("Не показывать")).tag(Place.hidden)
+                    Text(L("Скрыть совсем")).tag(Place.hidden)
                 }
             }
         } header: { Text(L("Агенты")) } footer: {
-            Footnote(text: L("На значке — одна или две линии, в порядке Codex, Claude, Antigravity. «Не показывать»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам."))
+            Footnote(text: L("«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity."))
         }
         Section {
             OptionToggle(title: L("Проценты рядом с линиями"), isOn: $showPercent)
@@ -736,12 +736,25 @@ private struct QuietPane: View {
                          isOn: $quietWithFocus)
             OptionToggle(title: L("Тихие часы"), detail: L("Ночью без карточек и баннеров; утром — сводка."), isOn: $quietHours)
             if quietHours {
-                Picker(L("С"), selection: $quietFrom) { ForEach(hours, id: \.self) { Text(Self.text($0)).tag($0) } }
-                Picker(L("До"), selection: $quietTo) { ForEach(hours, id: \.self) { Text(Self.text($0)).tag($0) } }
+                // Both ends on one row: "с 23:00 до 08:00".
+                LabeledContent(L("Когда")) {
+                    HStack(spacing: 6) {
+                        Text(L("С")).foregroundStyle(.secondary)
+                        hourPicker($quietFrom)
+                        Text(L("до")).foregroundStyle(.secondary)
+                        hourPicker($quietTo)
+                    }
+                }
             }
         } header: { Text(L("Тишина")) } footer: {
             Footnote(text: L("Карточки с запросами агентов в тишину тоже не показываются: запрос подождёт и будет в ленте."))
         }
+    }
+
+    private func hourPicker(_ selection: Binding<Int>) -> some View {
+        Picker("", selection: selection) { ForEach(hours, id: \.self) { Text(Self.text($0)).tag($0) } }
+            .labelsHidden()
+            .fixedSize()
     }
 
     static func text(_ minutes: Int) -> String { String(format: "%02d:00", minutes / 60) }

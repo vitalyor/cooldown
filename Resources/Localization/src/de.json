@@ -1754,5 +1754,11 @@
  "лицензия mit благодарности выйти помощь мастер рассказ горячая клавиша меню": "lizenz mit danksagung beenden hilfe assistent rundgang tastenkürzel menü",
  "%@ работает, поэтому вкладка и линия в строке меню вернулись. Скрыть снова можно в настройках, в разделе «Строка меню».": "%@ arbeitet, deshalb sind Tab und Linie in der Menüleiste zurück. Ausblenden kannst du es wieder unter Einstellungen → Menüleiste.",
  "Автопродолжение и связь с Codex": "Automatisch fortsetzen und Verbindung mit Codex",
- "Лимиты, чаты и связь с Claude": "Limits, Chats und Verbindung mit Claude"
+ "Лимиты, чаты и связь с Claude": "Limits, Chats und Verbindung mit Claude",
+ "На значке и в окне": "Im Symbol und im Fenster",
+ "Только в окне": "Nur im Fenster",
+ "Скрыть совсем": "Ganz ausblenden",
+ "«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity.": "„Nur im Fenster“: Der Agent hat seinen Tab im Cooldown-Fenster, aber keine Linie im Symbol. „Ganz ausblenden“: kein Tab, keine Linie, keine Limitabfragen; arbeitet der Agent wieder, blendet Cooldown ihn von selbst ein. Im Symbol stehen ein oder zwei Linien, in der Reihenfolge Codex, Claude, Antigravity.",
+ "Когда": "Wann",
+ "до": "bis"
 }

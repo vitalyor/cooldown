@@ -326,6 +326,7 @@
 "«Рефакторинг парсера» продолжится автоматически в %@." = "«Refactorización del parser» seguirá automáticamente a las %@.";
 "«Рефакторинг парсера»: Codex спрашивает разрешение выполнить команду." = "«Refactorización del parser»: Codex pide permiso para ejecutar un comando.";
 "«Рефакторинг парсера»: лимит восстановился, продолжение отправлено." = "«Refactorización del parser»: el límite se ha restablecido, se envió la reanudación.";
+"«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity." = "«Solo en la ventana»: el agente tiene su pestaña en la ventana de Cooldown, pero no línea en el icono. «Ocultar del todo»: sin pestaña, sin línea y sin consultar límites; si el agente vuelve a trabajar, Cooldown lo mostrará por sí solo. El icono muestra una o dos líneas, en el orden Codex, Claude, Antigravity.";
 "Автозапуск ждёт разрешения: Системные настройки → Основные → Объекты входа." = "El inicio al arrancar espera tu aprobación: Ajustes del Sistema → General → Ítems de inicio.";
 "Автозапуск: %@" = "Inicio automático: %@";
 "Автопродолжение" = "Reanudación automática";
@@ -356,7 +357,6 @@
 "Адреса VPN" = "Direcciones VPN";
 "Без звука" = "Sin sonido";
 "Без изменений" = "Sin cambios";
-"Без линии" = "Sin línea";
 "Без названий чатов и личных данных; никуда не отправляется." = "Sin nombres de chats ni datos personales; no se envía a ningún sitio.";
 "Без названия" = "Sin título";
 "Без них Cooldown не сможет сообщить, когда экран заблокирован." = "Sin ellas, Cooldown no podrá avisarte con la pantalla bloqueada.";
@@ -500,7 +500,6 @@
 "Для отмеченных чатов Claude после сброса придёт карточка «Продолжить». Отправляет Mac — только по вашему нажатию." = "Para los chats de Claude marcados llegará una tarjeta «Continuar» tras el reinicio. El Mac envía el mensaje, solo cuando tú lo pulsas.";
 "Для отправки macOS один раз попросит разрешение «Универсальный доступ»." = "Para enviar, macOS pedirá una vez el permiso de «Accesibilidad».";
 "Для скриншотов и записи экрана. Выключено: карточек не видно на снимках, в записи и при показе экрана — в них бывают промпты и ответы агентов." = "Para capturas y grabaciones de pantalla. Desactivado: las tarjetas no aparecen en capturas, grabaciones ni al compartir pantalla, ya que pueden contener prompts y respuestas de agentes.";
-"До" = "Hasta";
 "До %@. Пока она выключена, агенты работают без проверки VPN." = "Hasta las %@. Mientras esté desactivada, los agentes trabajan sin comprobar la VPN.";
 "Добавить iPhone" = "Añadir iPhone";
 "Доля работы каждой модели и сколько та же работа стоила бы по API." = "Parte del trabajo de cada modelo y cuánto costaría el mismo trabajo a precios de la API.";
@@ -684,6 +683,7 @@
 "Карточки, названия чатов и ответы шифруются на Mac и открываются только на вашем iPhone. Сервер Cooldown передаёт их, не читая; для плашки на экране блокировки он видит только общие строки вроде «Claude работает» и время сброса." = "Las tarjetas, los nombres de chats y las respuestas se cifran en el Mac y solo se abren en tu iPhone. El servidor de Cooldown las transmite sin leerlas; para la actividad en vivo solo ve líneas generales como «Claude está trabajando» y las horas de reinicio.";
 "Кнопки на экране блокировки" = "Botones en la pantalla bloqueada";
 "Кнопки срабатывают прямо на экране блокировки" = "Los botones actúan en la pantalla bloqueada";
+"Когда" = "Cuándo";
 "Когда VPN вернётся, всё продолжится само с того же места." = "Cuando vuelva la VPN, todo continuará solo desde el mismo punto.";
 "Когда агент ждёт вас" = "Cuando un agente te espera";
 "Когда лимит восстановится, Cooldown сам продолжит чаты из списка ниже. Если не получится — например, нет разрешения или в поле ввода уже есть текст — придёт карточка «Продолжить»." = "Cuando el límite vuelva, Cooldown continuará por sí solo los chats de la lista de abajo. Si no puede —por ejemplo, falta el permiso o ya hay texto en el campo de entrada—, llegará una tarjeta «Continuar».";
@@ -755,7 +755,6 @@
 "Лимиты, работа агентов и автопродолжение для Codex и Claude — в строке меню." = "Límites, trabajo de los agentes y reanudación automática para Codex y Claude, en la barra de menús.";
 "Лимиты, чаты и связь с Claude" = "Límites, chats y conexión con Claude";
 "Линия" = "Línea";
-"Линия на значке" = "Línea en el icono";
 "Лицензия" = "Licencia";
 "Лучшие идеи часто приходят утром. Проверим?" = "Las mejores ideas suelen llegar por la mañana. ¿Lo comprobamos?";
 "Мастер настройки" = "Asistente de configuración";
@@ -771,7 +770,7 @@
 "На Mac: Cooldown → Настройки → iPhone" = "En el Mac: Cooldown → Ajustes → iPhone";
 "На аккаунте действует отдельный лимит — нужно ваше решение." = "La cuenta tiene un límite propio: hace falta tu decisión.";
 "На всю сессию" = "Para la sesión";
-"На значке — одна или две линии, в порядке Codex, Claude, Antigravity. «Не показывать»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам." = "El icono muestra una o dos líneas, en el orden Codex, Claude, Antigravity. «No mostrar»: sin pestaña, sin línea y sin consultar límites; si el agente vuelve a trabajar, Cooldown lo mostrará por sí solo.";
+"На значке и в окне" = "En el icono y en la ventana";
 "На мобильном интернете iPhone теряет связь с сервисом уведомлений Apple и получает уведомления пачкой раз в 10 минут. Пока агенты работают, Cooldown шлёт тихий сигнал: на мобильном интернете раз в 2,5 минуты — и уведомления приходят сразу, на Wi‑Fi раз в 10 минут, только чтобы заметить, что вы ушли. На телефоне его не видно." = "Con datos móviles, el iPhone pierde la conexión con el servicio de notificaciones de Apple y las recibe en grupo cada 10 minutos. Mientras los agentes trabajan, Cooldown envía una señal silenciosa: cada 2,5 minutos con datos móviles, para que las notificaciones lleguen al instante, y cada 10 minutos con Wi‑Fi, solo para notar que se ha ido. No se ve en el teléfono.";
 "На паузе: %@." = "En pausa: %@.";
 "На связи" = "Conectado";
@@ -817,7 +816,6 @@
 "Не подключено" = "No conectado";
 "Не подключены" = "No conectados";
 "Не подключён" = "No conectado";
-"Не показывать" = "No mostrar";
 "Не получается? Подробная инструкция" = "¿No funciona? Instrucciones detalladas";
 "Не получилось" = "No funcionó";
 "Не получилось открыть чат «%@». Сообщение не отправлено — откройте его и нажмите ещё раз." = "No se pudo abrir el chat «%@». El mensaje no se envió: ábrelo y vuelve a pulsar.";
@@ -1322,6 +1320,7 @@
 "Скорость впечатляет. Запас — чуть меньше." = "Velocidad impresionante. El margen, algo menos.";
 "Скрыт" = "Oculto";
 "Скрыть дополнительные параметры" = "Ocultar opciones adicionales";
+"Скрыть совсем" = "Ocultar del todo";
 "Следить за ответами в чатах Claude" = "Seguir las respuestas en los chats de Claude";
 "Слишком большое сообщение." = "El mensaje es demasiado grande.";
 "Слишком длинный путь к сокету Codex." = "La ruta al socket de Codex es demasiado larga.";
@@ -1383,6 +1382,7 @@
 "Токены" = "Tokens";
 "Токены считаются по Claude Code на этом Mac. Чаты и Cowork в Claude Desktop не хранят расход на Mac — их работу видно на вкладке «Задачи»." = "Los tokens se cuentan a partir de Claude Code en este Mac. Los chats y Cowork de Claude Desktop no guardan su gasto en el Mac; su trabajo se ve en la pestaña «Tareas».";
 "Токены, деньги и доля недели для Codex и Claude — CSV для Numbers или Excel." = "Tokens, dinero y parte de la semana de Codex y Claude, en CSV para Numbers o Excel.";
+"Только в окне" = "Solo en la ventana";
 "Только для Codex." = "Solo para Codex.";
 "Только скачивать" = "Solo descargar";
 "Только чтение: Codex изучит файлы и ответит, но ничего не изменит." = "Solo lectura: Codex revisará los archivos y responderá, pero no cambiará nada.";
@@ -1503,6 +1503,7 @@
 "готово" = "hecha";
 "демо" = "Demo";
 "день|дня|дней" = "día|días";
+"до" = "a";
 "дополнительно экспорт данные" = "avanzado exportar datos";
 "доступ в сеть" = "acceso a la red";
 "есть вопрос или запрос без ответа" = "hay una pregunta o solicitud sin respuesta";
