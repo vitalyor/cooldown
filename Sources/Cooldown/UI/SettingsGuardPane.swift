@@ -21,10 +21,17 @@ struct GuardPane: View {
                          detail: L("Claude, Codex и другие сервисы блокируют аккаунты, которыми пользуются из неподдерживаемых стран. Если VPN отвалился, Cooldown не даст агентам отправить запрос с вашего настоящего адреса."),
                          isOn: Binding(get: { enabled }, set: { problem = RouteGuard.setEnabled($0) }))
             if let problem { Note(symbol: "exclamationmark.triangle.fill", text: problem, color: Theme.amber).font(.caption) }
-        } footer: {
-            Footnote(text: L("Как это работает: Cooldown спрашивает сами сервисы (Anthropic, OpenAI и Google), из какой страны к ним приходят запросы, — по тому же пути, что и запросы агентов, поэтому неважно, где включён VPN: на Mac или на роутере. Запрос анонимный, без вашего аккаунта; своего сервера у Cooldown нет. Пока маршрут неправильный, Claude Code и Codex не отправляют сообщения, Cooldown сам не обращается к этим сервисам, а приложения агентов встают на паузу. Когда VPN вернётся, всё продолжится само."))
         }
-        FilterSection()
+        Section {
+            GuardDiagram()
+            VStack(alignment: .leading, spacing: 8) {
+                Note(symbol: "magnifyingglass", text: L("Каждые несколько секунд Cooldown спрашивает Anthropic, OpenAI и Google, из какой страны они вас видят. Тем же путём, что и агенты, поэтому VPN может быть включён и на Mac, и на роутере."), color: Theme.mint)
+                Note(symbol: "pause.circle", text: L("Если VPN отвалился, Claude Code и Codex не отправляют ваши сообщения, а приложения агентов замирают. Ничего не закрывается и не теряется."), color: Theme.amber)
+                Note(symbol: "play.circle", text: L("Когда VPN вернётся, всё продолжится само с того же места."), color: Theme.mint)
+                Note(symbol: "lock", text: L("Проверка анонимная, без вашего аккаунта, и своего сервера у Cooldown нет. Пока VPN не работает, Cooldown и сам не обращается к этим сервисам."), color: .secondary)
+            }
+            .font(.callout)
+        } header: { Text(L("Как это работает")) }
         if enabled {
             Section {
                 ForEach(GuardService.allCases.filter { ProviderID.shown.contains($0.provider) }, id: \.self) { service in
@@ -59,20 +66,20 @@ struct GuardPane: View {
                             .disabled(route.checking)
                     }
                 }
-            } header: { Text(L("Маршрут сейчас")) }
+            } header: { Text(L("Где вас видят сейчас")) }
 
             Section {
                 OptionToggle(title: L("Ставить приложения на паузу"),
-                             detail: L("Claude, ChatGPT (Codex) и Antigravity замирают, пока маршрут неправильный: ничего не закрывается и не теряется, ответ продолжится с того же места. Выключено — останавливаются только Claude Code и Codex."),
+                             detail: L("Claude, ChatGPT (Codex) и Antigravity замирают, пока VPN не работает: ничего не закрывается и не теряется, ответ продолжится с того же места. Выключено — останавливаются только Claude Code и Codex."),
                              isOn: $freeze)
                     .onChange(of: freeze) { _, _ in RouteGuard.shared.enforce() }
                 if freeze {
                     OptionToggle(title: L("И агентов в Терминале"),
-                                 detail: L("Claude Code, Codex и Antigravity CLI, запущенные в Терминале, тоже замирают, даже посреди ответа. Терминал не реагирует, пока VPN не вернётся, потом всё продолжится. Выключено — их сообщения держат хуки."),
+                                 detail: L("Claude Code, Codex и Antigravity CLI, запущенные в Терминале, тоже замирают, даже посреди ответа. Терминал не реагирует, пока VPN не вернётся, потом всё продолжится. Выключено — они не замирают, но останавливаются перед следующим сообщением или шагом."),
                                  isOn: $freezeTerminal)
                         .onChange(of: freezeTerminal) { _, _ in RouteGuard.shared.enforce() }
                 }
-                OptionToggle(title: L("Новый адрес — пауза до ответа"),
+                OptionToggle(title: L("Новый адрес VPN — пауза до ответа"),
                              detail: L("Если VPN вывел в сеть через адрес, которого Cooldown ещё не видел, работа встаёт на паузу, пока вы не ответите на карточке: это ваш VPN или нет. Выключено — работа идёт, а карточка просто спрашивает. Выключите, если VPN меняет адрес при каждом подключении."),
                              isOn: Binding(get: { Settings.guardHoldNew }, set: {
                                  Settings.set($0, forKey: SettingsKey.guardHoldNew)
@@ -90,7 +97,7 @@ struct GuardPane: View {
                         .onDisappear { RouteGuard.shared.writeHookFiles() }
                 }
             } footer: {
-                Footnote(text: L("Коды стран через пробел (RU — Россия, BY — Беларусь, CN — Китай). Маршрут через одну из них останавливает работу."))
+                Footnote(text: L("Коды стран через пробел (RU — Россия, BY — Беларусь, CN — Китай). Если сервис видит вас в одной из этих стран, работа встаёт на паузу."))
             }
 
             let exits = Settings.guardExits
@@ -106,23 +113,24 @@ struct GuardPane: View {
                     ForEach(Settings.guardRefused, id: \.self) { ip in
                         ExitRow(services: [], ip: ip, name: "", refused: true).id("refused-" + ip)
                     }
-                } header: { Text(L("Адреса выхода")) } footer: {
-                    Footnote(text: L("Через эти адреса агенты уже выходили в сеть. Новый адрес в разрешённой стране работу не останавливает, но Cooldown спросит, разрешить ли его. Имя помогает узнать сервер в карточке."))
+                } header: { Text(L("Адреса VPN")) } footer: {
+                    Footnote(text: L("Через эти адреса агенты уже выходили в сеть. Когда появится новый адрес, Cooldown спросит, ваш ли это VPN. Имя помогает узнать сервер в карточке."))
                 }
             }
 
             Section {
                 hookRow("Claude Code", AgentHooks.guardStatus(.claude), extra: claudeVersionNote)
                 hookRow("Codex", AgentHooks.guardStatus(.codex),
-                        extra: AgentHooks.guardStatus(.codex) != .on ? L("Codex запускает новый хук только после одобрения: откройте Codex, введите /hooks и отметьте хук Cooldown как доверенный.") : nil)
+                        extra: AgentHooks.guardStatus(.codex) != .on ? L("Codex включит проверку только после вашего одобрения: откройте Codex, введите /hooks и отметьте хук Cooldown как доверенный.") : nil)
                 if AntigravityGuard.present {
                     hookRow("Antigravity", AntigravityGuard.status,
-                            extra: L("Останавливает Antigravity перед обращением к модели, пока маршрут до Google неправильный."))
+                            extra: L("Antigravity не обращается к модели, пока Google видит вас без VPN."))
                 }
-            } header: { Text(L("Хуки")) } footer: {
-                Footnote(text: L("Хук держит ваше сообщение, пока Cooldown проверяет маршрут (обычно меньше секунды), и останавливает агента между шагами, если VPN отвалился посреди работы. Если Cooldown закрыт, хук проверяет маршрут сам."))
+            } header: { Text(L("Проверка перед каждым сообщением")) } footer: {
+                Footnote(text: L("Перед отправкой вашего сообщения агент спрашивает Cooldown, работает ли VPN (обычно меньше секунды). Если VPN отвалился посреди ответа, агент остановится перед следующим шагом. Проверка работает, даже когда Cooldown закрыт. В самих агентах она называется хуком (hook)."))
             }
         }
+        FilterSection()
     }
 
     @ViewBuilder private func status(_ service: GuardService) -> some View {
@@ -160,9 +168,9 @@ struct GuardPane: View {
         VStack(alignment: .leading, spacing: 3) {
             LabeledContent(name) {
                 switch status {
-                case .on: Text(L("включён")).foregroundStyle(Theme.mintText)
+                case .on: Text(L("включена")).foregroundStyle(Theme.mintText)
                 case .needsTrust: Text(L("ждёт одобрения")).foregroundStyle(Theme.amberText)
-                case .off: Text(L("не установлен")).foregroundStyle(.secondary)
+                case .off: Text(L("не установлена")).foregroundStyle(.secondary)
                 }
             }
             if let extra { Footnote(text: extra) }
@@ -260,7 +268,7 @@ struct TimeZoneButtons: View {
     }
 }
 
-/// The traffic filter: on and off, what macOS still waits for, and whether it works.
+/// The network filter: on and off, what macOS still waits for, and whether it works.
 private struct FilterSection: View {
     @ObservedObject private var filter = TrafficFilter.shared
     @State private var now = Date()
@@ -268,13 +276,13 @@ private struct FilterSection: View {
 
     var body: some View {
         Section {
-            OptionToggle(title: L("Фильтр трафика (наблюдение)"),
-                         detail: L("Системное расширение видит каждое новое соединение с AI-сервисами раньше, чем оно уходит в сеть, и записывает в журнал, что сделало бы с ним: пропустило, задержало до проверки выхода VPN или остановило утечку. Пока только наблюдает и ничего не блокирует."),
+            OptionToggle(title: L("Сетевой фильтр (пока только наблюдает)"),
+                         detail: L("Необязательная дополнительная защита. Между проверками VPN проходит несколько секунд; фильтр закроет и их: увидит соединение с Claude, ChatGPT или Gemini до того, как оно уйдёт в сеть. Пока он ничего не блокирует, а только записывает, что сделал бы."),
                          isOn: Binding(get: { [.on, .starting, .needsApproval].contains(filter.status) }, set: { filter.setEnabled($0) }))
                 .disabled(filter.status == .missing || filter.status == .starting)
             switch filter.status {
             case .missing:
-                Note(symbol: "info.circle", text: L("В этой сборке нет расширения фильтра: для него нужны профили Developer ID от Apple."), color: .secondary).font(.caption)
+                Note(symbol: "info.circle", text: L("В этой сборке Cooldown нет сетевого фильтра: он есть только в сборке, подписанной у Apple."), color: .secondary).font(.caption)
             case .starting:
                 Note(symbol: "hourglass", text: L("macOS спрашивает разрешение…"), color: Theme.amber).font(.caption)
             case .needsApproval:
@@ -290,7 +298,7 @@ private struct FilterSection: View {
                 case .ok(let at):
                     Note(symbol: "checkmark.shield.fill", text: L("Работает: проверка прошла %@ назад", Format.duration(max(1, now.timeIntervalSince(at)))), color: Theme.mint).font(.caption)
                 case .silent:
-                    Note(symbol: "exclamationmark.triangle.fill", text: L("Фильтр не отвечает: соединения с AI-сервисами могут не проходить."), color: Theme.signal).font(.caption)
+                    Note(symbol: "exclamationmark.triangle.fill", text: L("Фильтр не отвечает: Claude, ChatGPT и Gemini могут не выходить в сеть. Если интернет пропал, выключите фильтр."), color: Theme.signal).font(.caption)
                 case .unknown:
                     Note(symbol: "checkmark.shield", text: L("Работает"), color: Theme.mint).font(.caption)
                 }
@@ -300,15 +308,93 @@ private struct FilterSection: View {
                 EmptyView()
             }
             if !filter.others.isEmpty {
-                Note(symbol: "exclamationmark.triangle", text: L("Также работают сетевые расширения: %@. Два фильтра сразу могут мешать друг другу; если сеть пропадёт, выключите фильтр здесь или в Системных настройках → Сеть → Фильтры.", filter.others.joined(separator: ", ")), color: Theme.amber).font(.caption)
+                Note(symbol: "exclamationmark.triangle", text: L("Ещё работают: %@. Две такие программы сразу могут мешать друг другу; если интернет пропадёт, выключите фильтр здесь или в Системных настройках → Сеть → Фильтры.", filter.others.joined(separator: ", ")), color: Theme.amber).font(.caption)
             }
             if filter.status != .missing {
-                Button(L("Удалить расширение")) { filter.remove() }
+                Button(L("Удалить фильтр из macOS")) { filter.remove() }
             }
-        } header: { Text(L("Фильтр трафика")) } footer: {
-            Footnote(text: L("Что фильтр сделал бы с каждым соединением, записывается в журнал Cooldown (Настройки → Диагностика). Выключение действует сразу; расширение остаётся установленным, пока вы его не удалите."))
+        } header: { Text(L("Дополнительно: сетевой фильтр")) } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Footnote(text: L("При включении macOS дважды попросит разрешение: так она поступает с любой программой, которая видит сетевые соединения. Фильтр смотрит только на соединения с Claude, ChatGPT и Gemini."))
+                Footnote(text: L("Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал бы с каждым соединением, записано в журнале (Настройки → Диагностика)."))
+            }
         }
         .onReceive(tick) { now = $0 }
         .task { await filter.refresh() }
+    }
+}
+
+/// Two drawn lines at the top of the pane: with the VPN Claude sees the VPN's country; without
+/// it the agents wait. For someone who has never thought about where requests leave from.
+private struct GuardDiagram: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 0) {
+                node("laptopcomputer", L("Ваш Mac"), .secondary)
+                arrow(Theme.mint)
+                node("lock.shield.fill", "VPN", Theme.mint)
+                arrow(Theme.mint)
+                node("sparkle", "Claude", Theme.tint(for: .claude))
+                bubble(L("Вижу: США"))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L("С VPN: Mac, затем VPN, затем Claude. Claude видит вас в США."))
+            HStack(spacing: 0) {
+                node("laptopcomputer", L("Ваш Mac"), .secondary)
+                arrow(Theme.signal, broken: true)
+                node("shield.slash.fill", L("VPN отключился"), Theme.signal)
+                arrow(Theme.amber)
+                node("pause.circle.fill", L("Агенты ждут"), Theme.amber)
+                Text(L("…и продолжат, когда VPN вернётся")).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 6)
+                    .padding(.bottom, 20)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L("VPN отключился: агенты ждут и продолжат, когда VPN вернётся."))
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func node(_ symbol: String, _ title: String, _ color: Color) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(color.opacity(0.14)))
+            Text(title).font(.caption).multilineTextAlignment(.center).lineLimit(2)
+                .frame(height: 30, alignment: .top)
+        }
+        .frame(width: 76)
+    }
+
+    private func arrow(_ color: Color, broken: Bool = false) -> some View {
+        ZStack {
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 1))
+                path.addLine(to: CGPoint(x: 26, y: 1))
+            }
+            .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: broken ? [3, 4] : []))
+            .frame(width: 26, height: 2)
+            Image(systemName: broken ? "xmark" : "chevron.right")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(color)
+                .offset(x: broken ? 0 : 11)
+        }
+        .frame(width: 30)
+        // Level with the circles, not with the whole node and its caption.
+        .padding(.bottom, 34)
+    }
+
+    private func bubble(_ text: String) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Theme.mintText)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.mint.opacity(0.14)))
+            .padding(.leading, 6)
+            .padding(.bottom, 34)
     }
 }

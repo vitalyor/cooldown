@@ -39,7 +39,7 @@ struct RouteScreen: View {
                     ForEach(Freezer.shared.frozenNames, id: \.self) { name in
                         Label(name, systemImage: "pause.circle.fill").font(.callout).foregroundStyle(Theme.signal)
                     }
-                    Footnote(text: L("Ничего не закрыто и не потеряно: приложения продолжат с того же места, когда маршрут придёт в норму."))
+                    Footnote(text: L("Ничего не закрыто и не потеряно: приложения продолжат с того же места, когда VPN снова заработает."))
                 }
             }
             if overall != .off, let note = route.timeZoneNote {
@@ -118,7 +118,7 @@ struct RouteScreen: View {
     private func heroState(_ look: RouteLook) -> HeroState {
         if let paused {
             return HeroState(symbol: "shield.slash.fill", color: Theme.amber, title: L("Защита выключена до %@", Format.clock(paused)),
-                             detail: L("Агенты работают без проверки маршрута."))
+                             detail: L("Агенты работают без проверки VPN."))
         }
         let held = services.filter { self.look($0) == .held }.map { route.holdReason($0).line($0.name) }
         switch look {
@@ -130,27 +130,27 @@ struct RouteScreen: View {
             return HeroState(symbol: "shield.slash", color: .secondary, title: L("Агенты не защищены"),
                              detail: L("Защита выключена для каждого агента. Включить можно в настройках."))
         case .waiting:
-            return HeroState(symbol: "shield", color: .secondary, title: L("Проверяю маршрут…"),
+            return HeroState(symbol: "shield", color: .secondary, title: L("Проверяю VPN…"),
                              detail: L("Обычно это меньше секунды."))
         case .ok:
-            return HeroState(symbol: "checkmark.shield.fill", color: Theme.mint, title: L("Маршрут в порядке"),
+            return HeroState(symbol: "checkmark.shield.fill", color: Theme.mint, title: L("VPN работает"),
                              detail: L("Агенты выходят в сеть через VPN."))
         case .unsure:
-            return HeroState(symbol: "questionmark.diamond.fill", color: Theme.amber, title: L("Маршрут не проверен"),
+            return HeroState(symbol: "questionmark.diamond.fill", color: Theme.amber, title: L("VPN не проверен"),
                              detail: L("Сервис не ответил. Cooldown проверит ещё раз через несколько секунд."))
         case .terminalOnly:
-            return HeroState(symbol: "exclamationmark.shield.fill", color: Theme.amber, title: L("Терминал на паузе"),
-                             detail: L("Приложения ходят через прокси и работают, а агенты в Терминале идут мимо VPN."))
+            return HeroState(symbol: "exclamationmark.shield.fill", color: Theme.amber, title: L("Агенты в Терминале на паузе"),
+                             detail: L("Приложения работают через VPN, а программы в Терминале идут мимо него. Включите в приложении VPN режим для всего трафика (TUN) или задайте в Терминале HTTPS_PROXY."))
         case .held where route.answerOnly:
-            return HeroState(symbol: "exclamationmark.shield.fill", color: Theme.amber, title: L("Новый адрес выхода"),
+            return HeroState(symbol: "exclamationmark.shield.fill", color: Theme.amber, title: L("Новый адрес VPN"),
                              detail: L("Работа на паузе, пока вы не ответите ниже."))
         case .held where route.offlineOnly:
             // Offline every check fails: not a route past the VPN, and nothing can leave anyway.
             return HeroState(symbol: "wifi.slash", color: Theme.amber, title: L("Нет сети"),
-                             detail: L("Агенты подождут. Когда сеть вернётся, Cooldown проверит маршрут, и всё продолжится."))
+                             detail: L("Агенты подождут. Когда сеть вернётся, Cooldown проверит VPN, и всё продолжится."))
         case .held:
             return HeroState(symbol: "exclamationmark.shield.fill", color: Theme.signal, title: L("Работа на паузе"),
-                             detail: (held + [L("Всё продолжится само, когда маршрут придёт в норму.")]).joined(separator: "\n"))
+                             detail: (held + [L("Всё продолжится само, когда VPN снова заработает.")]).joined(separator: "\n"))
         }
     }
 
@@ -207,7 +207,7 @@ struct RouteScreen: View {
                 exitLine(exit, service, prefix: app != nil ? L("Терминал:") : nil)
             }
             if look != .off, let app {
-                exitLine(app, service, prefix: L("Приложение (прокси):"))
+                exitLine(app, service, prefix: L("Приложение:"))
             }
         }
         .padding(.vertical, 2)
@@ -257,15 +257,15 @@ struct RouteScreen: View {
     }
 
     @ViewBuilder private func exitAnswers(_ key: String) -> some View {
-        Button(L("Разрешить и запомнить")) { route.answerExit(.remember, key: key) }.buttonStyle(.glassProminent).tint(Theme.mint)
-        Button(L("Только сейчас")) { route.answerExit(.once, key: key) }.buttonStyle(.glass)
-        Button(L("Запретить")) { route.answerExit(.refuse, key: key) }.buttonStyle(.glass)
+        Button(L("Да, запомнить")) { route.answerExit(.remember, key: key) }.buttonStyle(.glassProminent).tint(Theme.mint)
+        Button(L("Разрешить, не запоминая")) { route.answerExit(.once, key: key) }.buttonStyle(.glass)
+        Button(L("Нет, запретить")) { route.answerExit(.refuse, key: key) }.buttonStyle(.glass)
     }
 
     private var newExitWell: some View {
         let key = route.pendingKey
         return Well(padding: 12) {
-            Label(Settings.guardHoldNew ? L("Это ваш VPN?") : L("Новый адрес выхода"), systemImage: "arrow.triangle.swap").font(.system(size: 14, weight: .semibold))
+            Label(Settings.guardHoldNew ? L("Это ваш VPN?") : L("Новый адрес VPN"), systemImage: "arrow.triangle.swap").font(.system(size: 14, weight: .semibold))
             ForEach(Array(Set(newExits.map(\.exit.ip))).sorted(), id: \.self) { ip in
                 let items = newExits.filter { $0.exit.ip == ip }
                 if let exit = items.first?.exit {
@@ -331,7 +331,7 @@ struct GuardButton: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: .circle)
-                .help(offline ? L("Нет сети: агенты подождут") : asks ? L("Новый адрес выхода: ждёт вашего ответа") : help(look, paused: paused, exits: exits))
+                .help(offline ? L("Нет сети: агенты подождут") : asks ? L("Новый адрес VPN: ждёт вашего ответа") : help(look, paused: paused, exits: exits))
                 .accessibilityLabel(L("Защита VPN"))
             }
         }
@@ -363,7 +363,7 @@ struct GuardButton: View {
         let place = exits.map { "\($0.countryName), \($0.ip)" }.joined(separator: "; ")
         switch look {
         case .held: return L("Защита VPN: работа на паузе")
-        case .ok: return place.isEmpty ? L("Защита VPN: маршрут в порядке") : L("Защита VPN: %@", place)
+        case .ok: return place.isEmpty ? L("Защита VPN: всё в порядке") : L("Защита VPN: %@", place)
         default: return L("Защита VPN")
         }
     }
@@ -392,10 +392,10 @@ struct RouteBanner: View {
                             .font(.system(size: 13.5, weight: .semibold))
                         Text({ () -> String in
                             switch reason {
-                            case .bypass(let exit): return L("Маршрут идёт через %@ %@ — мимо VPN.", exit.flag, exit.countryName)
+                            case .bypass(let exit): return L("Сервис видит вас в стране %@ %@ — без VPN.", exit.flag, exit.countryName)
                             case .refused(let exit): return L("Адрес %@ запрещён в настройках защиты.", exit.ip)
                             case .newAddress(let exit): return L("Новый адрес %@ %@ — это ваш VPN? Ответьте здесь.", exit.flag, exit.ip)
-                            case .unanswered: return route.isOnline ? L("Маршрут не удалось проверить.") : L("Нет сети — агенты подождут.")
+                            case .unanswered: return route.isOnline ? L("Не удалось проверить VPN.") : L("Нет сети — агенты подождут.")
                             }
                         }())
                             .font(.caption).foregroundStyle(.secondary)

@@ -265,8 +265,8 @@ final class TrafficFilter: NSObject, ObservableObject {
         health = new
         if new == .silent, was != .silent {
             AgentActivity.trace("filter: not answering")
-            ToastController.shared.show(ToastContent(key: "filter-health", kind: .warning, provider: nil, title: L("Фильтр трафика не отвечает"),
-                                                     body: L("Соединения с AI-сервисами могут не проходить. Если сеть пропала, выключите фильтр."),
+            ToastController.shared.show(ToastContent(key: "filter-health", kind: .warning, provider: nil, title: L("Сетевой фильтр Cooldown не отвечает"),
+                                                     body: L("Из-за него Claude, ChatGPT и Gemini могут не выходить в сеть. Если интернет пропал, выключите фильтр."),
                                                      actions: [.filterOff, .openSettings(.vpn)], life: .sticky))
         } else if case .ok = new, was == .silent {
             AgentActivity.trace("filter: answering again")
