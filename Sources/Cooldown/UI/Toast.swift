@@ -313,7 +313,7 @@ final class ToastController: ObservableObject {
         // Checking again does not close the alarm: it goes by itself once the route is fine, and
         // stays (here and on the phone) while work is still held.
         if case .guardCheck = action {
-            card.model.busyText = L("Проверяю маршрут…")
+            card.model.busyText = L("Проверяю VPN…")
             card.model.busy = true
             Task {
                 await RouteGuard.shared.checkNow()
@@ -584,17 +584,16 @@ enum CardSamples {
             // The VPN dropped for Antigravity's route (made-up, as in the pictures of the README).
             let country = Locale.current.localizedString(forRegionCode: "RU") ?? "RU"
             return ToastContent(key: "route-guard", kind: .warning, provider: .antigravity,
-                                title: L("Маршрут к %@ идёт мимо VPN", "Antigravity"),
-                                body: [L("%@ видит страну «%@».", "Antigravity", country), L("На паузе: %@.", "Antigravity"),
-                                       L("%@ не отправит сообщения, пока маршрут не придёт в норму.", "Antigravity"),
+                                title: L("%@ видит вас без VPN", "Antigravity"),
+                                body: [L("%@ видит вас в стране «%@».", "Antigravity", country), L("На паузе: %@.", "Antigravity"),
+                                       L("%@ пока не отправит сообщения.", "Antigravity"),
                                        L("Продолжу сам, когда всё наладится.")].joined(separator: "\n"),
                                 actions: [.guardCheck, .guardPause, .openSettings(.vpn)], life: .sticky)
         case "exit":
             let country = Locale.current.localizedString(forRegionCode: "NL") ?? "NL"
             return ToastContent(key: "route-exit", kind: .attention, provider: nil,
-                                title: L("Маршрут к %@ сменился", "Claude" + L(" и ") + "Codex"),
-                                body: L("%@: %@ → %@, %@", "Claude", L("США-1"), "198.51.100.7", country) + "\n"
-                                    + L("%@: %@ → %@, %@", "Codex", L("США-1"), "198.51.100.7", country) + "\n"
+                                title: L("%@ выходят в сеть через новый адрес", "Claude" + L(" и ") + "Codex"),
+                                body: L("Теперь через: %@, %@.", country, "198.51.100.7") + " " + L("Раньше: %@.", L("США-1")) + "\n"
                                     + L("Работа на паузе, пока вы не ответите. Это ваш VPN?"),
                                 actions: [.guardExit(.remember, "x"), .guardExit(.once, "x"), .guardExit(.refuse, "x")], life: .sticky, closable: false)
         case "cache":
@@ -604,7 +603,7 @@ enum CardSamples {
         case "paused":
             return ToastContent(key: "route-paused", kind: .info, provider: nil, title: L("Защита VPN выключена"),
                                 // A fixed time: the picture must not tell when (and so where) it was made.
-                                body: L("До %@. Пока она выключена, агенты работают без проверки маршрута.", "18:00"),
+                                body: L("До %@. Пока она выключена, агенты работают без проверки VPN.", "18:00"),
                                 actions: [.guardResume], life: .sticky)
         default: return nil
         }

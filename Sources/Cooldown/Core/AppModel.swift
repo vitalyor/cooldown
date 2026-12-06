@@ -846,8 +846,8 @@ final class AppModel: ObservableObject {
             Notifier.shared.post(id: "task-\(id)-\(state)", title: L("%@: задача ждёт проверки", "\(provider.displayName)"), body: "\(name): \(reason)",
                                  toast: ToastCatalog.taskAttention(provider, title: title, reason: reason))
         case "budget":
-            Notifier.shared.post(id: "task-\(id)-budget", title: L("%@: попытки закончились", "\(provider.displayName)"),
-                                 body: L("%@: автопродолжение остановлено.", "\(name)"),
+            Notifier.shared.post(id: "task-\(id)-budget", title: L("Cooldown больше не продолжит «%@»", "\(name)"),
+                                 body: L("Задача снова упёрлась в лимит, а все попытки продолжения уже использованы. Посмотрите диалог и продолжите вручную."),
                                  toast: ToastCatalog.taskBudget(provider, title: title))
         default:
             break
@@ -1014,7 +1014,7 @@ enum TaskStatus {
         case "paused": return L("Выключено вами")
         case "uncertain": return L("Не уверен, что сообщение дошло — проверьте")
         case "blocked": return L("Проверьте диалог")
-        case "budget": return L("Попытки закончились")
+        case "budget": return L("Больше не продолжит — продолжите вручную")
         case "changed": return L("Диалог изменился — подключите заново")
         case "retrying": return L("Повторная проверка")
         default: return L("Статус неизвестен")

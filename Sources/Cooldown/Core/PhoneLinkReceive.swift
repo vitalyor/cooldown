@@ -237,12 +237,12 @@ extension PhoneLink {
             note(phone, action.title, provider: provider)
             // Paused: nothing is checked, and "the route is fine" would be made up.
             if Settings.guardPaused(Date()) {
-                return LinkResult(cmd: cmd.id, code: "ok", text: L("Защита VPN на паузе: маршрут не проверяется."))
+                return LinkResult(cmd: cmd.id, code: "ok", text: L("Защита VPN на паузе: VPN не проверяется."))
             }
             await RouteGuard.shared.checkNow()
             let held = !RouteGuard.shared.blocked.isEmpty
             return LinkResult(cmd: cmd.id, code: held ? "held" : "ok", text: held
-                              ? L("Маршрут всё ещё неправильный: агенты на паузе.") : L("Маршрут в порядке."))
+                              ? L("VPN всё ещё не работает: агенты на паузе.") : L("VPN работает."))
         }
         ToastController.shared.dismiss(key: key) // also takes it off every phone
         note(phone, action.title, provider: provider)
