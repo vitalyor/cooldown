@@ -1760,5 +1760,6 @@
  "Скрыть совсем": "Ocultar del todo",
  "«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity.": "«Solo en la ventana»: el agente tiene su pestaña en la ventana de Cooldown, pero no línea en el icono. «Ocultar del todo»: sin pestaña, sin línea y sin consultar límites; si el agente vuelve a trabajar, Cooldown lo mostrará por sí solo. El icono muestra una o dos líneas, en el orden Codex, Claude, Antigravity.",
  "Когда": "Cuándo",
- "до": "a"
+ "до": "a",
+ "готовность разрешения автозапуск вход частота проверка лимитов": "preparación permisos inicio sesión frecuencia comprobación límites"
 }

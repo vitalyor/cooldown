@@ -64,7 +64,7 @@ final class AgentSetup: ObservableObject {
         ToastController.shared.show(ToastContent(key: "shown-\(provider.rawValue)", kind: .info, provider: provider,
                                                  title: L("%@ снова на виду", provider.displayName),
                                                  body: L("%@ работает, поэтому вкладка и линия в строке меню вернулись. Скрыть снова можно в настройках, в разделе «Строка меню».", provider.toolName),
-                                                 actions: [.openPanel, .openSettings(provider == .codex ? .codex : .claude)], life: .auto(12)))
+                                                 actions: [.openPanel, .openSettings(.menubar)], life: .auto(12)))
     }
 
     func binary(_ provider: ProviderID) -> URL? {

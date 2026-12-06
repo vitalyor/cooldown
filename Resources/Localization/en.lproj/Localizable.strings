@@ -1499,7 +1499,7 @@
 "вчера в %@" = "yesterday at %@";
 "выбран вами" = "chosen by you";
 "выключены" = "off";
-"готовность разрешения автозапуск вход горячая клавиша частота проверка лимитов" = "readiness permissions launch login hotkey shortcut frequency check limits";
+"готовность разрешения автозапуск вход частота проверка лимитов" = "readiness permissions launch login frequency check limits";
 "готово" = "done";
 "демо" = "demo";
 "день|дня|дней" = "day|days";

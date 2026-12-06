@@ -1760,5 +1760,6 @@
  "Скрыть совсем": "Hide completely",
  "«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity.": "“Only in the window”: the agent has its tab in the Cooldown window but no line on the icon. “Hide completely”: no tab, no line, no limit checks; if the agent starts working again, Cooldown brings it back by itself. The icon has one or two lines, in the order Codex, Claude, Antigravity.",
  "Когда": "When",
- "до": "to"
+ "до": "to",
+ "готовность разрешения автозапуск вход частота проверка лимитов": "readiness permissions launch login frequency check limits"
 }

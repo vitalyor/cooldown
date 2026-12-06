@@ -196,7 +196,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// Words to find this pane by in the sidebar's search.
     var keywords: String {
         switch self {
-        case .general: return L("готовность разрешения автозапуск вход горячая клавиша частота проверка лимитов")
+        case .general: return L("готовность разрешения автозапуск вход частота проверка лимитов")
         case .advanced: return L("дополнительно экспорт данные")
         case .menubar: return L("значок проценты линии свечение активность")
         case .notifications: return L("карточки баннеры звуки лимит сброс задачи запросы разрешения итоги проекты")
@@ -561,13 +561,29 @@ private struct MenuBarPane: View {
         return picked.isEmpty ? Array(ProviderID.shown.prefix(2)) : picked
     }
 
+    /// The agents listed here: Codex and Claude always (a hidden one can be brought back), Antigravity
+    /// once it is installed.
+    private var listed: [ProviderID] { ProviderID.agents + (AntigravityLimits.installed ? [.antigravity] : []) }
+
+    /// Hiding is for Codex and Claude (Antigravity's limits are read whenever it is installed), and
+    /// never the last agent left: with nothing shown, nothing would be refreshed.
+    private func canHide(_ provider: ProviderID) -> Bool {
+        guard ProviderID.agents.contains(provider) else { return false }
+        let others = listed.filter { $0 != provider && !setup.skipped.contains($0) }
+        return !others.isEmpty
+    }
+
     /// One choice per agent. A line is added up to two and the last one stays; hiding an agent
     /// takes away its tab and line and stops asking for its limits.
     private func placeBinding(_ provider: ProviderID) -> Binding<Place> {
         Binding(get: {
             setup.skipped.contains(provider) ? .hidden : chosen.contains(provider) ? .line : .tab
         }, set: { place in
-            if place == .hidden { setup.setSkipped(provider, true); return }
+            if place == .hidden {
+                guard canHide(provider) else { return }
+                setup.setSkipped(provider, true)
+                return
+            }
             let lines = chosen.filter { $0 != provider }
             setup.setSkipped(provider, false)
             let next = place == .line ? lines + [provider] : lines
@@ -599,14 +615,17 @@ private struct MenuBarPane: View {
                                           : L("Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне."))
         }
         Section {
-            ForEach(ProviderID.allCases) { provider in
+            ForEach(listed) { provider in
                 Picker(provider.displayName, selection: placeBinding(provider)) {
                     Text(L("На значке и в окне")).tag(Place.line)
                         .selectionDisabled(chosen.count >= 2 && !chosen.contains(provider))
                     Text(L("Только в окне")).tag(Place.tab)
                         .selectionDisabled(chosen == [provider])
-                    Divider()
-                    Text(L("Скрыть совсем")).tag(Place.hidden)
+                    if ProviderID.agents.contains(provider) {
+                        Divider()
+                        Text(L("Скрыть совсем")).tag(Place.hidden)
+                            .selectionDisabled(!setup.skipped.contains(provider) && !canHide(provider))
+                    }
                 }
             }
         } header: { Text(L("Агенты")) } footer: {

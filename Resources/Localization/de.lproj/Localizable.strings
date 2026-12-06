@@ -1499,7 +1499,7 @@
 "вчера в %@" = "gestern um %@";
 "выбран вами" = "von dir gewählt";
 "выключены" = "aus";
-"готовность разрешения автозапуск вход горячая клавиша частота проверка лимитов" = "bereitschaft berechtigungen autostart anmeldung tastenkürzel kurzbefehl häufigkeit prüfung limits";
+"готовность разрешения автозапуск вход частота проверка лимитов" = "bereitschaft berechtigungen autostart anmeldung häufigkeit prüfung limits";
 "готово" = "erledigt";
 "демо" = "Demo";
 "день|дня|дней" = "Tag|Tage";

@@ -1760,5 +1760,6 @@
  "Скрыть совсем": "Ganz ausblenden",
  "«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity.": "„Nur im Fenster“: Der Agent hat seinen Tab im Cooldown-Fenster, aber keine Linie im Symbol. „Ganz ausblenden“: kein Tab, keine Linie, keine Limitabfragen; arbeitet der Agent wieder, blendet Cooldown ihn von selbst ein. Im Symbol stehen ein oder zwei Linien, in der Reihenfolge Codex, Claude, Antigravity.",
  "Когда": "Wann",
- "до": "bis"
+ "до": "bis",
+ "готовность разрешения автозапуск вход частота проверка лимитов": "bereitschaft berechtigungen autostart anmeldung häufigkeit prüfung limits"
 }
