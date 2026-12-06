@@ -1737,5 +1737,22 @@
  "Нужно внимание: %@": "Braucht Aufmerksamkeit: %@",
  "Помощь": "Hilfe",
  "Примеры карточек": "Beispielkarten",
- "Установить и подключить Claude Code и Codex": "Claude Code und Codex installieren und verbinden"
+ "Установить и подключить Claude Code и Codex": "Claude Code und Codex installieren und verbinden",
+ "%@ скрыт в Cooldown": "%@ ist in Cooldown ausgeblendet",
+ "Без линии": "Ohne Linie",
+ "Версия, обновления и помощь": "Version, Updates und Hilfe",
+ "Где установлено": "Installiert unter",
+ "Готовность и запуск": "Bereitschaft und Start",
+ "Защита и связь": "Schutz und Verbindung",
+ "Линия на значке": "Linie im Symbol",
+ "На значке — одна или две линии, в порядке Codex, Claude, Antigravity. «Не показывать»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам.": "Im Symbol stehen ein oder zwei Linien, in der Reihenfolge Codex, Claude, Antigravity. „Nicht zeigen“: kein Tab, keine Linie, keine Limitabfragen; arbeitet der Agent wieder, blendet Cooldown ihn von selbst ein.",
+ "Не показывать": "Nicht zeigen",
+ "Ни вкладки, ни линии в строке меню, лимиты не запрашиваются.": "Kein Tab, keine Linie in der Menüleiste, keine Limitabfragen.",
+ "Связь с Claude": "Verbindung mit Claude",
+ "Следить за ответами в чатах Claude": "Antworten in Claude-Chats verfolgen",
+ "Что делает Cooldown": "Was Cooldown macht",
+ "лицензия mit благодарности выйти помощь мастер рассказ горячая клавиша меню": "lizenz mit danksagung beenden hilfe assistent rundgang tastenkürzel menü",
+ "%@ работает, поэтому вкладка и линия в строке меню вернулись. Скрыть снова можно в настройках, в разделе «Строка меню».": "%@ arbeitet, deshalb sind Tab und Linie in der Menüleiste zurück. Ausblenden kannst du es wieder unter Einstellungen → Menüleiste.",
+ "Автопродолжение и связь с Codex": "Automatisch fortsetzen und Verbindung mit Codex",
+ "Лимиты, чаты и связь с Claude": "Limits, Chats und Verbindung mit Claude"
 }

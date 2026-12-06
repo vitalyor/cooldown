@@ -132,7 +132,7 @@ router or only for some sites.
 - Diagnostics: one button checks every link (apps, limits, hooks, the Claude window, notifications, updates)
   and gives a report you can copy — without your paths or personal data.
 - Updates from GitHub with checksum and signature checks; "What's new" in the app's language. Beta versions
-  for those who want new things first (Settings → Updates → Beta versions); everyone else gets only stable ones.
+  for those who want new things first (Settings → About Cooldown → Beta versions); everyone else gets only stable ones.
 
 <p align="center"><img src="docs/images/updates-en.png" width="560" alt="Updates: beta versions and what's new"></p>
 

@@ -63,7 +63,7 @@ final class AgentSetup: ObservableObject {
         AgentActivity.trace("\(provider.rawValue): seen at work, shown again")
         ToastController.shared.show(ToastContent(key: "shown-\(provider.rawValue)", kind: .info, provider: provider,
                                                  title: L("%@ снова на виду", provider.displayName),
-                                                 body: L("%@ работает, поэтому вкладка и линия в строке меню вернулись. Скрыть снова можно в настройках.", provider.toolName),
+                                                 body: L("%@ работает, поэтому вкладка и линия в строке меню вернулись. Скрыть снова можно в настройках, в разделе «Строка меню».", provider.toolName),
                                                  actions: [.openPanel, .openSettings(provider == .codex ? .codex : .claude)], life: .auto(12)))
     }
 

@@ -70,39 +70,6 @@ struct StatusPill: View {
     }
 }
 
-/// Settings → Connections: each agent and the iPhone, with how it is doing.
-struct ConnectionsPane: View {
-    @EnvironmentObject private var model: AppModel
-    @ObservedObject private var setup = AgentSetup.shared
-    @ObservedObject private var route = RouteGuard.shared
-    @ObservedObject private var link = PhoneLink.shared
-
-    var body: some View {
-        Section {
-            ForEach(SettingsPane.connectionPages) { page in
-                Button { SettingsWindow.shared.navigation.pane = page } label: {
-                    HStack(spacing: 12) {
-                        PaneIcon(pane: page, size: 28)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(page.title)
-                            Text(page.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        StatusPill(status: ConnectionStatus.of(page, model: model))
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(.vertical, 2)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        } footer: {
-            Footnote(text: L("Нажмите на строку: там видно, что работает, и есть настройки."))
-        }
-        .task { await setup.refresh() }
-    }
-}
-
 /// The top of an agent's page: what must be true for Cooldown to work with it, each with its fix.
 struct AgentChecks: View {
     let provider: ProviderID

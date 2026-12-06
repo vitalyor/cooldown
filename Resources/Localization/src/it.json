@@ -1737,5 +1737,22 @@
  "Нужно внимание: %@": "Richiede attenzione: %@",
  "Помощь": "Aiuto",
  "Примеры карточек": "Schede di esempio",
- "Установить и подключить Claude Code и Codex": "Installa e collega Claude Code e Codex"
+ "Установить и подключить Claude Code и Codex": "Installa e collega Claude Code e Codex",
+ "%@ скрыт в Cooldown": "%@ è nascosto in Cooldown",
+ "Без линии": "Senza linea",
+ "Версия, обновления и помощь": "Versione, aggiornamenti e aiuto",
+ "Где установлено": "Dove è installato",
+ "Готовность и запуск": "Preparazione e avvio",
+ "Защита и связь": "Protezione e collegamento",
+ "Линия на значке": "Linea nell'icona",
+ "На значке — одна или две линии, в порядке Codex, Claude, Antigravity. «Не показывать»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам.": "L'icona mostra una o due linee, nell'ordine Codex, Claude, Antigravity. «Non mostrare»: niente scheda, niente linea, nessuna lettura dei limiti; se l'agente torna a lavorare, Cooldown lo mostra da solo.",
+ "Не показывать": "Non mostrare",
+ "Ни вкладки, ни линии в строке меню, лимиты не запрашиваются.": "Niente scheda, niente linea nella barra dei menu, nessuna lettura dei limiti.",
+ "Связь с Claude": "Collegamento con Claude",
+ "Следить за ответами в чатах Claude": "Seguire le risposte nelle chat di Claude",
+ "Что делает Cooldown": "Cosa fa Cooldown",
+ "лицензия mit благодарности выйти помощь мастер рассказ горячая клавиша меню": "licenza mit ringraziamenti esci aiuto assistente tour scorciatoia menu",
+ "%@ работает, поэтому вкладка и линия в строке меню вернулись. Скрыть снова можно в настройках, в разделе «Строка меню».": "%@ sta lavorando, quindi la scheda e la linea nella barra dei menu sono tornate. Puoi nasconderlo di nuovo in Impostazioni → Barra dei menu.",
+ "Автопродолжение и связь с Codex": "Ripresa automatica e collegamento con Codex",
+ "Лимиты, чаты и связь с Claude": "Limiti, chat e collegamento con Claude"
 }

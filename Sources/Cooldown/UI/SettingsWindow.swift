@@ -79,24 +79,26 @@ final class SettingsNavigation: ObservableObject {
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    /// The sidebar: six sections.
-    case general, connections, vpn, notifications, advanced, about
-    /// Connections, each with its own page.
-    case claude, codex, antigravity, iphone
+    /// Pages in the sidebar, each one level deep, like System Settings.
+    case general, menubar, notifications, claude, codex, antigravity, vpn, iphone, advanced, about
     /// Parts of a bigger page (kept for links from cards and the menu).
-    case menubar, quiet, updates, data, diagnostics
+    case quiet, updates, data, diagnostics
 
     var id: String { rawValue }
 
-    static let sidebar: [SettingsPane] = [.general, .connections, .vpn, .notifications, .advanced, .about]
-    static let connectionPages: [SettingsPane] = [.claude, .codex, .antigravity, .iphone]
+    /// The sidebar in groups: a heading (or none) and its pages.
+    static let sidebarGroups: [(heading: String?, panes: [SettingsPane])] = [
+        (nil, [.general, .menubar, .notifications]),
+        (L("Агенты"), [.claude, .codex, .antigravity]),
+        (L("Защита и связь"), [.vpn, .iphone]),
+        (nil, [.advanced, .about]),
+    ]
     /// Pages whose header shows a status pill.
-    static let statusPages: [SettingsPane] = connectionPages + [.vpn]
+    static let statusPages: [SettingsPane] = [.claude, .codex, .antigravity, .vpn, .iphone]
 
     /// Where this pane lives now: merged parts open their page, connection pages stay themselves.
     var page: SettingsPane {
         switch self {
-        case .menubar: return .general
         case .quiet: return .notifications
         case .updates: return .about
         case .data, .diagnostics: return .advanced
@@ -104,14 +106,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The sidebar section that is lit while this page is open.
-    var section: SettingsPane { Self.connectionPages.contains(self) ? .connections : page }
 
     /// The panes shown together on this page (for search).
     var members: [SettingsPane] {
         switch self {
-        case .general: return [.general, .menubar]
-        case .connections: return [.connections] + Self.connectionPages
         case .notifications: return [.notifications, .quiet]
         case .advanced: return [.advanced, .diagnostics, .data]
         case .about: return [.about, .updates]
@@ -122,7 +120,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: return L("Основные")
-        case .connections: return L("Подключения")
         case .advanced: return L("Дополнительно")
         case .menubar: return L("Строка меню")
         case .notifications: return L("Уведомления")
@@ -141,28 +138,26 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .general: return L("Запуск и значок в строке меню")
-        case .connections: return L("Агенты и iPhone")
+        case .general: return L("Готовность и запуск")
         case .advanced: return L("Диагностика, данные и отчёт")
         case .menubar: return L("Как выглядит значок и что он показывает")
         case .notifications: return L("Карточки, звуки и тишина")
         case .iphone: return L("Пульт Cooldown в кармане")
         case .quiet: return L("Фокусировка и тихие часы")
         case .vpn: return L("Агенты не выходят в сеть мимо VPN")
-        case .codex: return L("Программа, сигналы и автопродолжение")
-        case .claude: return L("Откуда брать лимиты, Claude Desktop и Claude Code")
+        case .codex: return L("Автопродолжение и связь с Codex")
+        case .claude: return L("Лимиты, чаты и связь с Claude")
         case .antigravity: return L("Лимиты и защита VPN")
         case .updates: return L("Новые версии с GitHub")
         case .data: return L("История, таблица и демо")
         case .diagnostics: return L("Проверить, что всё работает")
-        case .about: return L("Версия и обновления")
+        case .about: return L("Версия, обновления и помощь")
         }
     }
 
     var symbol: String {
         switch self {
         case .general: return "gearshape.fill"
-        case .connections: return "point.3.connected.trianglepath.dotted"
         case .advanced: return "slider.horizontal.3"
         case .menubar: return "menubar.rectangle"
         case .notifications: return "bell.badge.fill"
@@ -182,7 +177,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .general: return Color(white: 0.55)
-        case .connections: return Color(red: 0.2, green: 0.55, blue: 0.95)
         case .advanced: return Color(white: 0.4)
         case .menubar: return Color(red: 0.22, green: 0.5, blue: 0.98)
         case .notifications: return Color(red: 0.98, green: 0.27, blue: 0.3)
@@ -203,7 +197,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var keywords: String {
         switch self {
         case .general: return L("готовность разрешения автозапуск вход горячая клавиша частота проверка лимитов")
-        case .connections: return L("агенты подключения статус работает")
         case .advanced: return L("дополнительно экспорт данные")
         case .menubar: return L("значок проценты линии свечение активность")
         case .notifications: return L("карточки баннеры звуки лимит сброс задачи запросы разрешения итоги проекты")
@@ -216,7 +209,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .updates: return L("версия github обновить скачивать")
         case .data: return L("csv таблица экспорт пересобрать демо")
         case .diagnostics: return L("проверка отчёт ошибки не работает тест")
-        case .about: return L("лицензия mit благодарности выйти")
+        case .about: return L("лицензия mit благодарности выйти помощь мастер рассказ горячая клавиша меню")
         }
     }
 }
@@ -227,24 +220,34 @@ private struct SettingsRoot: View {
     @ObservedObject var navigation: SettingsNavigation
     @State private var search = ""
 
-    private var panes: [SettingsPane] {
+    /// The sidebar's groups, narrowed by the search (a group with nothing left goes away).
+    private var groups: [(heading: String?, panes: [SettingsPane])] {
         let term = search.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !term.isEmpty else { return SettingsPane.sidebar }
-        return SettingsPane.sidebar.filter { section in
-            section.members.contains { "\($0.title) \($0.subtitle) \($0.keywords)".lowercased().contains(term) }
-        }
+        guard !term.isEmpty else { return SettingsPane.sidebarGroups }
+        return SettingsPane.sidebarGroups.map { group in
+            (group.heading, group.panes.filter { page in
+                page.members.contains { "\($0.title) \($0.subtitle) \($0.keywords)".lowercased().contains(term) }
+            })
+        }.filter { !$0.panes.isEmpty }
     }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { navigation.pane.section }, set: { if let pane = $0, pane != navigation.pane.section { navigation.pane = pane } })) {
-                ForEach(panes) { pane in
-                    Label {
-                        Text(pane.title)
-                    } icon: {
-                        PaneIcon(pane: pane, size: 22)
+            List(selection: Binding(get: { navigation.pane.page }, set: { if let pane = $0, pane != navigation.pane.page { navigation.pane = pane } })) {
+                ForEach(groups.indices, id: \.self) { index in
+                    let group = groups[index]
+                    Section {
+                        ForEach(group.panes) { pane in
+                            Label {
+                                Text(pane.title)
+                            } icon: {
+                                PaneIcon(pane: pane, size: 22)
+                            }
+                            .tag(pane)
+                        }
+                    } header: {
+                        if let heading = group.heading { Text(heading) }
                     }
-                    .tag(pane)
                 }
             }
             .searchable(text: $search, placement: .sidebar, prompt: L("Поиск"))
@@ -288,16 +291,16 @@ private struct PaneView: View {
                 Section { header(status: nil) }
             }
             switch pane.page {
-            case .general: GeneralPane(); MenuBarPane()
-            case .connections: ConnectionsPane()
+            case .general: GeneralPane()
+            case .menubar: MenuBarPane()
             case .notifications: NotificationsPane(); QuietPane()
             case .advanced: DiagnosticsPane(); DataPane()
-            case .about: AboutPane(); UpdatesPane(); QuitSection()
+            case .about: AboutPane(); HelpSection(); UpdatesPane(); QuitSection()
             case .iphone: PhonePane()
             case .vpn: GuardPane()
-            case .codex: AgentChecks(provider: .codex); CodexPane(); ShownSection(provider: .codex)
-            case .claude: AgentChecks(provider: .claude); ClaudePane(); ShownSection(provider: .claude)
-            case .antigravity: AntigravityPane(); ShownSection(provider: .antigravity)
+            case .codex: HiddenRow(provider: .codex); AgentChecks(provider: .codex); CodexPane()
+            case .claude: HiddenRow(provider: .claude); AgentChecks(provider: .claude); ClaudePane()
+            case .antigravity: HiddenRow(provider: .antigravity); AntigravityPane()
             default: EmptyView()
             }
         }
@@ -305,18 +308,6 @@ private struct PaneView: View {
         .scrollContentBackground(.hidden)
         // A little more air per row than the default: easier to read and to hit.
         .environment(\.defaultMinListRowHeight, 34)
-        // Back to the list, where System Settings has it: the toolbar's back chevron.
-        .toolbar {
-            if SettingsPane.connectionPages.contains(pane) {
-                ToolbarItem(placement: .navigation) {
-                    Button { SettingsWindow.shared.navigation.pane = .connections } label: {
-                        Image(systemName: "chevron.left")
-                    }
-                    .help(L("Подключения"))
-                    .accessibilityLabel(L("Назад"))
-                }
-            }
-        }
     }
 
     private func header(status: ConnectionStatus?) -> some View {
@@ -447,20 +438,8 @@ private struct GeneralPane: View {
                 }
             }
             .onChange(of: refreshInterval) { _, _ in model.schedule() }
-            LabeledContent(L("Открыть Cooldown")) {
-                Text("⌃⌥C").font(.system(.body, design: .rounded).weight(.semibold)).foregroundStyle(.secondary)
-            }
-            LabeledContent(L("Быстрое меню")) { Text(L("Правый клик по значку")).foregroundStyle(.secondary) }
             if let problem { Footnote(text: problem) }
         } header: { Text(L("Запуск")) }
-        Section {
-            ActionRow(title: L("Как работает Cooldown"), detail: L("Короткий рассказ с картинками")) {
-                Button(L("Открыть")) { TourWindow.shared.show() }
-            }
-            ActionRow(title: L("Мастер настройки"), detail: L("Установить и подключить Claude Code и Codex")) {
-                Button(L("Открыть")) { SetupWindow.shared.show() }
-            }
-        } header: { Text(L("Помощь")) }
     }
 
     /// The switch shows what macOS says, not what was asked: a failed change or one still
@@ -484,17 +463,21 @@ private struct ReadinessRows: View {
 
     var body: some View {
         Group {
-            // Agents, the VPN guard and the iPhone: their own checks are in Connections.
+            // Agents, the VPN guard and the iPhone: each has its own page with its checks.
             let worried = SettingsPane.statusPages.filter { [.warning, .danger].contains(ConnectionStatus.of($0, model: model).tone) }
             HStack(spacing: 10) {
                 Image(systemName: "point.3.connected.trianglepath.dotted").frame(width: 20).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Подключения"))
-                    Footnote(text: worried.isEmpty ? L("Агенты, защита VPN и iPhone — всё в порядке")
-                                                   : L("Нужно внимание: %@", worried.map(\.title).joined(separator: ", ")))
+                    Text(L("Агенты, защита VPN и iPhone"))
+                    if !worried.isEmpty { Footnote(text: L("Нужно внимание: %@", worried.map(\.title).joined(separator: ", "))) }
                 }
                 Spacer()
-                Button(L("Открыть")) { SettingsWindow.shared.navigation.pane = worried.first ?? .connections }
+                if let first = worried.first {
+                    Button(L("Открыть")) { SettingsWindow.shared.navigation.pane = first }
+                } else {
+                    Label(L("Работает"), systemImage: "checkmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(Theme.mint)
+                        .help(L("Работает"))
+                }
             }
             row(L("Уведомления"), symbol: "bell", ok: state.notifications ?? true,
                 detail: state.notifications == false ? L("Выключены в Системных настройках.") : nil) {
@@ -566,7 +549,11 @@ private struct MenuBarPane: View {
     @AppStorage(SettingsKey.menuWindow) private var menuWindow = "session"
     @AppStorage(SettingsKey.limitsShowUsed) private var limitsShowUsed = false
     @AppStorage(SettingsKey.showActivity) private var showActivity = true
+    @ObservedObject private var setup = AgentSetup.shared
     @State private var image: NSImage?
+
+    /// Where an agent shows: a line on the icon (and its tab), its tab only, or nowhere.
+    private enum Place: Hashable { case line, tab, hidden }
 
     /// The agents with a line now, as the menu bar draws them (hidden or missing ones left out).
     private var chosen: [ProviderID] {
@@ -574,11 +561,16 @@ private struct MenuBarPane: View {
         return picked.isEmpty ? Array(ProviderID.shown.prefix(2)) : picked
     }
 
-    /// On adds a line (up to two); off removes one, but never the last.
-    private func lineBinding(_ provider: ProviderID) -> Binding<Bool> {
-        Binding(get: { chosen.contains(provider) }, set: { on in
-            var next = chosen.filter { $0 != provider }
-            if on { next.append(provider) }
+    /// One choice per agent. A line is added up to two and the last one stays; hiding an agent
+    /// takes away its tab and line and stops asking for its limits.
+    private func placeBinding(_ provider: ProviderID) -> Binding<Place> {
+        Binding(get: {
+            setup.skipped.contains(provider) ? .hidden : chosen.contains(provider) ? .line : .tab
+        }, set: { place in
+            if place == .hidden { setup.setSkipped(provider, true); return }
+            let lines = chosen.filter { $0 != provider }
+            setup.setSkipped(provider, false)
+            let next = place == .line ? lines + [provider] : lines
             guard !next.isEmpty else { return }
             menuSource = ProviderID.allCases.filter(next.contains).map(\.rawValue).joined(separator: ",")
         })
@@ -602,17 +594,23 @@ private struct MenuBarPane: View {
                 Spacer()
             }
             .padding(.vertical, 10)
-        } header: { Text(L("Строка меню")) } footer: {
+        } footer: {
             Footnote(text: limitsShowUsed ? L("Так значок выглядит сейчас. Длина линии — сколько использовано в выбранном окне.")
                                           : L("Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне."))
         }
         Section {
-            ForEach(ProviderID.shown) { provider in
-                Toggle(provider.displayName, isOn: lineBinding(provider))
-                    .disabled(!chosen.contains(provider) && chosen.count >= 2)
+            ForEach(ProviderID.allCases) { provider in
+                Picker(provider.displayName, selection: placeBinding(provider)) {
+                    Text(L("Линия на значке")).tag(Place.line)
+                        .selectionDisabled(chosen.count >= 2 && !chosen.contains(provider))
+                    Text(L("Без линии")).tag(Place.tab)
+                        .selectionDisabled(chosen == [provider])
+                    Divider()
+                    Text(L("Не показывать")).tag(Place.hidden)
+                }
             }
-        } header: { Text(L("Линии в строке меню")) } footer: {
-            Footnote(text: L("Одна или две линии, в порядке Codex, Claude, Antigravity. Чтобы выбрать другую, сначала снимите одну из отмеченных."))
+        } header: { Text(L("Агенты")) } footer: {
+            Footnote(text: L("На значке — одна или две линии, в порядке Codex, Claude, Antigravity. «Не показывать»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам."))
         }
         Section {
             OptionToggle(title: L("Проценты рядом с линиями"), isOn: $showPercent)
@@ -751,17 +749,19 @@ private struct QuietPane: View {
 
 // MARK: Codex
 
-/// "I use this agent": its tab and menu bar line. Off hides both until it is turned on again,
-/// or until the agent is seen at work.
-private struct ShownSection: View {
+/// A hidden agent's page says so first, with the way back (hiding is chosen in Menu bar).
+private struct HiddenRow: View {
     let provider: ProviderID
     @ObservedObject private var setup = AgentSetup.shared
 
     var body: some View {
-        Section {
-            OptionToggle(title: L("Показывать %@ в Cooldown", provider.toolName),
-                         detail: L("Выключено: ни вкладки, ни линии в строке меню, лимиты не запрашиваются. Если %@ снова заработает, Cooldown вернёт его сам.", provider.toolName),
-                         isOn: Binding(get: { !setup.skipped.contains(provider) }, set: { setup.setSkipped(provider, !$0) }))
+        if setup.skipped.contains(provider) {
+            Section {
+                ActionRow(title: L("%@ скрыт в Cooldown", provider.toolName),
+                          detail: L("Ни вкладки, ни линии в строке меню, лимиты не запрашиваются.")) {
+                    Button(L("Показать")) { setup.setSkipped(provider, false) }
+                }
+            }
         }
     }
 }
@@ -773,6 +773,21 @@ private struct CodexPane: View {
 
     var body: some View {
         Section {
+            ActionRow(title: L("Под наблюдением"),
+                      detail: L("%@ из %@", "\(model.watches.filter(\.enabled).count)", "\(model.watches.count)")) {
+                Button(L("Открыть задачи")) { StatusController.shared?.open(.tasks, for: .codex) }
+            }
+            if let error = model.relayError { Footnote(text: error) }
+        } header: { Text(L("Автопродолжение")) } footer: {
+            Footnote(text: L("Задача, упёршаяся в лимит, продолжается сама сразу после сброса — одно сообщение на раунд, без одобрений за вас. Включается для каждой задачи на вкладке «Задачи»."))
+        }
+        Section {
+            HookRow(agent: .codex)
+            OptionToggle(title: L("Перезапускать Codex, если он перестал отвечать"),
+                         detail: L("Иногда Codex теряет связь с Cooldown: вопросы и автопродолжение перестают работать. Cooldown перезапустит его сам — только когда в нём ничего не идёт, как ⌘Q, — и скажет об этом. С iPhone перезапуск можно запустить кнопкой на карточке (с Face ID)."),
+                         isOn: $autoRestart)
+        } header: { Text(L("Связь с Codex")) }
+        Section {
             PathRow(label: L("Программа codex"), path: CodexPaths.binary(override: codexPath)?.path, choose: {
                 if let path = chooseFile() {
                     codexPath = path
@@ -783,25 +798,8 @@ private struct CodexPane: View {
                 Text(CodexApp.url.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? L("не найдено"))
                     .foregroundStyle(CodexApp.url == nil ? Theme.amberText : .secondary)
             }
-        } header: { Text(L("Где Codex")) } footer: {
+        } header: { Text(L("Где установлено")) } footer: {
             Footnote(text: L("Лимиты Cooldown берёт у самого Codex, даже когда тот закрыт. Это бесплатно и не тратит лимит."))
-        }
-        Section {
-            HookRow(agent: .codex)
-        } header: { Text(L("Связь с Codex")) }
-        Section {
-            OptionToggle(title: L("Перезапускать Codex, если он перестал отвечать"),
-                         detail: L("Иногда Codex теряет связь с Cooldown: вопросы и автопродолжение перестают работать. Cooldown перезапустит его сам — только когда в нём ничего не идёт, как ⌘Q, — и скажет об этом. С iPhone перезапуск можно запустить кнопкой на карточке (с Face ID)."),
-                         isOn: $autoRestart)
-        }
-        Section {
-            ActionRow(title: L("Под наблюдением"),
-                      detail: L("%@ из %@", "\(model.watches.filter(\.enabled).count)", "\(model.watches.count)")) {
-                Button(L("Открыть задачи")) { StatusController.shared?.open(.tasks, for: .codex) }
-            }
-            if let error = model.relayError { Footnote(text: error) }
-        } header: { Text(L("Автопродолжение")) } footer: {
-            Footnote(text: L("Задача, упёршаяся в лимит, продолжается сама сразу после сброса — одно сообщение на раунд, без одобрений за вас. Включается для каждой задачи на вкладке «Задачи»."))
         }
     }
 }
@@ -820,6 +818,12 @@ private struct AntigravityPane: View {
 
     var body: some View {
         Section {
+            ActionRow(title: L("Защита VPN"),
+                      detail: AntigravityGuard.status == .on ? L("включена") : guardEnabled ? L("не подключена") : L("защита выключена")) {
+                Button(L("Открыть")) { SettingsWindow.shared.show(.vpn) }
+            }
+        }
+        Section {
             PathRow(label: L("Помощник Antigravity для Терминала"), path: AntigravityLimits.binary?.path, choose: {
                 if let path = chooseFile() {
                     antigravityPath = path
@@ -831,16 +835,8 @@ private struct AntigravityPane: View {
                 Text(app.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? L("не найдено"))
                     .foregroundStyle(app == nil ? Theme.amberText : .secondary)
             }
-        } header: { Text(L("Где Antigravity")) } footer: {
+        } header: { Text(L("Где установлено")) } footer: {
             Footnote(text: L("Лимиты Cooldown узнаёт у этого помощника прямо на Mac — бесплатно, лимит не тратится. Помощник (команда agy) ставится вместе с приложением Antigravity при первом запуске."))
-        }
-        Section {
-            ActionRow(title: L("Остановка без VPN"),
-                      detail: AntigravityGuard.status == .on ? L("включена") : guardEnabled ? L("не подключена") : L("защита выключена")) {
-                Button(L("Открыть")) { SettingsWindow.shared.show(.vpn) }
-            }
-        } header: { Text(L("Защита VPN")) } footer: {
-            Footnote(text: L("Пока связь с Google идёт мимо VPN, Antigravity останавливается, не дойдя до модели, а Cooldown ставит приложение на паузу. Cooldown добавляет в настройки Antigravity только свою запись (хук), остальное не трогает."))
         }
     }
 }
@@ -863,6 +859,16 @@ private struct ClaudePane: View {
                          detail: L("Cooldown заглядывает в Claude Code, чтобы узнать лимиты. Это бесплатно и не тратит лимит. Лимиты общие для всей подписки, поэтому учитывается и расход в Claude Desktop."),
                          isOn: $claudeUsageCLI)
                 .onChange(of: claudeUsageCLI) { _, _ in Task { await model.refreshLimits() } }
+            OptionToggle(title: L("Следить за ответами в чатах Claude"),
+                         detail: L("Через «Универсальный доступ» Cooldown видит, что Claude пишет ответ или просит разрешение. Ничего не уходит в сеть."),
+                         isOn: $watchClaudeWindow)
+            OptionToggle(title: L("Предупреждать, что вернуться к длинному разговору станет дороже"),
+                         detail: L("Claude Code держит длинный разговор наготове около часа. Потом он перечитывает его целиком, а это тратит намного больше лимита. За 15 минут до этого карточка предложит «Продлить на час». Работает, когда подключены сигналы от Claude Code."),
+                         isOn: $cacheWarn)
+                .onChange(of: cacheWarn) { _, _ in Task { await ClaudeCacheWatch.syncHook() } }
+        } header: { Text(L("Что делает Cooldown")) }
+        Section {
+            HookRow(agent: .claude)
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
@@ -874,12 +880,6 @@ private struct ClaudePane: View {
                 Spacer()
                 Button(statusLine ? L("Отключить") : L("Подключить")) { toggleStatusLine() }
             }
-            if let message { Footnote(text: message) }
-        } header: { Text(L("Откуда брать лимиты")) }
-        Section {
-            OptionToggle(title: L("Следить за ответами в чатах"),
-                         detail: L("Через «Универсальный доступ» Cooldown видит, что Claude пишет ответ или просит разрешение. Ничего не уходит в сеть."),
-                         isOn: $watchClaudeWindow)
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
@@ -891,17 +891,13 @@ private struct ClaudePane: View {
                 Spacer()
                 Button(mcp ? L("Отключить") : L("Подключить")) { toggleMCP() }
             }
-        } header: { Text("Claude Desktop") }
+            if let message { Footnote(text: message) }
+        } header: { Text(L("Связь с Claude")) }
         Section {
-            HookRow(agent: .claude)
-            OptionToggle(title: L("Предупреждать, что вернуться к длинному разговору станет дороже"),
-                         detail: L("Claude Code держит длинный разговор наготове около часа. Потом он перечитывает его целиком, а это тратит намного больше лимита. За 15 минут до этого карточка предложит «Продлить на час». Работает, когда подключены сигналы от Claude Code."),
-                         isOn: $cacheWarn)
-                .onChange(of: cacheWarn) { _, _ in Task { await ClaudeCacheWatch.syncHook() } }
             PathRow(label: L("Программа claude"), path: ClaudePaths.binary(override: claudePath)?.path, choose: {
                 if let path = chooseFile() { claudePath = path }
             })
-        } header: { Text("Claude Code") }
+        } header: { Text(L("Где установлено")) }
     }
 
     private func toggleStatusLine() {
@@ -1033,6 +1029,24 @@ private struct DiagnosticsPane: View {
 }
 
 // MARK: О Cooldown
+
+/// How to find your way: the tour, the setup assistant and the two ways in.
+private struct HelpSection: View {
+    var body: some View {
+        Section {
+            ActionRow(title: L("Как работает Cooldown"), detail: L("Короткий рассказ с картинками")) {
+                Button(L("Открыть")) { TourWindow.shared.show() }
+            }
+            ActionRow(title: L("Мастер настройки"), detail: L("Установить и подключить Claude Code и Codex")) {
+                Button(L("Открыть")) { SetupWindow.shared.show() }
+            }
+            LabeledContent(L("Открыть Cooldown")) {
+                Text("⌃⌥C").font(.system(.body, design: .rounded).weight(.semibold)).foregroundStyle(.secondary)
+            }
+            LabeledContent(L("Быстрое меню")) { Text(L("Правый клик по значку")).foregroundStyle(.secondary) }
+        } header: { Text(L("Помощь")) }
+    }
+}
 
 private struct AboutPane: View {
     private var repo: URL? {

@@ -1737,5 +1737,22 @@
  "Нужно внимание: %@": "Needs attention: %@",
  "Помощь": "Help",
  "Примеры карточек": "Sample cards",
- "Установить и подключить Claude Code и Codex": "Install and connect Claude Code and Codex"
+ "Установить и подключить Claude Code и Codex": "Install and connect Claude Code and Codex",
+ "%@ скрыт в Cooldown": "%@ is hidden in Cooldown",
+ "Без линии": "No line",
+ "Версия, обновления и помощь": "Version, updates and help",
+ "Где установлено": "Where it's installed",
+ "Готовность и запуск": "Readiness and launch",
+ "Защита и связь": "Protection and link",
+ "Линия на значке": "Line on the icon",
+ "На значке — одна или две линии, в порядке Codex, Claude, Antigravity. «Не показывать»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам.": "The icon has one or two lines, in the order Codex, Claude, Antigravity. “Don't show”: no tab, no line, no limit checks; if the agent starts working again, Cooldown brings it back by itself.",
+ "Не показывать": "Don't show",
+ "Ни вкладки, ни линии в строке меню, лимиты не запрашиваются.": "No tab, no menu bar line, no limit checks.",
+ "Связь с Claude": "Link with Claude",
+ "Следить за ответами в чатах Claude": "Watch replies in Claude chats",
+ "Что делает Cooldown": "What Cooldown does",
+ "лицензия mit благодарности выйти помощь мастер рассказ горячая клавиша меню": "license mit thanks quit help assistant tour shortcut menu",
+ "%@ работает, поэтому вкладка и линия в строке меню вернулись. Скрыть снова можно в настройках, в разделе «Строка меню».": "%@ is working, so its tab and menu bar line are back. You can hide it again in Settings → Menu Bar.",
+ "Автопродолжение и связь с Codex": "Auto-continue and link with Codex",
+ "Лимиты, чаты и связь с Claude": "Limits, chats and link with Claude"
 }
