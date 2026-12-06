@@ -278,11 +278,25 @@ enum AgentHooks {
     # Letting it through: Antigravity wants a JSON answer even then.
     pass() { [ "$when" = invocation ] && printf '{}\n'; exit 0; }
     [ -f "$dir/on" ] || pass
-    # Turned off for this agent in Cooldown.
-    [ -f "$dir/skip-$service" ] && pass
     # An agent of this service at work: Cooldown checks its route more often. A builtin (no
     # fork), and not `:`: a failed redirection on a special builtin would end the script.
     true 2>/dev/null > "$dir/used-$service"
+    # Claude Code (Node) follows only HTTPS_PROXY, and not a SOCKS one; Codex follows ALL_PROXY
+    # too. A proxy the agent ignores is ignored here as well.
+    case "$service" in
+      anthropic) proxy="$HTTPS_PROXY$https_proxy"; case "$proxy" in socks*|SOCKS*) proxy="";; esac;;
+      *) proxy="$HTTPS_PROXY$https_proxy$ALL_PROXY$all_proxy";;
+    esac
+    [ -z "$proxy" ] && export NO_PROXY='*' no_proxy='*' 
+    cache="$dir/self-$service"
+    # Cooldown asks Google less often (it takes frequent requests for a robot): its answer lasts longer.
+    fresh=30; [ "$service" = google ] && fresh=75
+    # The verdict now; lets the request through (ends the script) when the guard is off, paused
+    # or gone. Run again while a step waits, so a pause or "allow" from Cooldown counts at once.
+    judge() {
+    [ -f "$dir/on" ] || pass
+    # Turned off for this agent in Cooldown.
+    [ -f "$dir/skip-$service" ] && pass
     # Cooldown's path, the end of a pause, Cooldown's process: one read of the file, no forks.
     app=""; until=""; pid=""
     { IFS= read -r app; read -r until; read -r pid; } 2>/dev/null < "$dir/on"
@@ -299,22 +313,13 @@ enum AgentHooks {
     case "$pid" in ''|*[!0-9]*) ;; *) kill -0 "$pid" 2>/dev/null || { state=""; at=0; };; esac
     # A fresh answer from Cooldown counts; "unchecked" (a network just changed) is checked here,
     # and so is everything when this terminal names a proxy the agent itself takes: its route is
-    # not Cooldown's. Claude Code (Node) follows only HTTPS_PROXY, and not a SOCKS one; Codex
-    # follows ALL_PROXY too. A proxy the agent ignores is ignored here as well.
-    case "$service" in
-      anthropic) proxy="$HTTPS_PROXY$https_proxy"; case "$proxy" in socks*|SOCKS*) proxy="";; esac;;
-      *) proxy="$HTTPS_PROXY$https_proxy$ALL_PROXY$all_proxy";;
-    esac
-    [ -z "$proxy" ] && export NO_PROXY='*' no_proxy='*' 
-    cache="$dir/self-$service"
+    # not Cooldown's.
     cached=""; cached_at=0
     [ -z "$proxy" ] && [ -f "$cache" ] && read -r cached cached_at < "$cache"
     case "$cached_at" in ''|*[!0-9]*) cached_at=0;; esac
     # Cooldown says the network just changed (or never checked it): an own answer from before
     # does not count.
     if [ "$state" = unchecked ] || { [ -n "$state" ] && [ "$at" = 0 ]; }; then cached=""; fi
-    # Cooldown asks Google less often (it takes frequent requests for a robot): its answer lasts longer.
-    fresh=30; [ "$service" = google ] && fresh=75
     # Not from the future either: a clock set back must not make an old answer look new.
     if [ -z "$proxy" ] && [ -n "$state" ] && [ "$state" != unchecked ] && [ $((now - at)) -ge 0 ] && [ $((now - at)) -le $fresh ]; then
       verdict="$state"
@@ -363,7 +368,20 @@ enum AgentHooks {
       # next messages for 15 s when Cooldown is not there to say otherwise.
       [ -z "$proxy" ] && [ "$verdict" = ok ] && printf '%s %s' "$verdict" "$now" > "$cache" 2>/dev/null
     fi
+    }
+    judge
     [ "$verdict" = ok ] && pass
+    if [ "$when" = step ]; then
+      # In the middle of a turn the work waits instead of ending: a VPN reconnecting or a network
+      # change takes Cooldown 10-20 s to confirm, and a turn stopped here is not picked up again.
+      # Up to 5 minutes (the hook's own timeout is a little longer), then it stops with the reason.
+      end=$((now + 300))
+      while [ "$(date +%s)" -lt "$end" ]; do
+        sleep 3
+        judge
+        [ "$verdict" = ok ] && pass
+      done
+    fi
     msg=$(cat "$dir/msg-$service-$verdict" 2>/dev/null)
     [ -n "$msg" ] || msg="Cooldown: the route is not confirmed, the request was held."
     if [ "$when" = step ]; then
@@ -399,8 +417,9 @@ enum AgentHooks {
         switch agent {
         case .claude:
             // "block" on failure: a hook that crashed or ran out of time does not let the prompt out.
+            // A step waits up to 5 minutes for the route (see the script), so its timeout is longer.
             func handler(_ when: String) -> [String: Any] {
-                ["type": "command", "command": guardCommand("anthropic", when), "timeout": 8, "onFailure": "block"]
+                ["type": "command", "command": guardCommand("anthropic", when), "timeout": when == "step" ? 330 : 8, "onFailure": "block"]
             }
             return [("UserPromptSubmit", handler("prompt")), ("PostToolBatch", handler("step"))]
         case .codex:
@@ -410,6 +429,17 @@ enum AgentHooks {
     }
 
     static func guardStatus(_ agent: Agent) -> Status { status(agent, mark: guardMarker) }
+
+    /// The installed guard handlers are the ones this version writes (a newer Cooldown may change a
+    /// timeout). Claude Code only: Codex would ask the person to trust a changed hook again.
+    static func guardCurrent(_ agent: Agent) -> Bool {
+        guard let hooks = (try? read(agent))?["hooks"] as? [String: Any] else { return false }
+        return guardPlan(agent).allSatisfy { item in
+            ((hooks[item.event] as? [[String: Any]]) ?? []).contains { group in
+                ((group["hooks"] as? [[String: Any]]) ?? []).contains { NSDictionary(dictionary: $0).isEqual(to: item.handler) }
+            }
+        }
+    }
 
     private static func isGuard(_ handler: [String: Any]) -> Bool {
         (handler["command"] as? String)?.contains(guardMarker) == true

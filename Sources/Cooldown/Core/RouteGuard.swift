@@ -401,6 +401,10 @@ final class RouteGuard: ObservableObject {
         for agent in AgentHooks.Agent.allCases where Self.installsHooks && Self.present(agent) && AgentHooks.guardStatus(agent) == .off {
             try? AgentHooks.installGuard(agent)
         }
+        // Claude Code's guard from an older Cooldown: brought up to date (a step now waits longer).
+        if Self.installsHooks, AgentHooks.guardStatus(.claude) != .off, !AgentHooks.guardCurrent(.claude) {
+            try? AgentHooks.installGuard(.claude)
+        }
         if Self.installsHooks, AntigravityGuard.present, AntigravityGuard.status == .off { try? AntigravityGuard.install() }
         try? FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
         writeHookFiles()
