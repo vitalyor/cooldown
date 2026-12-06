@@ -1726,5 +1726,6 @@
  "Нажмите на строку: там видно, что работает, и есть настройки.": "Click a row to see what works and to change its settings.",
  "Карточки, звуки и тишина": "Cards, sounds and quiet",
  "Дополнительно": "Advanced",
- "Без звука": "No sound"
+ "Без звука": "No sound",
+ "Значок пропадёт из строки меню до следующего запуска.": "The icon leaves the menu bar until you open Cooldown again."
 }

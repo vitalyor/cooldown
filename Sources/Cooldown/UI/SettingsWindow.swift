@@ -1020,11 +1020,13 @@ private struct AboutPane: View {
         Section {
             if let repo { Link(destination: repo) { LabeledContent(L("Исходный код"), value: "GitHub") } }
             LabeledContent(L("Лицензия"), value: "MIT")
-        }
-        Section {
-            HStack {
-                Spacer()
-                Button(L("Выйти из Cooldown"), role: .destructive) { NSApp.terminate(nil) }
+            // A row like the others, not a red button: quitting loses nothing and is undone by
+            // opening Cooldown again, so it needs no warning (HIG: confirm only what can't be undone).
+            LabeledContent {
+                Button(L("Выйти")) { NSApp.terminate(nil) }
+            } label: {
+                Text(L("Выйти из Cooldown"))
+                Text(L("Значок пропадёт из строки меню до следующего запуска."))
             }
         }
     }

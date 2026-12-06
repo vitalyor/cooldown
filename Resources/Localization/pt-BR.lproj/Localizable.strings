@@ -637,6 +637,7 @@
 "Здесь за минуту — что где находится. Ничего настраивать не нужно: всё уже работает." = "Aqui, em um minuto, o que fica onde. Não precisa configurar nada: já está funcionando.";
 "Здесь появится каждый день работы %@." = "Cada dia de trabalho no %@ vai aparecer aqui.";
 "Здесь чаты из боковой панели Claude и те, что Cooldown уже видел открытыми." = "Chats da barra lateral do Claude e os que o Cooldown já viu abertos.";
+"Значок пропадёт из строки меню до следующего запуска." = "O ícone sai da barra de menus até você abrir o Cooldown de novo.";
 "И агентов в Терминале" = "E os agentes no Terminal";
 "Идёте ровно, как по расписанию." = "Tudo no ritmo, como planejado.";
 "Из кеша" = "Do cache";

@@ -1726,5 +1726,6 @@
  "Нажмите на строку: там видно, что работает, и есть настройки.": "Klicken Sie auf eine Zeile, um zu sehen, was funktioniert, und es einzustellen.",
  "Карточки, звуки и тишина": "Karten, Töne und Ruhe",
  "Дополнительно": "Erweitert",
- "Без звука": "Kein Ton"
+ "Без звука": "Kein Ton",
+ "Значок пропадёт из строки меню до следующего запуска.": "Das Symbol verschwindet aus der Menüleiste, bis Sie Cooldown wieder öffnen."
 }
