@@ -281,13 +281,7 @@ private struct PaneView: View {
     var body: some View {
         Form {
             if SettingsPane.connectionPages.contains(pane) {
-                Section {
-                    Button { SettingsWindow.shared.navigation.pane = .connections } label: {
-                        Label(L("Подключения"), systemImage: "chevron.left").font(.callout)
-                    }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
-                    header(status: ConnectionStatus.of(pane, model: model))
-                }
+                Section { header(status: ConnectionStatus.of(pane, model: model)) }
             } else if pane != .about {
                 Section { header(status: nil) }
             }
@@ -299,14 +293,28 @@ private struct PaneView: View {
             case .about: AboutPane(); UpdatesPane()
             case .iphone: PhonePane()
             case .vpn: GuardPane()
-            case .codex: AgentChecks(provider: .codex); CodexPane()
-            case .claude: AgentChecks(provider: .claude); ClaudePane()
-            case .antigravity: AntigravityPane()
+            case .codex: AgentChecks(provider: .codex); CodexPane(); ShownSection(provider: .codex)
+            case .claude: AgentChecks(provider: .claude); ClaudePane(); ShownSection(provider: .claude)
+            case .antigravity: AntigravityPane(); ShownSection(provider: .antigravity)
             default: EmptyView()
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        // A little more air per row than the default: easier to read and to hit.
+        .environment(\.defaultMinListRowHeight, 34)
+        // Back to the list, where System Settings has it: the toolbar's back chevron.
+        .toolbar {
+            if SettingsPane.connectionPages.contains(pane) {
+                ToolbarItem(placement: .navigation) {
+                    Button { SettingsWindow.shared.navigation.pane = .connections } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .help(L("Подключения"))
+                    .accessibilityLabel(L("Назад"))
+                }
+            }
+        }
     }
 
     private func header(status: ConnectionStatus?) -> some View {
@@ -327,13 +335,17 @@ private struct PaneView: View {
 struct OptionToggle: View {
     let title: String
     var detail: String? = nil
+    /// A small leading symbol, for lists people scan (kinds of notifications).
+    var symbol: String? = nil
     @Binding var isOn: Bool
-    @Environment(\.pictureMode) private var picture
 
     var body: some View {
         // The explanation waits behind ⓘ (and the tooltip): a row is its name and its switch.
         Toggle(isOn: $isOn) {
             HStack(spacing: 5) {
+                if let symbol {
+                    Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 20).padding(.trailing, 4)
+                }
                 Text(title)
                 if let detail { InfoButton(text: detail) }
             }
@@ -383,10 +395,6 @@ private struct GeneralPane: View {
     var body: some View {
         Section(L("Готовность")) {
             ReadinessRows()
-            HStack {
-                Button(L("Открыть мастер настройки")) { SetupWindow.shared.show() }
-                Button(L("Как работает Cooldown")) { TourWindow.shared.show() }
-            }
         }
         Section {
             OptionToggle(title: L("Открывать при входе в систему"), detail: L("Cooldown запустится сам после перезагрузки Mac."), isOn: $launchAtLogin)
@@ -412,8 +420,10 @@ private struct GeneralPane: View {
                 Text(L("Каждые 2 минуты")).tag(120.0)
                 Text(L("Каждые 5 минут")).tag(300.0)
             } label: {
-                Text(L("Проверять лимиты, пока окно открыто"))
-                Text(L("В остальное время Cooldown узнаёт о работе агентов по событиям и не тратит ресурсы."))
+                HStack(spacing: 5) {
+                    Text(L("Проверять лимиты, пока окно открыто"))
+                    InfoButton(text: L("В остальное время Cooldown узнаёт о работе агентов по событиям и не тратит ресурсы."))
+                }
             }
             .onChange(of: refreshInterval) { _, _ in model.schedule() }
             LabeledContent(L("Открыть Cooldown")) {
@@ -422,6 +432,20 @@ private struct GeneralPane: View {
             LabeledContent(L("Быстрое меню")) { Text(L("Правый клик по значку")).foregroundStyle(.secondary) }
             if let problem { Footnote(text: problem) }
         } header: { Text(L("Запуск")) }
+        Section {
+            LabeledContent {
+                Button(L("Открыть")) { TourWindow.shared.show() }
+            } label: {
+                Text(L("Как работает Cooldown"))
+                Text(L("Короткий рассказ с картинками"))
+            }
+            LabeledContent {
+                Button(L("Открыть")) { SetupWindow.shared.show() }
+            } label: {
+                Text(L("Мастер настройки"))
+                Text(L("Установить и подключить Claude Code и Codex"))
+            }
+        } header: { Text(L("Помощь")) }
     }
 
     /// The switch shows what macOS says, not what was asked: a failed change or one still
@@ -445,10 +469,18 @@ private struct ReadinessRows: View {
 
     var body: some View {
         Group {
-            row(L("Лимиты Codex"), symbol: "gauge.with.dots.needle.67percent", ok: model.codex.snapshot != nil, detail: model.codex.limitError)
-            row(L("Лимиты Claude"), symbol: "gauge.with.dots.needle.33percent", ok: model.claude.snapshot != nil && !usage.needsPermission,
-                detail: usage.needsPermission ? L("Нужно разрешение для Claude Code — в главном окне: выберите Claude наверху, вкладка «Лимиты».") : model.claude.limitError)
-            row(L("Автопродолжение Codex"), symbol: "arrow.triangle.2.circlepath", ok: model.relayAvailable, detail: model.relayError)
+            // Agents, the VPN guard and the iPhone: their own checks are in Connections.
+            let worried = SettingsPane.connectionPages.filter { [.warning, .danger].contains(ConnectionStatus.of($0, model: model).tone) }
+            HStack(spacing: 10) {
+                Image(systemName: "point.3.connected.trianglepath.dotted").frame(width: 20).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Подключения"))
+                    Footnote(text: worried.isEmpty ? L("Агенты, защита VPN и iPhone — всё в порядке")
+                                                   : L("Нужно внимание: %@", worried.map(\.title).joined(separator: ", ")))
+                }
+                Spacer()
+                Button(L("Открыть")) { SettingsWindow.shared.navigation.pane = .connections }
+            }
             row(L("Уведомления"), symbol: "bell", ok: state.notifications ?? true,
                 detail: state.notifications == false ? L("Выключены в Системных настройках.") : nil) {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
@@ -644,29 +676,6 @@ private struct NotificationsPane: View {
                          detail: L("Для скриншотов и записи экрана. Выключено: карточек не видно на снимках, в записи и при показе экрана — в них бывают промпты и ответы агентов."),
                          isOn: $cardsInCapture)
                 .onChange(of: cardsInCapture) { ToastController.shared.applySharing() }
-            HStack {
-                Spacer()
-                SamplesButton()
-            }
-        } header: { Text(L("Как показывать")) }
-        Section(L("Лимиты")) {
-            OptionToggle(title: L("Осталось 20% и 5%"), detail: L("Приходит, если вас нет за Mac или если карточка предложит, что сделать."), isOn: $notifyThresholds)
-            OptionToggle(title: L("Лимит восстановился"), isOn: $notifyReset)
-            OptionToggle(title: L("Лимит кончится раньше сброса"), detail: L("Если в вашем темпе окно закончится до времени сброса."), isOn: $notifyPace)
-        }
-        Section(L("Агенты")) {
-            OptionToggle(title: L("Агент закончил задачу"), detail: L("Для задач дольше минуты, с последними словами агента."), isOn: $notifyFinished)
-            OptionToggle(title: L("Агент ждёт вашего решения"),
-                         detail: L("Разрешения и вопросы Codex, Claude Code и чатов Claude — с кнопками ответа прямо на карточке."),
-                         isOn: $notifyAttention)
-            OptionToggle(title: L("Автопродолжение"), detail: L("Задача ждёт сброса, продолжена или требует проверки."), isOn: $notifyTasks)
-        }
-        Section(L("Сводки")) {
-            OptionToggle(title: L("Итоги недели"), detail: L("В воскресенье вечером."), isOn: $weeklySummary)
-            OptionToggle(title: L("Один проект тратит много недельного лимита"), detail: L("Только для Codex."), isOn: $notifyProjects)
-        }
-        Section {
-            // Three switches as one choice; a mix set before stays as it is ("Свой набор").
             Picker(selection: Binding(get: { sound }, set: { setSound($0) })) {
                 Text(L("Без звука")).tag(0)
                 Text(L("Когда агент ждёт вас")).tag(1)
@@ -676,7 +685,25 @@ private struct NotificationsPane: View {
             } label: {
                 HStack(spacing: 5) { Text(L("Звук карточек")); InfoButton(text: L("Выбранный звук сразу проигрывается, чтобы его можно было услышать.")) }
             }
+            LabeledContent(L("Примеры карточек")) { SamplesButton() }
+        } header: { Text(L("Как показывать")) }
+        Section(L("Лимиты")) {
+            OptionToggle(title: L("Осталось 20% и 5%"), detail: L("Приходит, если вас нет за Mac или если карточка предложит, что сделать."), symbol: "gauge.with.dots.needle.33percent", isOn: $notifyThresholds)
+            OptionToggle(title: L("Лимит восстановился"), symbol: "arrow.clockwise.circle", isOn: $notifyReset)
+            OptionToggle(title: L("Лимит кончится раньше сброса"), detail: L("Если в вашем темпе окно закончится до времени сброса."), symbol: "hourglass", isOn: $notifyPace)
         }
+        Section(L("Агенты")) {
+            OptionToggle(title: L("Агент закончил задачу"), detail: L("Для задач дольше минуты, с последними словами агента."), symbol: "checkmark.circle", isOn: $notifyFinished)
+            OptionToggle(title: L("Агент ждёт вашего решения"),
+                         detail: L("Разрешения и вопросы Codex, Claude Code и чатов Claude — с кнопками ответа прямо на карточке."),
+                         symbol: "hand.raised", isOn: $notifyAttention)
+            OptionToggle(title: L("Автопродолжение"), detail: L("Задача ждёт сброса, продолжена или требует проверки."), symbol: "play.circle", isOn: $notifyTasks)
+        }
+        Section(L("Сводки")) {
+            OptionToggle(title: L("Итоги недели"), detail: L("В воскресенье вечером."), symbol: "calendar", isOn: $weeklySummary)
+            OptionToggle(title: L("Один проект тратит много недельного лимита"), detail: L("Только для Codex."), symbol: "folder", isOn: $notifyProjects)
+        }
+
     }
 }
 
@@ -694,14 +721,12 @@ private struct QuietPane: View {
             OptionToggle(title: L("Молчать при фокусировке"),
                          detail: L("Пока включён «Не беспокоить», «Сон» или другой режим, всё копится в ленте, а потом приходит короткая сводка."),
                          isOn: $quietWithFocus)
-        } header: { Text(L("Тишина")) }
-        Section {
             OptionToggle(title: L("Тихие часы"), detail: L("Ночью без карточек и баннеров; утром — сводка."), isOn: $quietHours)
             if quietHours {
                 Picker(L("С"), selection: $quietFrom) { ForEach(hours, id: \.self) { Text(Self.text($0)).tag($0) } }
                 Picker(L("До"), selection: $quietTo) { ForEach(hours, id: \.self) { Text(Self.text($0)).tag($0) } }
             }
-        } footer: {
+        } header: { Text(L("Тишина")) } footer: {
             Footnote(text: L("Карточки с запросами агентов в тишину тоже не показываются: запрос подождёт и будет в ленте."))
         }
     }
@@ -732,7 +757,6 @@ private struct CodexPane: View {
     @AppStorage(SettingsKey.autoRestartAgents) private var autoRestart = true
 
     var body: some View {
-        ShownSection(provider: .codex)
         Section {
             PathRow(label: L("Программа codex"), path: CodexPaths.binary(override: codexPath)?.path, choose: {
                 if let path = chooseFile() {
@@ -756,14 +780,13 @@ private struct CodexPane: View {
                          isOn: $autoRestart)
         }
         Section {
-            LabeledContent(L("Под наблюдением")) {
-                Text(L("%@ из %@", "\(model.watches.filter(\.enabled).count)", "\(model.watches.count)")).foregroundStyle(.secondary)
+            LabeledContent {
+                Button(L("Открыть задачи")) { StatusController.shared?.open(.tasks, for: .codex) }
+            } label: {
+                Text(L("Под наблюдением"))
+                Text(L("%@ из %@", "\(model.watches.filter(\.enabled).count)", "\(model.watches.count)"))
             }
             if let error = model.relayError { Footnote(text: error) }
-            HStack {
-                Spacer()
-                Button(L("Открыть задачи")) { StatusController.shared?.open(.tasks, for: .codex) }
-            }
         } header: { Text(L("Автопродолжение")) } footer: {
             Footnote(text: L("Задача, упёршаяся в лимит, продолжается сама сразу после сброса — одно сообщение на раунд, без одобрений за вас. Включается для каждой задачи на вкладке «Задачи»."))
         }
@@ -783,7 +806,6 @@ private struct AntigravityPane: View {
     }
 
     var body: some View {
-        ShownSection(provider: .antigravity)
         Section {
             PathRow(label: L("Помощник Antigravity для Терминала"), path: AntigravityLimits.binary?.path, choose: {
                 if let path = chooseFile() {
@@ -800,15 +822,14 @@ private struct AntigravityPane: View {
             Footnote(text: L("Лимиты Cooldown узнаёт у этого помощника прямо на Mac — бесплатно, лимит не тратится. Помощник (команда agy) ставится вместе с приложением Antigravity при первом запуске."))
         }
         Section {
-            LabeledContent(L("Остановка без VPN")) {
+            LabeledContent {
+                Button(L("Открыть")) { SettingsWindow.shared.show(.vpn) }
+            } label: {
+                Text(L("Остановка без VPN"))
                 switch AntigravityGuard.status {
-                case .on: Text(L("включена")).foregroundStyle(Theme.mintText)
-                default: Text(guardEnabled ? L("не подключена") : L("защита выключена")).foregroundStyle(.secondary)
+                case .on: Text(L("включена"))
+                default: Text(guardEnabled ? L("не подключена") : L("защита выключена"))
                 }
-            }
-            HStack {
-                Spacer()
-                Button(L("Открыть защиту VPN")) { SettingsWindow.shared.show(.vpn) }
             }
         } header: { Text(L("Защита VPN")) } footer: {
             Footnote(text: L("Пока связь с Google идёт мимо VPN, Antigravity останавливается, не дойдя до модели, а Cooldown ставит приложение на паузу. Cooldown добавляет в настройки Antigravity только свою запись (хук), остальное не трогает."))
@@ -829,7 +850,6 @@ private struct ClaudePane: View {
     @State private var message: String?
 
     var body: some View {
-        ShownSection(provider: .claude)
         Section {
             OptionToggle(title: L("Узнавать лимиты через Claude Code"),
                          detail: L("Cooldown заглядывает в Claude Code, чтобы узнать лимиты. Это бесплатно и не тратит лимит. Лимиты общие для всей подписки, поэтому учитывается и расход в Claude Desktop."),
@@ -909,8 +929,11 @@ private struct DiagnosticsPane: View {
         Section {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(headline).font(.headline)
-                    Footnote(text: L("Cooldown по очереди пробует каждое звено: приложения, лимиты, сигналы агентов, окно Claude, уведомления, обновления и свои правила безопасности. Ничего не отправляет и не меняет."))
+                    HStack(spacing: 5) {
+                        Text(headline).font(.headline)
+                        InfoButton(text: L("Cooldown по очереди пробует каждое звено: приложения, лимиты, сигналы агентов, окно Claude, уведомления, обновления и свои правила безопасности. Ничего не отправляет и не меняет."))
+                    }
+                    Footnote(text: L("Ничего не отправляет и не меняет."))
                 }
                 Spacer()
                 Button {
@@ -926,8 +949,11 @@ private struct DiagnosticsPane: View {
         Section {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Отчёт для разработчика")).font(.headline)
-                    Footnote(text: L("Один текстовый файл: результаты проверки, версии программ, настройки, лимиты и последние записи журнала. Названия чатов, IP-адреса, почта и имя пользователя из него убраны. Никуда не отправляется: прочитайте его и пришлите разработчику сами."))
+                    HStack(spacing: 5) {
+                        Text(L("Отчёт для разработчика")).font(.headline)
+                        InfoButton(text: L("Один текстовый файл: результаты проверки, версии программ, настройки, лимиты и последние записи журнала. Названия чатов, IP-адреса, почта и имя пользователя из него убраны. Никуда не отправляется: прочитайте его и пришлите разработчику сами."))
+                    }
+                    Footnote(text: L("Без названий чатов и личных данных; никуда не отправляется."))
                 }
                 Spacer()
                 Button {
@@ -1166,9 +1192,9 @@ private struct SamplesButton: View {
     @ObservedObject private var toasts = ToastController.shared
     var body: some View {
         if toasts.showingExamples {
-            Button(L("Остановить примеры")) { toasts.stopExamples() }
+            Button(L("Остановить")) { toasts.stopExamples() }
         } else {
-            Button(L("Показать примеры карточек")) { toasts.showExamples() }
+            Button(L("Показать")) { toasts.showExamples() }
         }
     }
 }

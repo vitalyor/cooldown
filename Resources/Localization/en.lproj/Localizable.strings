@@ -328,7 +328,6 @@
 "Автозапуск ждёт разрешения: Системные настройки → Основные → Объекты входа." = "Launch at login is waiting for approval: System Settings → General → Login Items.";
 "Автозапуск: %@" = "Launch at login: %@";
 "Автопродолжение" = "Auto-continue";
-"Автопродолжение Codex" = "Codex auto-continue";
 "Автопродолжение остановилось, нужно ваше участие." = "Auto-continue stopped; your involvement is needed.";
 "Агент" = "Agent";
 "Агент ждёт вашего решения" = "An agent is waiting for your decision";
@@ -349,12 +348,14 @@
 "Агенты скучают без дела." = "The agents are bored with nothing to do.";
 "Агенты снова выходят в сеть через VPN, всё продолжено." = "The agents go online through the VPN again; everything has resumed.";
 "Агенты, защита VPN и iPhone" = "Agents, VPN Guard and iPhone";
+"Агенты, защита VPN и iPhone — всё в порядке" = "Agents, VPN Guard and iPhone are all fine";
 "Адрес %@ запрещён в настройках защиты." = "Address %@ is blocked in the guard settings.";
 "Адрес запрещён." = "Address blocked.";
 "Адрес разрешён." = "Address allowed.";
 "Адреса VPN" = "VPN addresses";
 "Без звука" = "No sound";
 "Без изменений" = "No change";
+"Без названий чатов и личных данных; никуда не отправляется." = "Without chat names or personal data; never sent anywhere.";
 "Без названия" = "Untitled";
 "Без них Cooldown не сможет сообщить, когда экран заблокирован." = "Without them Cooldown can't tell you anything while the screen is locked.";
 "Без приложения Codex не работают автопродолжение и карточки запросов; лимиты читаются через codex." = "Without the Codex app, auto-continue and request cards don't work; limits are read through codex.";
@@ -693,6 +694,7 @@
 "Коды стран через пробел (RU — Россия, BY — Беларусь, CN — Китай). Если сервис видит вас в одной из этих стран, работа встаёт на паузу." = "Country codes separated by spaces (RU — Russia, BY — Belarus, CN — China). If a service sees you in one of these countries, work pauses.";
 "Команда устарела и не выполнена." = "The command was too old and wasn’t run.";
 "Кончится" = "Runs out";
+"Короткий рассказ с картинками" = "A short tour with pictures";
 "Кэш продлён до %@." = "Cache kept warm until %@.";
 "Легче обычного: обычно к этому моменту %@, сейчас %@." = "Lighter than usual: usually %@ by this point, now %@.";
 "Лимит %@ восстановился" = "The %@ limit is back";
@@ -754,6 +756,7 @@
 "Линия" = "Line";
 "Лицензия" = "License";
 "Лучшие идеи часто приходят утром. Проверим?" = "The best ideas often come in the morning. Want to test that?";
+"Мастер настройки" = "Setup assistant";
 "Мелочи подождут, главное — сейчас." = "Small stuff can wait; the main thing is now.";
 "Модели" = "Models";
 "Модель не указана" = "Model not specified";
@@ -885,6 +888,7 @@
 "Нет хука разрешений" = "No permission hook";
 "Нет, запретить" = "No, block";
 "Ничего не закрыто и не потеряно: приложения продолжат с того же места, когда VPN снова заработает." = "Nothing is closed or lost: the apps continue from the same spot once the VPN works again.";
+"Ничего не отправляет и не меняет." = "Sends and changes nothing.";
 "Ничего не происходит — и это нормально." = "Nothing's happening — and that's fine.";
 "Новая версия загружается и проверяется заранее, а ставится одним нажатием — на карточке или здесь." = "A new version is downloaded and checked in advance, then installed with a single click — on the card or here.";
 "Новая версия подписана не тем же сертификатом — не устанавливаю." = "The new version isn't signed by the same certificate — not installing.";
@@ -914,9 +918,9 @@
 "Нужен, чтобы видеть ответы Claude Desktop, продолжать чаты и отвечать на запросы. Если Cooldown там уже включён, удалите запись кнопкой «−» и нажмите «Исправить» снова." = "Needed to see Claude Desktop answers, continue chats and answer requests. If Cooldown is already turned on there, remove the entry with “−” and press “Fix” again.";
 "Нужно ваше разрешение." = "Your permission is needed.";
 "Нужно ваше решение" = "Your decision is needed";
+"Нужно внимание: %@" = "Needs attention: %@";
 "Нужно разрешение «Универсальный доступ» для Cooldown. Откроются Системные настройки: включите Cooldown и нажмите «Продолжить» ещё раз." = "Cooldown needs the Accessibility permission. System Settings will open: turn Cooldown on and press “Continue” again.";
 "Нужно разрешение «Универсальный доступ», чтобы продолжить чат автоматически." = "Accessibility permission is needed to continue the chat automatically.";
-"Нужно разрешение для Claude Code — в главном окне: выберите Claude наверху, вкладка «Лимиты»." = "Claude Code needs permission — in the main window: choose Claude at the top, Limits tab.";
 "Нужны, чтобы сообщать о лимитах, пока вы не смотрите на экран. Найдите Cooldown в списке и разрешите уведомления." = "Needed to tell you about limits while you're not looking at the screen. Find Cooldown in the list and allow notifications.";
 "О Cooldown" = "About Cooldown";
 "Обновите приложение Codex." = "Update the Codex app.";
@@ -953,7 +957,6 @@
 "Осталось войти в аккаунт. Откроется браузер: подтвердите вход и вернитесь сюда, остальное Cooldown сделает сам. Пароль Cooldown не видит." = "Just sign in. A browser opens: confirm and come back here, Cooldown does the rest. Cooldown never sees your password.";
 "Остальные" = "Others";
 "Остановить" = "Stop";
-"Остановить примеры" = "Stop samples";
 "Остановка без VPN" = "Stop without VPN";
 "Остановлена из-за лимита" = "Stopped by the limit";
 "Остановлена лимитом" = "Stopped by the limit";
@@ -996,8 +999,6 @@
 "Открыть в Терминале" = "Open in Terminal";
 "Открыть журнал" = "Open log";
 "Открыть задачи" = "Open tasks";
-"Открыть защиту VPN" = "Open VPN guard";
-"Открыть мастер настройки" = "Open Setup Assistant";
 "Открыть на GitHub" = "Open on GitHub";
 "Открыть настройки" = "Open Settings";
 "Открыть отчёт" = "Open report";
@@ -1092,7 +1093,6 @@
 "Пока связь с Google идёт мимо VPN, Antigravity останавливается, не дойдя до модели, а Cooldown ставит приложение на паузу. Cooldown добавляет в настройки Antigravity только свою запись (хук), остальное не трогает." = "While the connection to Google bypasses the VPN, Antigravity stops before reaching the model, and Cooldown pauses the app. Cooldown adds only its own entry (a hook) to Antigravity's settings and leaves the rest alone.";
 "Показать" = "Show";
 "Показать все (%@)" = "Show all (%@)";
-"Показать примеры карточек" = "Show sample cards";
 "Показывать %@ в Cooldown" = "Show %@ in Cooldown";
 "Показывать карточки на снимках экрана" = "Show cards in screenshots";
 "Показывать, когда агент работает" = "Show when an agent is working";
@@ -1100,6 +1100,7 @@
 "Полный бак и пустая дорога." = "A full tank and an empty road.";
 "Пользователь отклонил это действие (из Cooldown)." = "The user declined this action (from Cooldown).";
 "Помощник Antigravity для Терминала" = "Antigravity helper for Terminal";
+"Помощь" = "Help";
 "Попробуйте ещё раз." = "Try again.";
 "Попросить нейросеть" = "Ask an AI assistant";
 "Попытки для этого диалога уже использованы (%@ из %@). Увеличьте число попыток." = "Attempts for this conversation are already used (%@ of %@). Increase the number of attempts.";
@@ -1146,6 +1147,7 @@
 "Пример · ничего не отправлено" = "Sample · nothing was sent";
 "Пример запроса. На компьютере ничего не запустится." = "A sample request. Nothing will run on any computer.";
 "Пример: на Mac ничего не отправлено" = "Example: nothing was sent to a Mac";
+"Примеры карточек" = "Sample cards";
 "Принято." = "Got it.";
 "Приходит уведомление с кнопкой «Продолжить». По нажатию Cooldown отправил бы сообщение в открытый чат Claude. В демо ничего не отправляется, но кнопку можно нажать." = "A notification arrives with a “Continue” button. On a click Cooldown would send a message to the open Claude chat. Nothing is sent in the demo, but you can press the button.";
 "Приходит, если вас нет за Mac или если карточка предложит, что сделать." = "Comes when you're away from the Mac or when the card can suggest something to do.";
@@ -1418,6 +1420,7 @@
 "Установите Claude Code или откройте вкладку Code в Claude Desktop один раз." = "Install Claude Code or open the Code tab in Claude Desktop once.";
 "Установить" = "Install";
 "Установить %@" = "Install %@";
+"Установить и подключить Claude Code и Codex" = "Install and connect Claude Code and Codex";
 "Установлена последняя %@" = "The latest %@ is installed";
 "Установлена последняя версия %@." = "The latest version %@ is installed.";
 "Установлена эта версия" = "This version is installed";

@@ -17,8 +17,10 @@ struct PhonePane: View {
             Toggle(isOn: Binding(get: { enabled && link.account != nil || link.busy }, set: { on in
                 Task { if on { await link.enable() } else { await link.disable() } }
             })) {
-                Text(L("Cooldown для iPhone"))
-                Text(L("Карточки с кнопками, лимиты, задачи и живая плашка на экране блокировки. Нажатое на телефоне выполняет этот Mac."))
+                HStack(spacing: 5) {
+                    Text(L("Cooldown для iPhone"))
+                    InfoButton(text: L("Карточки с кнопками, лимиты, задачи и живая плашка на экране блокировки. Нажатое на телефоне выполняет этот Mac."))
+                }
             }
             .settingsSwitch()
             .disabled(link.busy)

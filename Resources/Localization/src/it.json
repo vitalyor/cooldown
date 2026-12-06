@@ -1727,5 +1727,14 @@
  "Карточки, звуки и тишина": "Schede, suoni e silenzio",
  "Дополнительно": "Avanzate",
  "Без звука": "Nessun suono",
- "Значок пропадёт из строки меню до следующего запуска.": "L’icona sparisce dalla barra dei menu finché non riapri Cooldown."
+ "Значок пропадёт из строки меню до следующего запуска.": "L’icona sparisce dalla barra dei menu finché non riapri Cooldown.",
+ "Агенты, защита VPN и iPhone — всё в порядке": "Agenti, protezione VPN e iPhone: tutto a posto",
+ "Без названий чатов и личных данных; никуда не отправляется.": "Senza nomi delle chat né dati personali; non viene inviato da nessuna parte.",
+ "Короткий рассказ с картинками": "Un breve giro con immagini",
+ "Мастер настройки": "Assistente di configurazione",
+ "Ничего не отправляет и не меняет.": "Non invia né modifica nulla.",
+ "Нужно внимание: %@": "Richiede attenzione: %@",
+ "Помощь": "Aiuto",
+ "Примеры карточек": "Schede di esempio",
+ "Установить и подключить Claude Code и Codex": "Installa e collega Claude Code e Codex"
 }
