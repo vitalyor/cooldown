@@ -137,6 +137,7 @@
 "Claude Code один раз спросит, можно ли ему работать в папке. Это пустая служебная папка Cooldown." = "Claude Code demandera une fois s’il peut travailler dans le dossier. C’est un dossier de service vide de Cooldown.";
 "Claude Code оплачивается за каждый запрос" = "Claude Code est facturé à chaque requête";
 "Claude Code ответил: %@" = "Claude Code a répondu : %@";
+"Claude Code сам сообщает Cooldown, что работает, закончил или спрашивает разрешение. Так его вопросы приходят карточками, пока вы в другом приложении; в самом Терминале он спрашивает как обычно. Cooldown добавляет в настройки Claude Code только свои записи (хуки), остальное не трогает." = "Claude Code signale lui-même à Cooldown quand il travaille, a fini ou demande une autorisation. Ses questions arrivent ainsi en cartes pendant que vous êtes dans une autre app ; dans le Terminal, il demande comme d’habitude. Cooldown n’ajoute aux réglages de Claude Code que ses propres entrées (hooks) et ne touche pas au reste.";
 "Claude Code уже не ждёт этого ответа." = "Claude Code n’attend plus cette réponse.";
 "Claude Code, Codex и Antigravity CLI, запущенные в Терминале, тоже замирают, даже посреди ответа. Терминал не реагирует, пока VPN не вернётся, потом всё продолжится. Выключено — они не замирают, но останавливаются перед следующим сообщением или шагом." = "Claude Code, Codex et Antigravity CLI lancés dans le Terminal se figent aussi, même en pleine réponse. Le Terminal ne répond plus jusqu’au retour du VPN, puis tout reprend. Désactivé : ils ne se figent pas, mais s’arrêtent avant le prochain message ou la prochaine étape.";
 "Claude Desktop не запущен" = "Claude Desktop n’est pas lancé";
@@ -155,7 +156,7 @@
 "Claude просит ответа" = "Claude demande une réponse";
 "Claude просит разрешение" = "Claude demande l’autorisation";
 "Claude просит разрешение: %@" = "Claude demande l’autorisation : %@";
-"Claude сам сообщает Cooldown, что ответ готов. После подключения перезапустите Claude." = "Claude signale lui-même à Cooldown qu’une réponse est prête. Après la connexion, redémarrez Claude.";
+"Claude сам сообщает Cooldown, что ответ готов, и может узнать ваши лимиты. После подключения перезапустите Claude." = "Claude signale lui-même à Cooldown qu’une réponse est prête et peut consulter vos limites. Redémarrez Claude après la connexion.";
 "Claude спрашивает" = "Claude demande";
 "Claude хочет выполнить команду" = "Claude veut exécuter une commande";
 "Claude хочет изменить файл" = "Claude veut modifier un fichier";
@@ -279,6 +280,7 @@
 "Mac уходит в сон" = "Le Mac se met en veille";
 "VPN всё ещё не работает: агенты на паузе." = "Le VPN ne fonctionne toujours pas : agents en pause.";
 "VPN не проверен" = "VPN non vérifié";
+"VPN не работает" = "Le VPN ne fonctionne pas";
 "VPN не работает — работа остановлена" = "Le VPN ne fonctionne pas — travail arrêté";
 "VPN отвалился — агенты на паузе, ничего не уходит" = "VPN tombé : agents en pause, rien ne sort";
 "VPN отключился" = "VPN coupé";
@@ -329,7 +331,6 @@
 "Автопродолжение Codex" = "Reprise automatique de Codex";
 "Автопродолжение остановилось, нужно ваше участие." = "La reprise automatique s’est arrêtée ; votre intervention est nécessaire.";
 "Агент" = "Agent";
-"Агент ждёт вас" = "Un agent vous attend";
 "Агент ждёт вашего решения" = "Un agent attend votre décision";
 "Агент закончил задачу" = "L’agent a terminé une tâche";
 "Агент отдыхает — можно и вам." = "L’agent se repose — vous aussi, vous pouvez.";
@@ -347,10 +348,12 @@
 "Агенты работают без проверки VPN." = "Les agents travaillent sans vérification du VPN.";
 "Агенты скучают без дела." = "Les agents s’ennuient sans rien à faire.";
 "Агенты снова выходят в сеть через VPN, всё продолжено." = "Les agents passent de nouveau par le VPN, tout a repris.";
+"Агенты, защита VPN и iPhone" = "Agents, protection VPN et iPhone";
 "Адрес %@ запрещён в настройках защиты." = "L’adresse %@ est bloquée dans les réglages de protection.";
 "Адрес запрещён." = "Adresse bloquée.";
 "Адрес разрешён." = "Adresse autorisée.";
 "Адреса VPN" = "Adresses VPN";
+"Без звука" = "Sans son";
 "Без изменений" = "Aucun changement";
 "Без названия" = "Sans titre";
 "Без них Cooldown не сможет сообщить, когда экран заблокирован." = "Sans elles, Cooldown ne pourra rien vous signaler quand l’écran est verrouillé.";
@@ -389,7 +392,7 @@
 "Версию %@ не удалось поставить на место старой. Скачайте её с GitHub и перетащите в «Программы»." = "La version %@ n’a pas pu remplacer l’ancienne. Téléchargez-la depuis GitHub et glissez-la dans Applications.";
 "Версия %@" = "Version %@";
 "Версия %@ загружена и готова" = "Version %@ téléchargée et prête";
-"Версия, лицензия и благодарности" = "Version, licence et remerciements";
+"Версия и обновления" = "Version et mises à jour";
 "Виден чат «%@»" = "Le chat « %@ » est visible";
 "Вижу: США" = "Je vois : USA";
 "Включаю…" = "Activation…";
@@ -398,10 +401,10 @@
 "Включить в настройках" = "Activer dans les réglages";
 "Включить её можно в настройках защиты." = "Vous pouvez l’activer dans les réglages de protection.";
 "Включить снова" = "Réactiver";
-"Включённый звук сразу проигрывается, чтобы его можно было услышать." = "Un son activé est joué tout de suite pour que vous puissiez l’entendre.";
 "Войдите аккаунтом Claude с подпиской Pro или Max." = "Connectez-vous avec un compte Claude Pro ou Max.";
 "Войдите в %@" = "Se connecter à %@";
 "Войдите в аккаунт. Откроется браузер, подтвердите вход:" = "Connectez-vous à votre compte. Un navigateur s’ouvre, confirmez-y :";
+"Войти" = "Se connecter";
 "Войти в %@" = "Se connecter à %@";
 "Войти через подписку" = "Se connecter avec l’abonnement";
 "Вопрос не найден." = "La question est introuvable.";
@@ -410,6 +413,8 @@
 "Вот и всё" = "C’est tout";
 "Время" = "Heure";
 "Все" = "Tous";
+"Все карточки" = "Toutes les cartes";
+"Все параметры защиты" = "Toutes les options de protection";
 "Все попытки продолжения использованы." = "Toutes les tentatives de reprise sont épuisées.";
 "Все проверки пройдены" = "Toutes les vérifications sont passées";
 "Всегда разрешать" = "Toujours autoriser";
@@ -422,18 +427,21 @@
 "Всё работает" = "Tout fonctionne";
 "Всё спокойно — можно выдохнуть." = "Tout est calme — respirez.";
 "Вход" = "Connexion";
+"Вход в аккаунт" = "Connecté au compte";
 "Вход не завершён. Нажмите «Войти» ещё раз или откройте подробную инструкцию ниже." = "La connexion n’a pas abouti. Appuyez de nouveau sur Se connecter ou ouvrez les instructions détaillées ci-dessous.";
 "Вчера" = "Hier";
 "Вы выключили автопродолжение." = "Vous avez désactivé la reprise automatique.";
 "Вы отметили, что не пользуетесь %@: его вкладка и линия в строке меню скрыты." = "Vous avez indiqué ne pas utiliser %@ : son onglet et sa ligne dans la barre des menus sont masqués.";
 "Выберите тему и войдите в аккаунт Claude." = "Choisissez un thème et connectez-vous à votre compte Claude.";
 "Выберите чаты Claude, которые нужно продолжить, когда лимит восстановится. Если не выбрать, Cooldown сам запомнит чат, в котором кончился лимит." = "Choisissez les chats Claude à reprendre quand la limite se réinitialisera. Sinon, Cooldown retient le chat où la limite s’est épuisée.";
+"Выбранный звук сразу проигрывается, чтобы его можно было услышать." = "Le son choisi est joué tout de suite pour que vous l’entendiez.";
 "Выбрать другой диалог" = "Choisir une autre conversation";
 "Выбрать другую сессию" = "Choisir une autre session";
 "Выбрать чат" = "Choisir un chat";
 "Выбрать…" = "Choisir…";
 "Выйти" = "Quitter";
 "Выйти из Cooldown" = "Quitter Cooldown";
+"Выключена" = "Désactivée";
 "Выключено" = "Désactivé";
 "Выключено вами" = "Désactivée par vous";
 "Выключено вами." = "Désactivée par vous.";
@@ -470,6 +478,7 @@
 "День" = "Jour";
 "Держать связь с iPhone" = "Garder la liaison avec l’iPhone";
 "Диагностика" = "Diagnostic";
+"Диагностика, данные и отчёт" = "Diagnostic, données et rapport";
 "Диалог %@" = "Conversation %@";
 "Диалог Codex" = "Conversation Codex";
 "Диалог в архиве" = "Conversation archivée";
@@ -494,6 +503,7 @@
 "Добавить iPhone" = "Ajouter un iPhone";
 "Доля работы каждой модели и сколько та же работа стоила бы по API." = "Part du travail de chaque modèle et ce que le même travail aurait coûté aux prix de l’API.";
 "Домашняя папка" = "Dossier personnel";
+"Дополнительно" = "Avancé";
 "Дополнительно: сетевой фильтр" = "En plus : filtre réseau";
 "Доставка" = "Livraison";
 "Достигнут лимит расходов аккаунта — нужно ваше решение." = "La limite de dépenses du compte est atteinte — votre décision est nécessaire.";
@@ -535,7 +545,9 @@
 "Ждём сброса" = "En attendant la réinitialisation";
 "Ждём сброса лимита Claude в %@." = "En attente de la réinitialisation de la limite de Claude à %@.";
 "Ждём сброса лимита Claude." = "En attente de la réinitialisation de la limite de Claude.";
+"Ждёт вас и лимит восстановился" = "Vous attend et limite rétablie";
 "Ждёт вашего решения" = "Attend votre décision";
+"Ждёт одобрения" = "En attente d’approbation";
 "Ждёт ответа Mac" = "En attente du Mac";
 "Ждёт подключения" = "En attente de connexion";
 "Ждёт разблокировки Mac" = "En attente du déverrouillage du Mac";
@@ -570,7 +582,6 @@
 "Задача завершена" = "Tâche terminée";
 "Задача завершена, можно посмотреть результат." = "La tâche est terminée — vous pouvez voir le résultat.";
 "Задача завершена." = "La tâche est terminée.";
-"Задача закончена" = "Tâche terminée";
 "Задача остановилась с ошибкой" = "Tâche arrêtée par une erreur";
 "Задача остановилась с ошибкой, не из-за лимита." = "La tâche s’est arrêtée à cause d’une erreur, pas de la limite.";
 "Задача остановилась: закончился лимит." = "La tâche s’est arrêtée : la limite est épuisée.";
@@ -599,6 +610,7 @@
 "Запрещённый адрес VPN — %@ на паузе" = "Adresse VPN bloquée — %@ en pause";
 "Запрос в чате уже закрыт или выглядит иначе." = "La demande dans le chat est déjà fermée ou a changé d’aspect.";
 "Запуск" = "Lancement";
+"Запуск и значок в строке меню" = "Démarrage et icône de la barre des menus";
 "Запускается" = "Démarrage";
 "Запустите claude в Терминале и проверьте вход; затем повторите проверку." = "Lancez claude dans le Terminal et vérifiez la connexion, puis vérifiez de nouveau.";
 "Запустить" = "Lancer";
@@ -620,7 +632,7 @@
 "Защита от работы без VPN" = "Protection contre le travail sans VPN";
 "Защита снова включена." = "La protection est de nouveau active.";
 "Защита уже включена." = "La protection est déjà activée.";
-"Звук карточки" = "Son de la carte";
+"Звук карточек" = "Son des cartes";
 "Звёзды на месте, лимит тоже. Можно и отдохнуть." = "Les étoiles sont là, la limite aussi. Reposez-vous.";
 "Здесь за минуту — что где находится. Ничего настраивать не нужно: всё уже работает." = "Voici en une minute où se trouve quoi. Rien à configurer : tout fonctionne déjà.";
 "Здесь появится каждый день работы %@." = "Chaque jour de travail avec %@ apparaîtra ici.";
@@ -665,11 +677,12 @@
 "Карточки с запросами агентов в тишину тоже не показываются: запрос подождёт и будет в ленте." = "Les cartes de demande des agents ne s’affichent pas non plus pendant les heures calmes : la demande attend et reste dans le fil.";
 "Карточки с кнопками, лимиты, задачи и живая плашка на экране блокировки. Нажатое на телефоне выполняет этот Mac." = "Des cartes avec boutons, les limites, les tâches et une activité en direct sur l’écran verrouillé. Ce que vous touchez sur le téléphone, ce Mac l’exécute.";
 "Карточки — когда нужно ваше участие" = "Cartes : quand on a besoin de vous";
-"Карточки, баннеры и звуки" = "Cartes, bannières et sons";
+"Карточки, звуки и тишина" = "Cartes, sons et silence";
 "Карточки, названия чатов и ответы шифруются на Mac и открываются только на вашем iPhone. Сервер Cooldown передаёт их, не читая; для плашки на экране блокировки он видит только общие строки вроде «Claude работает» и время сброса." = "Les cartes, noms de discussions et réponses sont chiffrés sur le Mac et ne s’ouvrent que sur votre iPhone. Le serveur Cooldown les transmet sans les lire ; pour l’activité en direct, il ne voit que des lignes générales comme « Claude travaille » et les heures de réinitialisation.";
 "Кнопки на экране блокировки" = "Boutons sur l’écran verrouillé";
 "Кнопки срабатывают прямо на экране блокировки" = "Les boutons agissent directement sur l’écran verrouillé";
 "Когда VPN вернётся, всё продолжится само с того же места." = "Au retour du VPN, tout reprend tout seul au même endroit.";
+"Когда агент ждёт вас" = "Quand un agent vous attend";
 "Когда лимит восстановится, Cooldown сам продолжит чаты из списка ниже. Если не получится — например, нет разрешения или в поле ввода уже есть текст — придёт карточка «Продолжить»." = "Quand la limite reviendra, Cooldown reprendra tout seul les chats de la liste ci-dessous. S’il n’y arrive pas — par exemple sans autorisation ou si le champ de saisie contient déjà du texte —, une carte « Continuer » arrivera.";
 "Когда лимит восстановится, для каждого чата из списка ниже придёт карточка «Продолжить»: чат продолжится, когда вы её нажмёте." = "Quand la limite reviendra, une carte « Continuer » arrivera pour chaque chat de la liste ci-dessous : le chat reprend quand vous appuyez dessus.";
 "Когда лимит заканчивается, Cooldown запоминает, на чём остановился агент, и ждёт сброса." = "Quand une limite est épuisée, Cooldown retient où l’agent s’est arrêté et attend la réinitialisation.";
@@ -730,6 +743,7 @@
 "Лимиты Codex" = "Limites de Codex";
 "Лимиты Cooldown берёт у самого Codex, даже когда тот закрыт. Это бесплатно и не тратит лимит." = "Cooldown obtient les limites auprès de Codex lui-même, même quand il est fermé. C’est gratuit et cela ne consomme pas de limite.";
 "Лимиты Cooldown узнаёт у этого помощника прямо на Mac — бесплатно, лимит не тратится. Помощник (команда agy) ставится вместе с приложением Antigravity при первом запуске." = "Cooldown obtient les limites auprès de cet assistant, directement sur le Mac — gratuitement, sans consommer de limite. L’assistant (la commande agy) s’installe avec l’app Antigravity à son premier lancement.";
+"Лимиты видны" = "Limites visibles";
 "Лимиты и защита VPN" = "Limites et protection VPN";
 "Лимиты на 5 часов и неделю, общие для всей подписки" = "Limites de 5 heures et hebdomadaires, communes à tout l’abonnement";
 "Лимиты на экране блокировки" = "Limites sur l’écran verrouillé";
@@ -760,6 +774,7 @@
 "Нажмите «Продолжить», когда будете за Mac." = "Appuyez sur « Continuer » lorsque vous êtes de retour au Mac.";
 "Нажмите на значок — откроется окно с точными процентами, временем сброса и прогнозом. Правый клик — быстрое меню, ⌃⌥C — окно с клавиатуры." = "Cliquez sur l’icône pour ouvrir une fenêtre avec les pourcentages exacts, l’heure de réinitialisation et une prévision. Clic droit : menu rapide ; ⌃⌥C ouvre la fenêtre au clavier.";
 "Нажмите на проект, чтобы увидеть его задачи." = "Cliquez sur un projet pour voir ses tâches.";
+"Нажмите на строку: там видно, что работает, и есть настройки." = "Cliquez sur une ligne pour voir ce qui fonctionne et changer ses réglages.";
 "Нажмите, чтобы отменить" = "Cliquez pour annuler";
 "Назад" = "Retour";
 "Найти диалог по названию или проекту" = "Trouver une conversation par nom ou projet";
@@ -793,7 +808,9 @@
 "Не отправлено в «%@»" = "Non envoyé à « %@ »";
 "Не отправлено: %@ Откройте чат и ответьте там." = "Non envoyé : %@ Ouvrez le chat et répondez-y.";
 "Не перезапускаю: %@." = "Pas de redémarrage : %@.";
+"Не подключено" = "Non connecté";
 "Не подключены" = "Non connectés";
+"Не подключён" = "Non connecté";
 "Не получается? Подробная инструкция" = "Ça ne marche pas ? Instructions détaillées";
 "Не получилось" = "Échec";
 "Не получилось открыть чат «%@». Сообщение не отправлено — откройте его и нажмите ещё раз." = "Impossible d’ouvrir le chat « %@ ». Le message n’a pas été envoyé — ouvrez-le et appuyez de nouveau.";
@@ -852,6 +869,7 @@
 "Нет «Универсального доступа»" = "Pas d’autorisation « Accessibilité »";
 "Нет данных" = "Aucune donnée";
 "Нет доступа к камере. Разрешите его в Настройках или отсканируйте код камерой iPhone." = "Pas d’accès à la caméra. Autorisez-le dans Réglages ou scannez le code avec l’appareil photo de l’iPhone.";
+"Нет лимитов" = "Pas de limites";
 "Нет прав на запись в папку, где лежит Cooldown. Обновите его вручную с GitHub или попросите администратора." = "Pas de droit d’écriture dans le dossier de Cooldown. Mettez-le à jour à la main depuis GitHub ou demandez à un administrateur.";
 "Нет связи" = "Pas de connexion";
 "Нет связи с GitHub." = "Pas de connexion à GitHub.";
@@ -1010,6 +1028,7 @@
 "Папка не указана" = "Sans dossier";
 "Папка проекта" = "Dossier du projet";
 "Папка сокета Codex доступна другим пользователям или не принадлежит вам." = "Le dossier du socket Codex est accessible à d’autres utilisateurs ou ne vous appartient pas.";
+"Пауза до %@" = "En pause jusqu’à %@";
 "Пауза — тоже часть работы." = "La pause fait aussi partie du travail.";
 "Пауза: %@ сейчас видит вас без VPN, или это не удалось проверить. Cooldown не обращается к нему, пока всё не наладится." = "En pause : %@ vous voit en ce moment sans VPN, ou cela n’a pas pu être vérifié. Cooldown ne le contacte pas tant que tout n’est pas rentré dans l’ordre.";
 "Перед отправкой вашего сообщения агент спрашивает Cooldown, работает ли VPN (обычно меньше секунды). Если VPN отвалился посреди ответа, агент остановится перед следующим шагом. Проверка работает, даже когда Cooldown закрыт. В самих агентах она называется хуком (hook)." = "Avant d’envoyer votre message, l’agent demande à Cooldown si le VPN fonctionne (en général moins d’une seconde). Si le VPN tombe en pleine réponse, l’agent s’arrête avant l’étape suivante. La vérification fonctionne même quand Cooldown est fermé. Dans les agents, elle s’appelle un hook.";
@@ -1035,14 +1054,14 @@
 "Подключаюсь…" = "Connexion…";
 "Подключаю…" = "Connexion…";
 "Подключение есть" = "Connecté";
+"Подключения" = "Connexions";
+"Подключено" = "Connecté";
 "Подключено к серверу Cooldown" = "Connecté au serveur Cooldown";
 "Подключено. Ваши настройки Claude Code сохранены копией." = "Connecté. Une copie de vos réglages de Claude Code a été enregistrée.";
 "Подключено. Лимиты появятся в Cooldown автоматически." = "Connecté. Les limites apparaîtront automatiquement dans Cooldown.";
 "Подключено. Лимиты появятся после следующего ответа Claude Code." = "Connecté. Les limites apparaîtront après la prochaine réponse de Claude Code.";
 "Подключено. Перезапустите Claude, чтобы связь заработала." = "Connecté. Redémarrez Claude pour que la liaison fonctionne.";
 "Подключено: %@" = "Connecté : %@";
-"Подключено: Claude сам сообщает Cooldown, что ответ готов, и может узнать ваши лимиты." = "Connecté : Claude signale lui-même à Cooldown qu’une réponse est prête et peut consulter vos limites.";
-"Подключено: после каждого ответа Claude Code сам передаёт Cooldown остаток лимита." = "Connecté : après chaque réponse, Claude Code transmet à Cooldown ce qui reste de la limite.";
 "Подключены" = "Connectés";
 "Подключите Claude" = "Connectez Claude";
 "Подключите в «Настройки → Claude»: Cooldown увидит работу Claude Code и принесёт его запросы в карточки." = "Connectez-les dans Réglages → Claude : Cooldown verra alors le travail de Claude Code et affichera ses demandes dans des cartes.";
@@ -1053,7 +1072,9 @@
 "Подключить сессию Claude Code" = "Connecter une session Claude Code";
 "Подключиться" = "Connecter";
 "Подключиться к Mac?" = "Se connecter au Mac ?";
+"Подключён" = "Connecté";
 "Подписки нет? Тогда лимитов у Claude нет вовсе — это не ошибка. Остальное в Cooldown работает как обычно." = "Pas d’abonnement ? Alors Claude n’a aucune limite — ce n’est pas une erreur. Le reste de Cooldown fonctionne normalement.";
+"Подробнее" = "En savoir plus";
 "Подробности — из сессий Codex и Claude Code за 45 дней; итоги по дням для «Года работы» хранятся дольше. Всё только на этом Mac." = "Les détails viennent des sessions Codex et Claude Code des 45 derniers jours ; les totaux quotidiens de « Année de travail » sont conservés plus longtemps. Tout reste sur ce Mac.";
 "Подтвердите действие" = "Confirmer l’action";
 "Подтвердить" = "Confirmer";
@@ -1140,6 +1161,7 @@
 "Проверить сейчас" = "Vérifier maintenant";
 "Проверить снова" = "Vérifier de nouveau";
 "Проверить, что всё работает" = "Vérifier que tout fonctionne";
+"Проверка" = "Vérification";
 "Проверка анонимная, без вашего аккаунта, и своего сервера у Cooldown нет. Пока VPN не работает, Cooldown и сам не обращается к этим сервисам." = "La vérification est anonyme, sans votre compte, et Cooldown n’a pas de serveur à lui. Tant que le VPN ne fonctionne pas, Cooldown lui-même ne contacte pas ces services non plus.";
 "Проверка всех связей" = "Vérification de toutes les liaisons";
 "Проверка перед каждым сообщением" = "Vérification avant chaque message";
@@ -1158,6 +1180,7 @@
 "Прогноз на 5 часов" = "Prévision sur 5 heures";
 "Программа claude" = "Programme claude";
 "Программа codex" = "Programme codex";
+"Программа установлена" = "Programme installé";
 "Программа, сигналы и автопродолжение" = "Programme, signaux et reprise automatique";
 "Продлеваю: Claude продержит разговор наготове ещё час." = "Prolongation : Claude garde la conversation prête une heure de plus.";
 "Продление не сработало" = "La prolongation n’a pas fonctionné";
@@ -1208,6 +1231,7 @@
 "Работа не остановлена: страна разрешена. Запомните адрес, если это ваш VPN." = "Le travail n’est pas arrêté : le pays est autorisé. Mémorisez l’adresse si c’est votre VPN.";
 "Работа прервалась с ошибкой — откройте сессию и посмотрите." = "Le travail s’est interrompu sur une erreur — ouvrez la session pour voir.";
 "Работает" = "Fonctionne";
+"Работает · %@" = "Fonctionne · %@";
 "Работает: проверка прошла %@ назад" = "Fonctionne : vérifié il y a %@";
 "Работал %@ мин." = "A travaillé %@ min.";
 "Работают · последнее событие %@" = "Actifs · dernier évènement %@";
@@ -1244,6 +1268,7 @@
 "Свежие лимиты во время работы Claude Code" = "Limites à jour pendant que Claude Code travaille";
 "Свернуть" = "Afficher moins";
 "Сводки" = "Bilans";
+"Свой набор" = "Personnalisé";
 "Свой ответ в чате" = "Ma réponse dans le chat";
 "Свой ответ там" = "Ma réponse là-bas";
 "Связь" = "Connexion";
@@ -1279,10 +1304,7 @@
 "Сетевой фильтр (пока только наблюдает)" = "Filtre réseau (observe seulement, pour l’instant)";
 "Сетевой фильтр Cooldown не отвечает" = "Le filtre réseau de Cooldown ne répond pas";
 "Сигналы от Claude Code" = "Signaux de Claude Code";
-"Сигналы от Claude Code: работает, закончил, спрашивает разрешение" = "Signaux de Claude Code : travaille, a terminé, demande une autorisation";
 "Сигналы от Codex" = "Signaux de Codex";
-"Сигналы от Codex: начал, закончил, спрашивает разрешение" = "Signaux de Codex : a commencé, a terminé, demande une autorisation";
-"Сигналы показывают, что Claude Code работает, и приносят его запросы разрешений карточками, пока вы в другом приложении. В самом Терминале он спрашивает как обычно. Cooldown добавляет в настройки Claude Code только свои записи (хуки), остальное не трогает." = "Les signaux indiquent que Claude Code travaille et apportent ses demandes d’autorisation sous forme de cartes pendant que vous êtes dans une autre app. Dans Terminal, il demande comme d’habitude. Dans les réglages de Claude Code, Cooldown n’ajoute que ses propres entrées (hooks) et ne touche pas au reste.";
 "Сканировать QR-код" = "Scanner le QR code";
 "Скачивать и ставить" = "Télécharger et installer";
 "Скачиваю и устанавливаю, это займёт пару минут…" = "Téléchargement et installation, quelques minutes…";
@@ -1298,6 +1320,8 @@
 "Скоро пауза. Заварите чай заранее." = "Une pause arrive. Mettez l’eau à chauffer.";
 "Скоро перерыв — хотите вы того или нет." = "Une pause arrive, que vous le vouliez ou non.";
 "Скорость впечатляет. Запас — чуть меньше." = "Vitesse impressionnante. La réserve, un peu moins.";
+"Скрыт" = "Masqué";
+"Скрыть дополнительные параметры" = "Masquer les options supplémentaires";
 "Следить за ответами в чатах" = "Suivre les réponses dans les chats";
 "Слишком большое сообщение." = "Le message est trop volumineux.";
 "Слишком длинный путь к сокету Codex." = "Le chemin du socket Codex est trop long.";
@@ -1382,6 +1406,7 @@
 "Уже ночь. Лимит подождёт, а сон — нет." = "Il fait déjà nuit. La limite peut attendre, pas le sommeil.";
 "Узнавать лимиты через Claude Code" = "Connaître les limites via Claude Code";
 "Универсальный доступ" = "Accessibilité";
+"Универсальный доступ — для чатов Claude" = "Accessibilité, pour les discussions Claude";
 "Упирались в лимит" = "Limite atteinte";
 "Упирались в лимит: " = "Limite atteinte : ";
 "Упрётся в лимит — Cooldown продолжит его сам после сброса." = "S’il atteint la limite, Cooldown le reprendra tout seul après la réinitialisation.";
@@ -1390,6 +1415,7 @@
 "Устанавливаю %@…" = "Installation de %@…";
 "Устанавливаю…" = "Installation…";
 "Установите Claude Code или откройте вкладку Code в Claude Desktop один раз." = "Installez Claude Code ou ouvrez une fois l’onglet « Code » dans Claude Desktop.";
+"Установить" = "Installer";
 "Установить %@" = "Installer %@";
 "Установлена последняя %@" = "La dernière version %@ est installée";
 "Установлена последняя версия %@." = "La dernière version %@ est installée.";
@@ -1428,7 +1454,6 @@
 "Что нового — на странице релиза." = "Les nouveautés sont sur la page de la version.";
 "Что приходит на iPhone" = "Ce qui arrive sur l’iPhone";
 "Что сделать" = "Que faire";
-"Что уже работает, запуск и частота проверок" = "Ce qui fonctionne déjà, lancement et fréquence des vérifications";
 "Чтобы Cooldown продолжил его сам, нажмите «Продолжить после сброса»." = "Pour que Cooldown la reprenne tout seul, cliquez sur « Continuer après la réinitialisation ».";
 "Чтобы видеть чаты Claude, нужен «Универсальный доступ» для Cooldown («Настройки → Основные → Готовность»)." = "Pour voir les chats Claude, Cooldown a besoin de l’autorisation « Accessibilité » (Réglages → Général → Préparation).";
 "Чтобы недельного лимита хватило до сброса %@, в день можно около %@. Завтра стоит полегче." = "Pour que la limite hebdomadaire %@ tienne jusqu’à la réinitialisation, environ %@ par jour suffisent. Levez un peu le pied demain.";
@@ -1453,6 +1478,7 @@
 "Этот диалог уже ведёт другая копия Cooldown." = "Une autre copie de Cooldown s’occupe déjà de cette conversation.";
 "Этот запрос уже закрыт или изменился." = "Cette demande est déjà fermée ou a changé.";
 "Я не пользуюсь %@" = "Je n’utilise pas %@";
+"агенты подключения статус работает" = "agents connexions statut fonctionne";
 "адрес %@ запрещён" = "adresse %@ bloquée";
 "без названия" = "sans titre";
 "без описания" = "sans description";
@@ -1476,6 +1502,7 @@
 "готово" = "terminée";
 "демо" = "Démo";
 "день|дня|дней" = "jour|jours";
+"дополнительно экспорт данные" = "avancé export données";
 "доступ в сеть" = "accès réseau";
 "есть вопрос или запрос без ответа" = "une question ou demande attend une réponse";
 "ждать сброса: «%@»" = "attendre la réinitialisation : « %@ »";

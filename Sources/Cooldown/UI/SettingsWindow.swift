@@ -18,7 +18,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
     func show(_ pane: SettingsPane? = nil) {
-        if let pane { navigation.pane = pane }
+        if let pane { navigation.open(pane) }
         if window == nil { window = make() }
         StatusController.shared?.close()
         NSApp.setActivationPolicy(.regular)
@@ -31,7 +31,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     /// A window for a picture: not remembered, not shown, on the given pane, its controls drawn
     /// as in a window in front (one off screen is never the key window).
     func makeForPicture(_ pane: SettingsPane, height: CGFloat) -> NSWindow {
-        navigation.pane = pane
+        navigation.open(pane)
         let window = make(picture: true)
         window.setFrameAutosaveName("")
         window.setContentSize(NSSize(width: 780, height: height))
@@ -71,17 +71,57 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
 @MainActor
 final class SettingsNavigation: ObservableObject {
+    /// The page on screen: a sidebar section, or one connection's own page.
     @Published var pane: SettingsPane = .general
+
+    /// A pane merged into a bigger page opens that page.
+    func open(_ target: SettingsPane) { pane = target.page }
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, menubar, notifications, iphone, quiet, vpn, codex, claude, antigravity, data, diagnostics, updates, about
+    /// The sidebar: five sections.
+    case general, connections, notifications, advanced, about
+    /// Connections, each with its own page.
+    case claude, codex, antigravity, vpn, iphone
+    /// Parts of a bigger page (kept for links from cards and the menu).
+    case menubar, quiet, updates, data, diagnostics
 
     var id: String { rawValue }
+
+    static let sidebar: [SettingsPane] = [.general, .connections, .notifications, .advanced, .about]
+    static let connectionPages: [SettingsPane] = [.claude, .codex, .antigravity, .vpn, .iphone]
+
+    /// Where this pane lives now: merged parts open their page, connection pages stay themselves.
+    var page: SettingsPane {
+        switch self {
+        case .menubar: return .general
+        case .quiet: return .notifications
+        case .updates: return .about
+        case .data, .diagnostics: return .advanced
+        default: return self
+        }
+    }
+
+    /// The sidebar section that is lit while this page is open.
+    var section: SettingsPane { Self.connectionPages.contains(self) ? .connections : page }
+
+    /// The panes shown together on this page (for search).
+    var members: [SettingsPane] {
+        switch self {
+        case .general: return [.general, .menubar]
+        case .connections: return [.connections] + Self.connectionPages
+        case .notifications: return [.notifications, .quiet]
+        case .advanced: return [.advanced, .diagnostics, .data]
+        case .about: return [.about, .updates]
+        default: return [self]
+        }
+    }
 
     var title: String {
         switch self {
         case .general: return L("Основные")
+        case .connections: return L("Подключения")
+        case .advanced: return L("Дополнительно")
         case .menubar: return L("Строка меню")
         case .notifications: return L("Уведомления")
         case .iphone: return "iPhone"
@@ -99,9 +139,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .general: return L("Что уже работает, запуск и частота проверок")
+        case .general: return L("Запуск и значок в строке меню")
+        case .connections: return L("Агенты, защита VPN и iPhone")
+        case .advanced: return L("Диагностика, данные и отчёт")
         case .menubar: return L("Как выглядит значок и что он показывает")
-        case .notifications: return L("Карточки, баннеры и звуки")
+        case .notifications: return L("Карточки, звуки и тишина")
         case .iphone: return L("Пульт Cooldown в кармане")
         case .quiet: return L("Фокусировка и тихие часы")
         case .vpn: return L("Агенты не выходят в сеть мимо VPN")
@@ -111,13 +153,15 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .updates: return L("Новые версии с GitHub")
         case .data: return L("История, таблица и демо")
         case .diagnostics: return L("Проверить, что всё работает")
-        case .about: return L("Версия, лицензия и благодарности")
+        case .about: return L("Версия и обновления")
         }
     }
 
     var symbol: String {
         switch self {
         case .general: return "gearshape.fill"
+        case .connections: return "point.3.connected.trianglepath.dotted"
+        case .advanced: return "slider.horizontal.3"
         case .menubar: return "menubar.rectangle"
         case .notifications: return "bell.badge.fill"
         case .iphone: return "iphone"
@@ -136,6 +180,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .general: return Color(white: 0.55)
+        case .connections: return Color(red: 0.2, green: 0.55, blue: 0.95)
+        case .advanced: return Color(white: 0.4)
         case .menubar: return Color(red: 0.22, green: 0.5, blue: 0.98)
         case .notifications: return Color(red: 0.98, green: 0.27, blue: 0.3)
         case .iphone: return Color(red: 0.15, green: 0.15, blue: 0.17)
@@ -155,6 +201,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var keywords: String {
         switch self {
         case .general: return L("готовность разрешения автозапуск вход горячая клавиша частота проверка лимитов")
+        case .connections: return L("агенты подключения статус работает")
+        case .advanced: return L("дополнительно экспорт данные")
         case .menubar: return L("значок проценты линии свечение активность")
         case .notifications: return L("карточки баннеры звуки лимит сброс задачи запросы разрешения итоги проекты")
         case .iphone: return L("телефон пульт qr код подключить live activity уведомления кнопки")
@@ -179,13 +227,15 @@ private struct SettingsRoot: View {
 
     private var panes: [SettingsPane] {
         let term = search.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !term.isEmpty else { return SettingsPane.allCases }
-        return SettingsPane.allCases.filter { "\($0.title) \($0.subtitle) \($0.keywords)".lowercased().contains(term) }
+        guard !term.isEmpty else { return SettingsPane.sidebar }
+        return SettingsPane.sidebar.filter { section in
+            section.members.contains { "\($0.title) \($0.subtitle) \($0.keywords)".lowercased().contains(term) }
+        }
     }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { navigation.pane }, set: { if let pane = $0 { navigation.pane = pane } })) {
+            List(selection: Binding(get: { navigation.pane.section }, set: { if let pane = $0, pane != navigation.pane.section { navigation.pane = pane } })) {
                 ForEach(panes) { pane in
                     Label {
                         Text(pane.title)
@@ -207,7 +257,7 @@ private struct SettingsRoot: View {
     }
 }
 
-private struct PaneIcon: View {
+struct PaneIcon: View {
     let pane: SettingsPane
     let size: CGFloat
 
@@ -226,40 +276,50 @@ private struct PaneIcon: View {
 
 private struct PaneView: View {
     let pane: SettingsPane
+    @EnvironmentObject private var model: AppModel
 
     var body: some View {
         Form {
-            if pane != .about {
-            Section {
-                HStack(spacing: 14) {
-                    PaneIcon(pane: pane, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(pane.title).font(.system(size: 20, weight: .bold))
-                        Text(pane.subtitle).font(.callout).foregroundStyle(.secondary)
+            if SettingsPane.connectionPages.contains(pane) {
+                Section {
+                    Button { SettingsWindow.shared.navigation.pane = .connections } label: {
+                        Label(L("Подключения"), systemImage: "chevron.left").font(.callout)
                     }
-                    Spacer()
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    header(status: ConnectionStatus.of(pane, model: model))
                 }
-                .padding(.vertical, 4)
+            } else if pane != .about {
+                Section { header(status: nil) }
             }
-            }
-            switch pane {
-            case .general: GeneralPane()
-            case .menubar: MenuBarPane()
-            case .notifications: NotificationsPane()
+            switch pane.page {
+            case .general: GeneralPane(); MenuBarPane()
+            case .connections: ConnectionsPane()
+            case .notifications: NotificationsPane(); QuietPane()
+            case .advanced: DiagnosticsPane(); DataPane()
+            case .about: AboutPane(); UpdatesPane()
             case .iphone: PhonePane()
-            case .quiet: QuietPane()
             case .vpn: GuardPane()
-            case .codex: CodexPane()
-            case .claude: ClaudePane()
+            case .codex: AgentChecks(provider: .codex); CodexPane()
+            case .claude: AgentChecks(provider: .claude); ClaudePane()
             case .antigravity: AntigravityPane()
-            case .updates: UpdatesPane()
-            case .data: DataPane()
-            case .diagnostics: DiagnosticsPane()
-            case .about: AboutPane()
+            default: EmptyView()
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+    }
+
+    private func header(status: ConnectionStatus?) -> some View {
+        HStack(spacing: 14) {
+            PaneIcon(pane: pane, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(pane.title).font(.system(size: 20, weight: .bold))
+                Text(pane.subtitle).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let status { StatusPill(status: status) }
+        }
+        .padding(.vertical, 4)
     }
 }
 
@@ -271,21 +331,33 @@ struct OptionToggle: View {
     @Environment(\.pictureMode) private var picture
 
     var body: some View {
-        if picture {
-            // A drawn switch does not get the form's title-and-subtitle layout: laid out as it.
-            Toggle(isOn: $isOn) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                    if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-            .settingsSwitch()
-        } else {
-            Toggle(isOn: $isOn) {
+        // The explanation waits behind ⓘ (and the tooltip): a row is its name and its switch.
+        Toggle(isOn: $isOn) {
+            HStack(spacing: 5) {
                 Text(title)
-                if let detail { Text(detail) }
+                if let detail { InfoButton(text: detail) }
             }
-            .settingsSwitch()
+        }
+        .settingsSwitch()
+        .help(detail ?? "")
+    }
+}
+
+/// ⓘ: the longer explanation of a setting, in a popover.
+struct InfoButton: View {
+    let text: String
+    @State private var shown = false
+
+    var body: some View {
+        Button { shown.toggle() } label: {
+            Image(systemName: "info.circle").foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(text)
+        .accessibilityLabel(L("Подробнее"))
+        .popover(isPresented: $shown, arrowEdge: .bottom) {
+            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                .frame(width: 300, alignment: .leading).padding(14)
         }
     }
 }
@@ -421,11 +493,13 @@ private final class ReadinessState: ObservableObject {
     func start() {
         task?.cancel()
         task = Task { [weak self] in
+            // Notification settings exist only for an app bundle (a bare build for pictures has none).
+            let bundled = Bundle.main.bundleURL.pathExtension == "app"
             while !Task.isCancelled {
-                let settings = await UNUserNotificationCenter.current().notificationSettings()
+                let settings = bundled ? await UNUserNotificationCenter.current().notificationSettings() : nil
                 // The pane went away without onDisappear (its window was released): stop looking.
                 guard let self else { return }
-                self.notifications = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+                if let settings { self.notifications = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional }
                 self.accessibility = ClaudeSender.hasPermission
                 try? await Task.sleep(for: .seconds(2))
             }
@@ -481,7 +555,7 @@ private struct MenuBarPane: View {
                 Spacer()
             }
             .padding(.vertical, 10)
-        } footer: {
+        } header: { Text(L("Строка меню")) } footer: {
             Footnote(text: limitsShowUsed ? L("Так значок выглядит сейчас. Длина линии — сколько использовано в выбранном окне.")
                                           : L("Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне."))
         }
@@ -541,6 +615,25 @@ private struct NotificationsPane: View {
     @AppStorage(SettingsKey.soundAttention) private var soundAttention = false
     @AppStorage(SettingsKey.soundReset) private var soundReset = false
 
+    /// 0 none, 1 attention, 2 attention + reset, 3 all; -1 another mix.
+    private var sound: Int {
+        switch (soundFinished, soundAttention, soundReset) {
+        case (false, false, false): return 0
+        case (false, true, false): return 1
+        case (false, true, true): return 2
+        case (true, true, true): return 3
+        default: return -1
+        }
+    }
+
+    private func setSound(_ choice: Int) {
+        guard choice >= 0 else { return }
+        soundAttention = choice >= 1
+        soundReset = choice >= 2
+        soundFinished = choice >= 3
+        if choice > 0 { CardSound.play(for: .attention) }
+    }
+
     var body: some View {
         Section {
             OptionToggle(title: L("Карточки под значком"), detail: L("Стеклянные карточки с кнопками. Выключено — обычные баннеры macOS."), isOn: $toasts)
@@ -573,13 +666,17 @@ private struct NotificationsPane: View {
             OptionToggle(title: L("Один проект тратит много недельного лимита"), detail: L("Только для Codex."), isOn: $notifyProjects)
         }
         Section {
-            OptionToggle(title: L("Задача закончена"), isOn: $soundFinished)
-                .onChange(of: soundFinished) { _, on in if on { CardSound.play(for: .finished) } }
-            OptionToggle(title: L("Агент ждёт вас"), isOn: $soundAttention)
-                .onChange(of: soundAttention) { _, on in if on { CardSound.play(for: .attention) } }
-            OptionToggle(title: L("Лимит восстановился"), isOn: $soundReset)
-                .onChange(of: soundReset) { _, on in if on { CardSound.play(for: .reset) } }
-        } header: { Text(L("Звук карточки")) } footer: { Footnote(text: L("Включённый звук сразу проигрывается, чтобы его можно было услышать.")) }
+            // Three switches as one choice; a mix set before stays as it is ("Свой набор").
+            Picker(selection: Binding(get: { sound }, set: { setSound($0) })) {
+                Text(L("Без звука")).tag(0)
+                Text(L("Когда агент ждёт вас")).tag(1)
+                Text(L("Ждёт вас и лимит восстановился")).tag(2)
+                Text(L("Все карточки")).tag(3)
+                if sound == -1 { Text(L("Свой набор")).tag(-1) }
+            } label: {
+                HStack(spacing: 5) { Text(L("Звук карточек")); InfoButton(text: L("Выбранный звук сразу проигрывается, чтобы его можно было услышать.")) }
+            }
+        }
     }
 }
 
@@ -597,7 +694,7 @@ private struct QuietPane: View {
             OptionToggle(title: L("Молчать при фокусировке"),
                          detail: L("Пока включён «Не беспокоить», «Сон» или другой режим, всё копится в ленте, а потом приходит короткая сводка."),
                          isOn: $quietWithFocus)
-        }
+        } header: { Text(L("Тишина")) }
         Section {
             OptionToggle(title: L("Тихие часы"), detail: L("Ночью без карточек и баннеров; утром — сводка."), isOn: $quietHours)
             if quietHours {
@@ -652,9 +749,7 @@ private struct CodexPane: View {
         }
         Section {
             HookRow(agent: .codex)
-        } header: { Text(L("Связь с Codex")) } footer: {
-            Footnote(text: L("Codex сам сообщает Cooldown, что начал, закончил или спрашивает разрешение, — и Cooldown узнаёт об этом сразу. Cooldown добавляет в настройки Codex только свои записи (хуки), остальное не трогает."))
-        }
+        } header: { Text(L("Связь с Codex")) }
         Section {
             OptionToggle(title: L("Перезапускать Codex, если он перестал отвечать"),
                          detail: L("Иногда Codex теряет связь с Cooldown: вопросы и автопродолжение перестают работать. Cooldown перезапустит его сам — только когда в нём ничего не идёт, как ⌘Q, — и скажет об этом. С iPhone перезапуск можно запустить кнопкой на карточке (с Face ID)."),
@@ -742,9 +837,11 @@ private struct ClaudePane: View {
                 .onChange(of: claudeUsageCLI) { _, _ in Task { await model.refreshLimits() } }
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Свежие лимиты во время работы Claude Code"))
-                    Footnote(text: statusLine ? L("Подключено: после каждого ответа Claude Code сам передаёт Cooldown остаток лимита.")
-                                              : L("После каждого ответа Claude Code сам передаст Cooldown остаток лимита. Внизу Claude Code появится строка с ним; если там уже была своя строка, она останется."))
+                    HStack(spacing: 5) {
+                        Text(L("Свежие лимиты во время работы Claude Code"))
+                        InfoButton(text: L("После каждого ответа Claude Code сам передаст Cooldown остаток лимита. Внизу Claude Code появится строка с ним; если там уже была своя строка, она останется."))
+                    }
+                    Footnote(text: statusLine ? L("Подключено") : L("Не подключено"))
                 }
                 Spacer()
                 Button(statusLine ? L("Отключить") : L("Подключить")) { toggleStatusLine() }
@@ -757,9 +854,11 @@ private struct ClaudePane: View {
                          isOn: $watchClaudeWindow)
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Прямая связь с приложением Claude"))
-                    Footnote(text: mcp ? L("Подключено: Claude сам сообщает Cooldown, что ответ готов, и может узнать ваши лимиты.")
-                                         : L("Claude сам сообщает Cooldown, что ответ готов. После подключения перезапустите Claude."))
+                    HStack(spacing: 5) {
+                        Text(L("Прямая связь с приложением Claude"))
+                        InfoButton(text: L("Claude сам сообщает Cooldown, что ответ готов, и может узнать ваши лимиты. После подключения перезапустите Claude."))
+                    }
+                    Footnote(text: mcp ? L("Подключено") : L("Не подключено"))
                 }
                 Spacer()
                 Button(mcp ? L("Отключить") : L("Подключить")) { toggleMCP() }
@@ -774,9 +873,7 @@ private struct ClaudePane: View {
             PathRow(label: L("Программа claude"), path: ClaudePaths.binary(override: claudePath)?.path, choose: {
                 if let path = chooseFile() { claudePath = path }
             })
-        } header: { Text("Claude Code") } footer: {
-            Footnote(text: L("Сигналы показывают, что Claude Code работает, и приносят его запросы разрешений карточками, пока вы в другом приложении. В самом Терминале он спрашивает как обычно. Cooldown добавляет в настройки Claude Code только свои записи (хуки), остальное не трогает."))
-        }
+        } header: { Text("Claude Code") }
     }
 
     private func toggleStatusLine() {
@@ -977,8 +1074,12 @@ private struct HookRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(agent == .claude ? L("Сигналы от Claude Code: работает, закончил, спрашивает разрешение")
-                                          : L("Сигналы от Codex: начал, закончил, спрашивает разрешение"))
+                    HStack(spacing: 5) {
+                        Text(agent == .claude ? L("Сигналы от Claude Code") : L("Сигналы от Codex"))
+                        InfoButton(text: agent == .claude
+                                   ? L("Claude Code сам сообщает Cooldown, что работает, закончил или спрашивает разрешение. Так его вопросы приходят карточками, пока вы в другом приложении; в самом Терминале он спрашивает как обычно. Cooldown добавляет в настройки Claude Code только свои записи (хуки), остальное не трогает.")
+                                   : L("Codex сам сообщает Cooldown, что начал, закончил или спрашивает разрешение, — и Cooldown узнаёт об этом сразу. Cooldown добавляет в настройки Codex только свои записи (хуки), остальное не трогает."))
+                    }
                     HStack(spacing: 5) {
                         Circle().fill(dot).frame(width: 7, height: 7)
                         Text(caption).font(.caption).foregroundStyle(.secondary)

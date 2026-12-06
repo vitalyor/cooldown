@@ -11,6 +11,8 @@ struct GuardPane: View {
     @AppStorage(SettingsKey.guardTimeZoneCard) private var timeZoneCard = true
     @AppStorage(SettingsKey.guardForbidden) private var forbidden = Settings.guardForbiddenDefault
     @State private var problem: String?
+    /// The rarely needed options, folded away.
+    @State private var more = false
     @State private var claudeVersion: String?
     @State private var now = Date()
     private let tick = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
@@ -22,6 +24,7 @@ struct GuardPane: View {
                          isOn: Binding(get: { enabled }, set: { problem = RouteGuard.setEnabled($0) }))
             if let problem { Note(symbol: "exclamationmark.triangle.fill", text: problem, color: Theme.amber).font(.caption) }
         }
+        if !enabled || more {
         Section {
             GuardDiagram()
             VStack(alignment: .leading, spacing: 8) {
@@ -32,6 +35,7 @@ struct GuardPane: View {
             }
             .font(.callout)
         } header: { Text(L("Как это работает")) }
+        }
         if enabled {
             Section {
                 ForEach(GuardService.allCases.filter { ProviderID.shown.contains($0.provider) }, id: \.self) { service in
@@ -73,7 +77,7 @@ struct GuardPane: View {
                              detail: L("Claude, ChatGPT (Codex) и Antigravity замирают, пока VPN не работает: ничего не закрывается и не теряется, ответ продолжится с того же места. Выключено — останавливаются только Claude Code и Codex."),
                              isOn: $freeze)
                     .onChange(of: freeze) { _, _ in RouteGuard.shared.enforce() }
-                if freeze {
+                if freeze && more {
                     OptionToggle(title: L("И агентов в Терминале"),
                                  detail: L("Claude Code, Codex и Antigravity CLI, запущенные в Терминале, тоже замирают, даже посреди ответа. Терминал не реагирует, пока VPN не вернётся, потом всё продолжится. Выключено — они не замирают, но останавливаются перед следующим сообщением или шагом."),
                                  isOn: $freezeTerminal)
@@ -86,6 +90,7 @@ struct GuardPane: View {
                                  RouteGuard.shared.writeHookFiles()
                                  Task { await RouteGuard.shared.round() }
                              }))
+                if more {
                 OptionToggle(title: L("Напоминать о часовом поясе"),
                              detail: L("Карточка, если пояс Mac не подходит к стране VPN; на ней можно отложить напоминание на час или день. Выключено — только пометка здесь, в настройках."),
                              isOn: $timeZoneCard)
@@ -96,12 +101,18 @@ struct GuardPane: View {
                         .onSubmit { RouteGuard.shared.writeHookFiles(); Task { await RouteGuard.shared.round() } }
                         .onDisappear { RouteGuard.shared.writeHookFiles() }
                 }
+                }
+                Button { withAnimation { more.toggle() } } label: {
+                    Label(more ? L("Скрыть дополнительные параметры") : L("Все параметры защиты"),
+                          systemImage: more ? "chevron.up" : "chevron.down")
+                }
+                .buttonStyle(.plain).foregroundStyle(Color.accentColor)
             } footer: {
-                Footnote(text: L("Коды стран через пробел (RU — Россия, BY — Беларусь, CN — Китай). Если сервис видит вас в одной из этих стран, работа встаёт на паузу."))
+                if more { Footnote(text: L("Коды стран через пробел (RU — Россия, BY — Беларусь, CN — Китай). Если сервис видит вас в одной из этих стран, работа встаёт на паузу.")) }
             }
 
             let exits = Settings.guardExits
-            if !exits.isEmpty || !Settings.guardRefused.isEmpty {
+            if more, !exits.isEmpty || !Settings.guardRefused.isEmpty {
                 Section {
                     // One row per address: a VPN usually takes every service out through the same one.
                     ForEach(Set(exits.values.flatMap(\.keys)).sorted(), id: \.self) { ip in
@@ -118,6 +129,7 @@ struct GuardPane: View {
                 }
             }
 
+            if more {
             Section {
                 hookRow("Claude Code", AgentHooks.guardStatus(.claude), extra: claudeVersionNote)
                 hookRow("Codex", AgentHooks.guardStatus(.codex),
@@ -129,8 +141,9 @@ struct GuardPane: View {
             } header: { Text(L("Проверка перед каждым сообщением")) } footer: {
                 Footnote(text: L("Перед отправкой вашего сообщения агент спрашивает Cooldown, работает ли VPN (обычно меньше секунды). Если VPN отвалился посреди ответа, агент остановится перед следующим шагом. Проверка работает, даже когда Cooldown закрыт. В самих агентах она называется хуком (hook)."))
             }
+            }
         }
-        FilterSection()
+        if !enabled || more { FilterSection() }
     }
 
     @ViewBuilder private func status(_ service: GuardService) -> some View {
