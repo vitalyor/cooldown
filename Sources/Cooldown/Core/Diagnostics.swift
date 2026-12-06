@@ -215,7 +215,7 @@ final class Diagnostics: ObservableObject {
         let updater = GitHubUpdater.shared
         await updater.check(manual: true, announce: false)
         if let available = updater.available {
-            set("updates", .warning, L("Доступна %@, установлена %@", "\(available.version)", "\(GitHubUpdater.current)"), advice: L("«Настройки → Обновления»."), since: start)
+            set("updates", .warning, L("Доступна %@, установлена %@", "\(available.version)", "\(GitHubUpdater.current)"), advice: L("«Настройки → О Cooldown»."), since: start)
         } else if let state = updater.state, state.contains(L("Нет связи")) || state.contains(L("Не удалось")) {
             set("updates", .failed, state, since: start)
         } else {

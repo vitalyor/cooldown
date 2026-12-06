@@ -319,7 +319,7 @@
 "«%@»: работа не закончена, но новых шагов нет. Возможно, стоит заглянуть." = "“%@”: the work isn't finished, but there are no new steps. Maybe worth a look.";
 "«Вижу: США»" = "“I see: USA”";
 "«Мой проект»: после 15:42 вернуться будет дороже" = "“My project”: coming back after 15:42 will cost more";
-"«Настройки → Обновления»." = "Settings → Updates.";
+"«Настройки → О Cooldown»." = "Settings → About Cooldown.";
 "«Настройки → Основные → Готовность» → «Исправить»." = "Settings → General → Readiness → “Fix”.";
 "«Продлить на час» отправит в разговор одно короткое сообщение — и Claude продержит его наготове ещё час." = "“Keep for an hour” sends one short message to the conversation, and Claude keeps it ready for another hour.";
 "«Продолжай»" = "“Keep going”";
@@ -391,7 +391,7 @@
 "Вернитесь сюда и нажмите «Проверить снова»." = "Come back here and press “Check again”.";
 "Вернуть мой пояс (%@)" = "Restore my time zone (%@)";
 "Вернуться к Claude скоро станет дороже" = "Coming back to Claude will soon cost more";
-"Вернуться к этому рассказу: Настройки → Основные → «Как работает Cooldown»." = "To see this again: Settings → General → “How Cooldown works”.";
+"Вернуться к этому рассказу: Настройки → О Cooldown → «Как работает Cooldown»." = "To see this again: Settings → About Cooldown → “How Cooldown works”.";
 "Версию %@ не удалось поставить на место старой. Скачайте её с GitHub и перетащите в «Программы»." = "Version %@ could not replace the old one. Download it from GitHub and drag it to Applications.";
 "Версия %@" = "Version %@";
 "Версия %@ загружена и готова" = "Version %@ downloaded and ready";
@@ -424,7 +424,7 @@
 "Вставьте команду и нажмите Return. Она скачает официальную программу, пароль не нужен." = "Paste the command and press Return. It downloads the official program; no password needed.";
 "Вставьте ссылку cooldown://, которую показывает Mac." = "Paste the cooldown:// link your Mac shows.";
 "Всё же настроить" = "Set it up anyway";
-"Всё остальное — в настройках: правый клик по значку → «Настройки…». Если что-то не работает, раздел «Диагностика» проверит всё сам и подскажет, что сделать." = "Everything else is in Settings: right-click the icon → “Settings…”. If something doesn’t work, the Diagnostics section checks everything and tells you what to do.";
+"Всё остальное — в настройках: правый клик по значку → «Настройки…». Если что-то не работает, кнопка «Проверить всё» в разделе «Дополнительно» проверит всё и подскажет, что сделать." = "Everything else is in Settings: right-click the icon → “Settings…”. If something doesn’t work, “Check everything” in Advanced checks it all and tells you what to do.";
 "Всё под контролем. Почти скучно." = "Everything's under control. Almost boring.";
 "Всё продолжится само, когда VPN снова заработает." = "Everything continues by itself once the VPN works again.";
 "Всё работает" = "Everything works";
@@ -1209,7 +1209,7 @@
 "Продумать структуру таблицы учёта" = "Design the accounting table structure";
 "Проекты" = "Projects";
 "Пройдите первую настройку Claude Code: выберите тему, войдите в аккаунт и, если спросит, разрешите работать в этой папке. Когда появится поле ввода, наберите /exit." = "Go through Claude Code's first-run setup: choose a theme, sign in and, if asked, allow it to work in this folder. When the input box appears, type /exit.";
-"Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал бы с каждым соединением, записано в журнале (Настройки → Диагностика)." = "Internet gone? Turn off the switch above — it takes effect at once. The filter stays in macOS until you click “Remove filter from macOS”. What the filter would have done with each connection is in the log (Settings → Diagnostics).";
+"Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал бы с каждым соединением, записано в журнале (Настройки → Дополнительно)." = "Internet gone? Turn off the switch above — it takes effect at once. The filter stays in macOS until you click “Remove filter from macOS”. What the filter would have done with each connection is in the log (Settings → Advanced).";
 "Проценты" = "Percentages";
 "Проценты рядом с линиями" = "Percentages next to the lines";
 "Прошлое продолжение не подтвердилось. Откройте диалог и проверьте его — автоматически туда ничего не отправится, пока вы сами не продолжите работу." = "The previous continuation wasn't confirmed. Open the conversation and check it — nothing will be sent there automatically until you continue the work yourself.";

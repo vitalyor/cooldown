@@ -1761,5 +1761,9 @@
  "«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity.": "“Só na janela”: o agente tem sua aba na janela do Cooldown, mas nenhuma linha no ícone. “Ocultar totalmente”: sem aba, sem linha e sem consultar limites; se o agente voltar a trabalhar, o Cooldown o mostra sozinho. O ícone mostra uma ou duas linhas, na ordem Codex, Claude, Antigravity.",
  "Когда": "Quando",
  "до": "às",
- "готовность разрешения автозапуск вход частота проверка лимитов": "prontidão permissões início login frequência verificação limites"
+ "готовность разрешения автозапуск вход частота проверка лимитов": "prontidão permissões início login frequência verificação limites",
+ "Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал бы с каждым соединением, записано в журнале (Настройки → Дополнительно).": "A internet caiu? Desligue a chave acima — vale na hora. O filtro continua no macOS até você clicar em “Remover filtro do macOS”. O que o filtro faria com cada conexão fica no registro (Ajustes → Avançado).",
+ "Вернуться к этому рассказу: Настройки → О Cooldown → «Как работает Cooldown».": "Para ver de novo: Ajustes → Sobre o Cooldown → “Como o Cooldown funciona”.",
+ "«Настройки → О Cooldown».": "Ajustes → Sobre o Cooldown.",
+ "Всё остальное — в настройках: правый клик по значку → «Настройки…». Если что-то не работает, кнопка «Проверить всё» в разделе «Дополнительно» проверит всё и подскажет, что сделать.": "Todo o resto está nos Ajustes: clique com o botão direito no ícone → “Ajustes…”. Se algo não funcionar, “Verificar tudo” em Avançado verifica tudo e diz o que fazer."
 }

@@ -319,7 +319,7 @@
 "«%@»: работа не закончена, но новых шагов нет. Возможно, стоит заглянуть." = "« %@ » : le travail n’est pas fini, mais il n’y a pas de nouvelles étapes. Ça vaut peut-être le coup d’œil.";
 "«Вижу: США»" = "« Je vois : États-Unis »";
 "«Мой проект»: после 15:42 вернуться будет дороже" = "« Mon projet » : revenir après 15:42 coûtera plus cher";
-"«Настройки → Обновления»." = "Réglages → Mises à jour.";
+"«Настройки → О Cooldown»." = "Réglages → À propos de Cooldown.";
 "«Настройки → Основные → Готовность» → «Исправить»." = "Réglages → Général → Préparation → « Corriger ».";
 "«Продлить на час» отправит в разговор одно короткое сообщение — и Claude продержит его наготове ещё час." = "« Garder une heure » envoie un court message dans la conversation, et Claude la garde prête une heure de plus.";
 "«Продолжай»" = "« Continue »";
@@ -391,7 +391,7 @@
 "Вернитесь сюда и нажмите «Проверить снова»." = "Revenez ici et appuyez sur « Vérifier de nouveau ».";
 "Вернуть мой пояс (%@)" = "Rétablir mon fuseau (%@)";
 "Вернуться к Claude скоро станет дороже" = "Revenir à Claude coûtera bientôt plus";
-"Вернуться к этому рассказу: Настройки → Основные → «Как работает Cooldown»." = "Pour le revoir : Réglages → Général → « Comment fonctionne Cooldown ».";
+"Вернуться к этому рассказу: Настройки → О Cooldown → «Как работает Cooldown»." = "Pour le revoir : Réglages → À propos de Cooldown → « Comment fonctionne Cooldown ».";
 "Версию %@ не удалось поставить на место старой. Скачайте её с GitHub и перетащите в «Программы»." = "La version %@ n’a pas pu remplacer l’ancienne. Téléchargez-la depuis GitHub et glissez-la dans Applications.";
 "Версия %@" = "Version %@";
 "Версия %@ загружена и готова" = "Version %@ téléchargée et prête";
@@ -424,7 +424,7 @@
 "Вставьте команду и нажмите Return. Она скачает официальную программу, пароль не нужен." = "Collez la commande et appuyez sur Retour. Elle télécharge le programme officiel, sans mot de passe.";
 "Вставьте ссылку cooldown://, которую показывает Mac." = "Collez le lien cooldown:// affiché par votre Mac.";
 "Всё же настроить" = "Configurer quand même";
-"Всё остальное — в настройках: правый клик по значку → «Настройки…». Если что-то не работает, раздел «Диагностика» проверит всё сам и подскажет, что сделать." = "Tout le reste est dans les réglages : clic droit sur l’icône → « Réglages… ». Si quelque chose ne marche pas, la section Diagnostic vérifie tout et vous dit quoi faire.";
+"Всё остальное — в настройках: правый клик по значку → «Настройки…». Если что-то не работает, кнопка «Проверить всё» в разделе «Дополнительно» проверит всё и подскажет, что сделать." = "Tout le reste est dans les Réglages : clic droit sur l’icône → « Réglages… ». Si quelque chose ne marche pas, « Tout vérifier » dans Avancé vérifie tout et indique quoi faire.";
 "Всё под контролем. Почти скучно." = "Tout est sous contrôle. Presque ennuyeux.";
 "Всё продолжится само, когда VPN снова заработает." = "Tout reprendra tout seul quand le VPN fonctionnera de nouveau.";
 "Всё работает" = "Tout fonctionne";
@@ -1209,7 +1209,7 @@
 "Продумать структуру таблицы учёта" = "Concevoir la structure du tableau comptable";
 "Проекты" = "Projets";
 "Пройдите первую настройку Claude Code: выберите тему, войдите в аккаунт и, если спросит, разрешите работать в этой папке. Когда появится поле ввода, наберите /exit." = "Terminez la configuration initiale de Claude Code : choisissez un thème, connectez-vous et, si on vous le demande, autorisez-le à travailler dans ce dossier. Quand le champ de saisie apparaît, tapez /exit.";
-"Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал бы с каждым соединением, записано в журнале (Настройки → Диагностика)." = "Plus d’Internet ? Désactivez l’interrupteur ci-dessus : c’est immédiat. Le filtre reste dans macOS jusqu’à ce que vous cliquiez sur « Retirer le filtre de macOS ». Ce que le filtre aurait fait de chaque connexion figure dans le journal (Réglages → Diagnostic).";
+"Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал бы с каждым соединением, записано в журнале (Настройки → Дополнительно)." = "Plus d’Internet ? Désactivez l’interrupteur ci-dessus : c’est immédiat. Le filtre reste dans macOS jusqu’à ce que vous cliquiez sur « Retirer le filtre de macOS ». Ce que le filtre aurait fait de chaque connexion figure dans le journal (Réglages → Avancé).";
 "Проценты" = "Pourcentages";
 "Проценты рядом с линиями" = "Pourcentages à côté des lignes";
 "Прошлое продолжение не подтвердилось. Откройте диалог и проверьте его — автоматически туда ничего не отправится, пока вы сами не продолжите работу." = "La reprise précédente n’a pas été confirmée. Ouvrez la conversation et vérifiez-la — rien n’y sera envoyé automatiquement tant que vous n’aurez pas repris le travail vous-même.";

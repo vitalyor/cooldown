@@ -1761,5 +1761,9 @@
  "«Только в окне»: вкладка в окне Cooldown есть, линии на значке нет. «Скрыть совсем»: ни вкладки, ни линии, лимиты не запрашиваются; если агент снова заработает, Cooldown вернёт его сам. Линий на значке — одна или две, в порядке Codex, Claude, Antigravity.": "“Only in the window”: the agent has its tab in the Cooldown window but no line on the icon. “Hide completely”: no tab, no line, no limit checks; if the agent starts working again, Cooldown brings it back by itself. The icon has one or two lines, in the order Codex, Claude, Antigravity.",
  "Когда": "When",
  "до": "to",
- "готовность разрешения автозапуск вход частота проверка лимитов": "readiness permissions launch login frequency check limits"
+ "готовность разрешения автозапуск вход частота проверка лимитов": "readiness permissions launch login frequency check limits",
+ "Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал бы с каждым соединением, записано в журнале (Настройки → Дополнительно).": "Internet gone? Turn off the switch above — it takes effect at once. The filter stays in macOS until you click “Remove filter from macOS”. What the filter would have done with each connection is in the log (Settings → Advanced).",
+ "Вернуться к этому рассказу: Настройки → О Cooldown → «Как работает Cooldown».": "To see this again: Settings → About Cooldown → “How Cooldown works”.",
+ "«Настройки → О Cooldown».": "Settings → About Cooldown.",
+ "Всё остальное — в настройках: правый клик по значку → «Настройки…». Если что-то не работает, кнопка «Проверить всё» в разделе «Дополнительно» проверит всё и подскажет, что сделать.": "Everything else is in Settings: right-click the icon → “Settings…”. If something doesn’t work, “Check everything” in Advanced checks it all and tells you what to do."
 }
