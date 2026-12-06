@@ -97,7 +97,7 @@ enum MorningSummary {
         // The plain "Now" line has always meant what is left; spent shares get their own word.
         let now = Settings.limitsShowUsed ? L(". Сейчас использовано: Codex %@, Claude %@.", "\(codex)", "\(claude)")
                                           : L(". Сейчас: Codex %@, Claude %@.", "\(codex)", "\(claude)")
-        let body = (parts.isEmpty ? L("%@ событий", "\(events.count)") : parts.joined(separator: ", ")) + now
+        let body = (parts.isEmpty ? Format.count(events.count, L("событие|события|событий")) : parts.joined(separator: ", ")) + now
         ToastController.shared.show(ToastContent(key: "morning", kind: .info, provider: nil, title: L("Пока вас не было"),
                                                  body: body, actions: [.openFeed], life: .sticky))
     }

@@ -165,7 +165,7 @@ final class RequestCenter: ObservableObject {
         if !request.choices.contains(where: { $0.role == .open }) {
             request.choices.append(RequestChoice(id: "open", title: L("Ответить там"), role: .open))
         }
-        let note = L("Текст длинный или с невидимыми местами — разрешить можно только там, где он виден целиком.")
+        let note = L("Текст слишком длинный или со скрытыми символами — разрешить можно только в самом приложении, где он виден целиком.")
         request.detail = String((request.detail ?? "").prefix(300)) + "…\n\n" + note
         return request
     }

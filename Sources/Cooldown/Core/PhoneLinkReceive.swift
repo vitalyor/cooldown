@@ -407,7 +407,9 @@ extension PhoneLink {
             default:
                 list.add(chat)
                 note(phone, L("ждать сброса: «%@»", "\(title)"), provider: .claude)
-                return ok(L("После сброса лимита придёт карточка «Продолжить» для «%@».", "\(title)"))
+                return ok(ClaudeAutoContinue.willContinueChats
+                          ? L("Cooldown продолжит «%@» сам после сброса лимита.", "\(title)")
+                          : L("После сброса лимита придёт карточка «Продолжить» для «%@».", "\(title)"))
             }
         }
         let model = AppModel.shared

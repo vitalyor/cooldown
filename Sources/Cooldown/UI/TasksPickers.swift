@@ -59,7 +59,7 @@ struct ClaudeChatPicker: View {
                 .padding(.vertical, 8)
                 .glassEffect(.regular, in: .capsule)
             if !ClaudeSender.hasPermission {
-                Note(symbol: "exclamationmark.triangle.fill", text: L("Чтобы видеть чаты Claude, нужен «Универсальный доступ» для Cooldown (Настройки → Готовность)."), color: Theme.amber)
+                Note(symbol: "exclamationmark.triangle.fill", text: L("Чтобы видеть чаты Claude, нужен «Универсальный доступ» для Cooldown («Настройки → Основные → Готовность»)."), color: Theme.amber)
             } else if list.available.isEmpty && !list.loadingAvailable {
                 Well {
                     Text(L("Откройте Claude Desktop — Cooldown возьмёт список чатов из его боковой панели."))

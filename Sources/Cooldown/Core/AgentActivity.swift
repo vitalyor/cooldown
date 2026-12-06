@@ -471,7 +471,7 @@ final class AgentActivity: ObservableObject {
             return
         }
         guard Settings.notifyFinished, !AppModel.shared.demoActive else { return }
-        let body = reason.isEmpty ? L("Ход прервался ошибкой — загляните в сессию.") : String(reason.prefix(200))
+        let body = reason.isEmpty ? L("Работа прервалась с ошибкой — откройте сессию и посмотрите.") : String(reason.prefix(200))
         EventLog.shared.add(CooldownEvent(kind: .failure, provider: provider, title: L("%@ остановился с ошибкой: «%@»", "\(provider.displayName)", "\(name)"), body: body))
         Notifier.shared.post(id: "failed-\(id)-\(Int(Date().timeIntervalSince1970))",
                              title: L("%@ остановился с ошибкой", "\(provider.displayName)"), body: "«\(name)»: \(body)",
@@ -621,7 +621,7 @@ final class AgentActivity: ObservableObject {
             }
         case .claudeChat(let chat):
             ClaudeChatList.shared.add(chat)
-            return L("После сброса придёт карточка «Продолжить».")
+            return ClaudeAutoContinue.afterResetSentence
         default:
             return ""
         }
