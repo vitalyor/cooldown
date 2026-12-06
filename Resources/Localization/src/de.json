@@ -651,7 +651,6 @@
  "Окно на 5 часов сбросилось, можно работать дальше.": "Das 5-Stunden-Fenster ist zurückgesetzt — du kannst weiterarbeiten.",
  "Окно на 5 часов сбросилось. «Продолжить» отправит сообщение в открытый чат Claude.": "Das 5-Stunden-Fenster ist zurückgesetzt. „Fortsetzen“ sendet eine Nachricht in den offenen Claude-Chat.",
  "Окно на 5 часов сбросилось. Нажмите, чтобы открыть Claude.": "Das 5-Stunden-Fenster ist zurückgesetzt. Klicke, um Claude zu öffnen.",
- "Окно читается, но открытого чата не видно": "Das Fenster lässt sich lesen, aber kein offener Chat ist sichtbar",
  "Основные": "Allgemein",
  "Осталось %@": "Noch %@",
  "Осталось %@. «%@» остановится на полпути — сброс в %@.": "Noch %@. „%@“ stoppt mittendrin – Reset um %@.",
@@ -679,7 +678,6 @@
  "Откроется окно claude.ai: войдите так же, как в браузере. Если вход через Google не пустит, выберите вход по почте.": "Ein claude.ai-Fenster öffnet sich: Melde dich an wie im Browser. Klappt die Anmeldung mit Google nicht, wähle die Anmeldung per E-Mail.",
  "Откройте Claude Desktop — Cooldown возьмёт список чатов из его боковой панели.": "Öffne Claude Desktop — Cooldown übernimmt die Chatliste aus seiner Seitenleiste.",
  "Откройте Cooldown на iPhone или просто наведите камеру на код. Код одноразовый и действует 5 минут.": "Öffne Cooldown auf dem iPhone oder richte einfach die Kamera auf den Code. Der Code gilt einmal, 5 Minuten lang.",
- "Откройте любой чат в Claude Desktop и повторите.": "Öffne einen beliebigen Chat in Claude Desktop und versuche es erneut.",
  "Открывать при входе в систему": "Bei der Anmeldung öffnen",
  "Открываю Codex, чтобы продолжить задачу.": "Öffne Codex, um die Aufgabe fortzusetzen.",
  "Открываю диалог в Codex в фоне.": "Öffne die Unterhaltung im Hintergrund in Codex.",
@@ -1686,5 +1684,8 @@
  "В углу экрана появляется карточка: агент закончил, просит разрешения выполнить команду или упёрся в лимит. Отвечать можно прямо на ней, не переключаясь в окно агента.": "In der Bildschirmecke erscheint eine Karte: Ein Agent ist fertig, bittet um Erlaubnis für einen Befehl oder hat ein Limit erreicht. Sie können direkt darauf antworten, ohne ins Fenster des Agenten zu wechseln.",
  "«Продолжай»": "„Mach weiter“",
  "Карточка с пометкой «ждёт вас» не исчезнет, пока вы не ответите. «Открыть чат» переносит прямо в нужный разговор.": "Eine Karte mit „wartet auf Sie“ bleibt, bis Sie antworten. „Chat öffnen“ führt direkt zum richtigen Gespräch.",
- "Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub.": "Diese Kopie von Cooldown wurde ohne Netzwerkfilter gebaut. Die von GitHub geladene Version enthält ihn."
+ "Эта копия Cooldown собрана без сетевого фильтра. Он есть в версии, скачанной с GitHub.": "Diese Kopie von Cooldown wurde ohne Netzwerkfilter gebaut. Die von GitHub geladene Version enthält ihn.",
+ "%@ · данные %@; сервер Claude просит пока не спрашивать снова": "%@ · Daten von %@; der Claude-Server bittet, noch nicht erneut zu fragen",
+ "Это временно: Claude не даёт спрашивать лимиты слишком часто. Повторите проверку через несколько минут.": "Das ist vorübergehend: Claude erlaubt nicht, die Limits zu oft abzufragen. Prüfen Sie in ein paar Minuten erneut.",
+ "Окно читается; сейчас не открыт ни один чат — проверю, когда откроете.": "Das Fenster ist lesbar; gerade ist kein Chat geöffnet. Ich prüfe, sobald Sie einen öffnen."
 }

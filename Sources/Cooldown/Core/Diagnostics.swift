@@ -138,6 +138,16 @@ final class Diagnostics: ObservableObject {
                 let snapshot = try await ClaudeUsageCLI.shared.read(binary: binary, force: true)
                 let left = snapshot.session.map { L("осталось %@", "\(Format.percent($0.remainingPercent))") } ?? L("окно не начато")
                 set("claude-usage", .ok, "/usage: " + left, since: start)
+            } catch let error as ClaudeUsageCLI.UsageError where error == .rateLimited || error == .serverFailed {
+                // Claude's server limits how often limits may be asked for, or failed for a moment:
+                // nothing is broken. The reading Cooldown already has is what the window shows.
+                if let last = AppModel.shared.claude.snapshot, Date().timeIntervalSince(last.fetchedAt) < 30 * 60 {
+                    let left = last.session.map { L("осталось %@", "\(Format.percent($0.remainingPercent))") } ?? L("окно не начато")
+                    set("claude-usage", .ok, L("%@ · данные %@; сервер Claude просит пока не спрашивать снова", left, Format.relative(last.fetchedAt)), since: start)
+                } else {
+                    set("claude-usage", .warning, error.localizedDescription,
+                        advice: L("Это временно: Claude не даёт спрашивать лимиты слишком часто. Повторите проверку через несколько минут."), since: start)
+                }
             } catch {
                 set("claude-usage", .failed, error.localizedDescription, advice: (error as? ClaudeUsageCLI.UsageError) == .firstRun
                     ? L("Откройте вкладку Claude в Cooldown и нажмите «Открыть в Терминале».")
@@ -183,9 +193,11 @@ final class Diagnostics: ObservableObject {
             return nil
         }.value
         seenChat = chat
-        set("claude-window", chat == nil ? .warning : .ok,
-            chat.map { L("Виден чат «%@»", "\($0)") } ?? L("Окно читается, но открытого чата не видно"),
-            advice: chat == nil ? L("Откройте любой чат в Claude Desktop и повторите.") : nil, since: start)
+        // No chat open (the Code tab, the start page) is not a fault: like Codex not running, it is
+        // checked again when there is one.
+        set("claude-window", chat == nil ? .skipped : .ok,
+            chat.map { L("Виден чат «%@»", "\($0)") } ?? L("Окно читается; сейчас не открыт ни один чат — проверю, когда откроете."),
+            since: start)
     }
 
     private func system() async {

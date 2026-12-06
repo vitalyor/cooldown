@@ -9,6 +9,7 @@
 "%@ %@ не расходовал токены." = "%@ no gastó tokens %@.";
 "%@ · %@ · %@ назад" = "%@ · %@ · hace %@";
 "%@ · выполняется с %@" = "%@ · en marcha desde %@";
+"%@ · данные %@; сервер Claude просит пока не спрашивать снова" = "%@ · datos de %@; el servidor de Claude pide no volver a preguntar aún";
 "%@ · ждёт вашего решения" = "%@ · espera tu decisión";
 "%@ · ждёт лимита" = "%@ · espera el límite";
 "%@ · обновлено %@" = "%@ · actualizado %@";
@@ -925,7 +926,7 @@
 "Окно на 5 часов сбросилось, можно продолжать работу." = "La ventana de 5 horas se ha restablecido: puedes seguir trabajando.";
 "Окно на 5 часов сбросилось, можно работать дальше." = "La ventana de 5 horas se ha restablecido: puedes seguir trabajando.";
 "Окно на 5 часов сбросилось. «Продолжить» отправит сообщение в открытый чат Claude." = "La ventana de 5 horas se ha restablecido. «Reanudar» enviará un mensaje al chat de Claude abierto.";
-"Окно читается, но открытого чата не видно" = "La ventana se puede leer, pero no se ve ningún chat abierto";
+"Окно читается; сейчас не открыт ни один чат — проверю, когда откроете." = "La ventana se puede leer; ahora no hay ningún chat abierto. Lo comprobaré cuando abras uno.";
 "Основные" = "General";
 "Осталось %@" = "Quedan %@";
 "Осталось %@. «%@» остановится на полпути — сброс в %@." = "Queda %@. «%@» se detendrá a medias: reinicio a las %@.";
@@ -963,7 +964,6 @@
 "Откройте Терминал: нажмите ⌘ и Пробел, введите «Терминал» и нажмите Return." = "Abre Terminal: pulsa ⌘ y Espacio, escribe «Terminal» y pulsa Retorno.";
 "Откройте вкладку Claude в Cooldown и нажмите «Войти через подписку»." = "Abre la pestaña Claude en Cooldown y haz clic en «Iniciar sesión con suscripción».";
 "Откройте вкладку Claude в Cooldown и нажмите «Открыть в Терминале»." = "Abre la pestaña Claude en Cooldown y haz clic en «Abrir en Terminal».";
-"Откройте любой чат в Claude Desktop и повторите." = "Abre cualquier chat en Claude Desktop y vuelve a intentarlo.";
 "Открывать при входе в систему" = "Abrir al iniciar sesión";
 "Открываю Codex, чтобы продолжить задачу." = "Abriendo Codex para continuar la tarea.";
 "Открываю диалог в Codex в фоне." = "Abriendo la conversación en Codex en segundo plano.";
@@ -1445,6 +1445,7 @@
 "Это бесплатно и не тратит лимит" = "Es gratis y no gasta límite";
 "Это ваш VPN?" = "¿Es tu VPN?";
 "Это ваш VPN? Работа на паузе" = "¿Es tu VPN? Trabajo en pausa";
+"Это временно: Claude не даёт спрашивать лимиты слишком часто. Повторите проверку через несколько минут." = "Es temporal: Claude no permite consultar los límites con demasiada frecuencia. Repite la comprobación en unos minutos.";
 "Это действие доступно только на Mac." = "Esta acción solo está disponible en el Mac.";
 "Это не QR-код Cooldown." = "No es un código QR de Cooldown.";
 "Это пример, ваш Mac не подключён" = "Esto es un ejemplo, tu Mac no está conectado";
