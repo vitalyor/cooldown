@@ -454,7 +454,7 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 ToastController.shared.show(ToastContent(key: "move-to-applications", kind: .info, provider: nil,
                     title: L("Перенесите Cooldown в «Программы»"),
-                    body: L("Сейчас он запущен с образа диска или из «Загрузок». Перетащите его в папку «Программы» и откройте оттуда — иначе строка статуса, хуки и обновления не будут работать."),
+                    body: L("Сейчас он запущен с образа диска или из «Загрузок». Перетащите его в папку «Программы» и откройте оттуда — иначе часть функций и автообновление работать не будут."),
                     actions: [], life: .sticky))
             }
         }

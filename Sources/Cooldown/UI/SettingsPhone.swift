@@ -9,7 +9,6 @@ struct PhonePane: View {
     @AppStorage(SettingsKey.phoneAlways) private var always = false
     @AppStorage(SettingsKey.phoneLive) private var live = true
     @AppStorage(SettingsKey.phoneKeepAlive) private var keepAlive = true
-    @AppStorage(SettingsKey.autoRestartAgents) private var autoRestart = true
 
     private var hasPhone: Bool { !link.devices.isEmpty || !(link.account?.peers.isEmpty ?? true) }
 
@@ -19,7 +18,7 @@ struct PhonePane: View {
                 Task { if on { await link.enable() } else { await link.disable() } }
             })) {
                 Text(L("Cooldown для iPhone"))
-                Text(L("Карточки с кнопками, лимиты, задачи и Live Activity на телефоне. Нажатое там выполняет этот Mac."))
+                Text(L("Карточки с кнопками, лимиты, задачи и живая плашка на экране блокировки. Нажатое на телефоне выполняет этот Mac."))
             }
             .settingsSwitch()
             .disabled(link.busy)
@@ -31,7 +30,7 @@ struct PhonePane: View {
             }
             if let message = link.message { Footnote(text: message) }
         } footer: {
-            Footnote(text: L("Карточки, названия чатов и ответы шифруются на Mac и открываются только на вашем iPhone. Сервер Cooldown передаёт их, не читая; для Live Activity он видит только общие строки вроде «Claude работает» и время сброса."))
+            Footnote(text: L("Карточки, названия чатов и ответы шифруются на Mac и открываются только на вашем iPhone. Сервер Cooldown передаёт их, не читая; для плашки на экране блокировки он видит только общие строки вроде «Claude работает» и время сброса."))
         }
         if link.account != nil {
             Section(L("Устройства")) {
@@ -43,7 +42,7 @@ struct PhonePane: View {
                             Image(systemName: "iphone").foregroundStyle(.secondary)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(peer.name)
-                                Text(L("Связь с relay недоступна; пара сохранена"))
+                                Text(L("Нет связи с сервером Cooldown. iPhone остаётся подключённым."))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -79,16 +78,13 @@ struct PhonePane: View {
                              detail: L("Обычно телефон молчит, пока вы за Mac, и включается, когда Mac заблокирован или вас нет у него пару минут."),
                              isOn: $always)
                 OptionToggle(title: L("Кнопки на экране блокировки"),
-                             detail: L("Live Activity: пока агент работает — сколько он уже работает; ответы агентам и «Продолжить» — с кнопками; когда лимит кончился — отсчёт до сброса. Без лишних цифр."),
+                             detail: L("Живая плашка на экране блокировки (Live Activity): пока агент работает — сколько он уже работает; ответы агентам и «Продолжить» — с кнопками; когда лимит кончился — отсчёт до сброса. Без лишних цифр."),
                              isOn: $live)
             }
             Section {
                 OptionToggle(title: L("Держать связь с iPhone"),
                              detail: L("На мобильном интернете iPhone теряет связь с сервисом уведомлений Apple и получает уведомления пачкой раз в 10 минут. Пока агенты работают, Cooldown шлёт тихий сигнал: на мобильном интернете раз в 2,5 минуты — и уведомления приходят сразу, на Wi‑Fi раз в 10 минут, только чтобы заметить, что вы ушли. На телефоне его не видно."),
                              isOn: $keepAlive)
-                OptionToggle(title: L("Перезапускать Codex, если он перестал отвечать"),
-                             detail: L("Иногда Codex теряет связь с Cooldown: вопросы и автопродолжение перестают работать. Cooldown перезапустит его сам — только когда в нём ничего не идёт, как ⌘Q, — и скажет об этом. С iPhone перезапуск можно запустить кнопкой на карточке (с Face ID)."),
-                             isOn: $autoRestart)
             }
             Section(L("Доставка")) {
                 if let last = link.lastDelivery {
@@ -120,7 +116,7 @@ struct PhonePane: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("Пробный прогон"))
-                        Text(L("Как будто агент поработал, пока вас нет: на iPhone Live Activity «работает» с таймером, через 40 секунд — уведомление «готово», и Live Activity закрывается. На Mac ничего не запускается."))
+                        Text(L("Как будто агент поработал, пока вас нет: на iPhone плашка «работает» с таймером, через 40 секунд — уведомление «готово», и плашка закрывается. На Mac ничего не запускается."))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()

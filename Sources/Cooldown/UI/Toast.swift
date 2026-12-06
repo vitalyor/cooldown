@@ -354,7 +354,7 @@ final class ToastController: ObservableObject {
         case .keepWarm(let session):
             if !ClaudeCacheWatch.shared.extend(session) {
                 show(ToastContent(key: "cache-gone-\(session)", kind: .info, provider: .claude, title: L("Не удалось продлить"),
-                                  body: L("Сессия закрыта или началась до того, как Cooldown смог её продлевать. Напишите в неё что-нибудь — кэш проживёт ещё час."),
+                                  body: L("Разговор закрыт или начат до того, как Cooldown смог его продлевать. Напишите в него что-нибудь — Claude продержит его наготове ещё час."),
                                   life: .auto(15)))
             }
         case .letCool(let session):

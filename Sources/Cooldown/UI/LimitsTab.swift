@@ -86,12 +86,12 @@ struct ClaudeFixCard: View {
         Well {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: fix == .firstRun ? "terminal.fill" : "key.fill").foregroundStyle(Theme.amber)
-                Text(fix == .firstRun ? L("Claude Code ещё не настроен") : L("Claude Code вошёл по API-ключу"))
+                Text(fix == .firstRun ? L("Claude Code ещё не настроен") : L("Claude Code оплачивается за каждый запрос"))
                     .font(.system(size: 14, weight: .semibold))
             }
             Text(fix == .firstRun
                  ? L("Его ни разу не запускали, и вместо лимитов он показывает свою первую настройку. Пройти её может только человек.")
-                 : L("Он платит за каждый запрос через Anthropic Console. У такого входа нет лимитов на 5 часов и неделю, поэтому показывать нечего. Лимиты есть у подписки Claude Pro или Max."))
+                 : L("Такой вход не даёт лимитов на 5 часов и неделю — показывать нечего. Лимиты есть только у подписки Claude Pro или Max."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
@@ -592,7 +592,7 @@ private struct SourceLine: View {
             }
             let age = now.timeIntervalSince(snapshot.fetchedAt)
             let when = age < 60 ? L("Данные свежие") : L("Данные %@ назад", "\(Format.duration(age))")
-            Text(snapshot.source.map { L("%@, источник: %@.", "\(when)", "\($0)") } ?? "\(when).")
+            Text(snapshot.source.map { L("%@, из %@.", "\(when)", Self.place($0)) } ?? "\(when).")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
             if let plan = snapshot.plan, !plan.isEmpty {
@@ -608,18 +608,32 @@ private struct SourceLine: View {
         }
         .padding(.horizontal, 4)
     }
+
+    /// Where the figures came from, by app name: the stored source also says how
+    /// ("Claude Code /usage", "agy /usage", the status line), which is for the developer's report.
+    static func place(_ source: String) -> String {
+        var names: [String] = []
+        for part in source.components(separatedBy: L(" и ")) {
+            let name = part.hasPrefix("agy") ? "Antigravity" : part.contains("Claude Code") ? "Claude Code" : part
+            if !name.isEmpty, !names.contains(name) { names.append(name) }
+        }
+        return names.joined(separator: L(" и "))
+    }
 }
 
 /// Shown on the Claude side until its limits have a source.
 private struct ClaudeConnect: View {
+    @EnvironmentObject private var model: AppModel
+    @AppStorage(SettingsKey.claudeUsageCLI) private var claudeUsageCLI = true
     @State private var message: String?
     @State private var failed = false
+    @State private var statusLine = ClaudeStatusLine.isInstalled
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L("Подключите Claude")).font(.system(size: 17, weight: .semibold))
-                Text(L("Лимиты Claude читаются из Claude Code: его экран «Использование» и строка статуса. Вход в claude.ai не нужен, и Cooldown туда не ходит."))
+                Text(L("Cooldown узнаёт лимиты Claude через программу Claude Code — так же, как если бы вы сами посмотрели их там. В аккаунт Claude он не заходит."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -628,22 +642,28 @@ private struct ClaudeConnect: View {
                 Label(L("Claude Code"), systemImage: "terminal").font(.system(size: 13, weight: .semibold))
                 VStack(alignment: .leading, spacing: 4) {
                     point(L("Лимиты на 5 часов и неделю, общие для всей подписки"))
-                    point(L("Запросов к модели нет: открывается только экран /usage"))
-                    point(L("Строка статуса даёт самые свежие цифры, пока Claude Code работает"))
+                    point(L("Это бесплатно и не тратит лимит"))
                 }
-                Text(L("Оба источника — официальные интерфейсы Claude Code. Cooldown не читает cookies и не обращается к claude.ai."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !ClaudeStatusLine.isInstalled {
-                Well {
-                    Label(L("Только для Claude Code"), systemImage: "terminal").font(.system(size: 13, weight: .semibold))
-                    Text(L("Строка статуса Claude Code передаёт лимиты, пока работает Claude Code, без входа в аккаунт. Прежняя строка статуса продолжит работать."))
+                if !claudeUsageCLI {
+                    Text(L("Сейчас это выключено в настройках."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button { connectStatusLine() } label: { Text(L("Подключить строку статуса")).frame(maxWidth: .infinity) }
+                }
+                Button { connect() } label: {
+                    Text(claudeUsageCLI ? L("Проверить снова") : L("Узнавать лимиты через Claude Code")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Theme.coral)
+            }
+            if !statusLine {
+                Well {
+                    Label(L("Обновлять во время работы"), systemImage: "bolt").font(.system(size: 13, weight: .semibold))
+                    Text(L("Пока вы работаете в Claude Code, он после каждого ответа сам передаёт Cooldown остаток лимита. Внизу Claude Code появится строка с ним; если там уже была своя строка, она останется."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { connectStatusLine() } label: { Text(L("Обновлять во время работы")).frame(maxWidth: .infinity) }
                         .buttonStyle(.glass)
                 }
             }
@@ -661,10 +681,20 @@ private struct ClaudeConnect: View {
         }
     }
 
+    /// The main source: Claude Code's own usage screen, turned on in Settings → Claude.
+    private func connect() {
+        message = nil
+        failed = false
+        claudeUsageCLI = true
+        model.forceNext = true
+        Task { await model.refreshLimits() }
+    }
+
     private func connectStatusLine() {
         do {
             try ClaudeStatusLine.install()
-            message = L("Строка статуса подключена. Лимиты появятся после следующего ответа Claude Code.")
+            statusLine = ClaudeStatusLine.isInstalled
+            message = L("Подключено. Лимиты появятся после следующего ответа Claude Code.")
             failed = false
         } catch {
             message = L("Не получилось: %@", "\(error.localizedDescription)")
@@ -683,7 +713,7 @@ private struct ClaudeUsagePermission: View {
         Well {
             Label(L("Лимиты Claude"), systemImage: "gauge.with.dots.needle.67percent")
                 .font(.system(size: 13, weight: .semibold))
-            Text(L("Cooldown открывает в Claude Code экран /usage, как если бы вы набрали команду сами. Запросов к модели нет, токены не тратятся. Лимиты общие для подписки, поэтому учитывается и расход в Claude Desktop."))
+            Text(L("Cooldown заглядывает в Claude Code, чтобы узнать лимиты. Это бесплатно и не тратит лимит. Лимиты общие для всей подписки, поэтому учитывается и расход в Claude Desktop."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(L("Claude Code один раз спросит, можно ли ему работать в папке. Это пустая служебная папка Cooldown."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

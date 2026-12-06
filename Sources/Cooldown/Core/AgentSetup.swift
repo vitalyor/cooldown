@@ -374,5 +374,11 @@ enum SetupGuide {
 }
 
 extension ProviderID {
-    var toolName: String { self == .claude ? "Claude Code" : "Codex" }
+    var toolName: String {
+        switch self {
+        case .claude: return "Claude Code"
+        case .codex: return "Codex"
+        case .antigravity: return "Antigravity"
+        }
+    }
 }

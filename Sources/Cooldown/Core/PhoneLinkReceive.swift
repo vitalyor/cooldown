@@ -278,12 +278,12 @@ extension PhoneLink {
                 return LinkResult(cmd: cmd.id, code: "ok", text: L("Напомню позже."))
             case .keepWarm(let session):
                 guard ClaudeCacheWatch.shared.extend(session) else {
-                    return LinkResult(cmd: cmd.id, code: "stale", text: L("Сессия закрыта или началась до того, как Cooldown смог её продлевать."))
+                    return LinkResult(cmd: cmd.id, code: "stale", text: L("Разговор закрыт или начат до того, как Cooldown смог его продлевать."))
                 }
-                return LinkResult(cmd: cmd.id, code: "ok", text: L("Продлеваю: кэш проживёт ещё час."))
+                return LinkResult(cmd: cmd.id, code: "ok", text: L("Продлеваю: Claude продержит разговор наготове ещё час."))
             case .letCool(let session):
                 ClaudeCacheWatch.shared.letCool(session)
-                return LinkResult(cmd: cmd.id, code: "ok", text: L("Хорошо, пусть остынет."))
+                return LinkResult(cmd: cmd.id, code: "ok", text: L("Хорошо, не продлеваю."))
             case .guardResume:
                 RouteGuard.shared.pause(nil)
                 return LinkResult(cmd: cmd.id, code: "ok", text: L("Защита снова включена."))
