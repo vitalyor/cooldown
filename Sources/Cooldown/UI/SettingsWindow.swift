@@ -311,7 +311,10 @@ private struct GeneralPane: View {
     var body: some View {
         Section(L("Готовность")) {
             ReadinessRows()
-            Button(L("Открыть мастер настройки")) { SetupWindow.shared.show() }
+            HStack {
+                Button(L("Открыть мастер настройки")) { SetupWindow.shared.show() }
+                Button(L("Как работает Cooldown")) { TourWindow.shared.show() }
+            }
         }
         Section {
             OptionToggle(title: L("Открывать при входе в систему"), detail: L("Cooldown запустится сам после перезагрузки Mac."), isOn: $launchAtLogin)

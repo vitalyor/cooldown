@@ -239,6 +239,25 @@ enum Entry {
             app.run()
             return
         }
+        if let index = arguments.firstIndex(of: "--tour-snapshot"), index + 2 < arguments.count {
+            // Diagnostic: one page of the tour as a picture, drawn off screen.
+            let app = PictureApplication.shared
+            app.setActivationPolicy(.prohibited)
+            Task { @MainActor in
+                let window = TourWindow.shared.make(page: Int(arguments[index + 1]) ?? 0, onScreen: false)
+                window.setFrameOrigin(NSPoint(x: -4000, y: 0))
+                window.orderBack(nil)
+                try? await Task.sleep(for: .seconds(2))
+                let shot = Process()
+                shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                shot.arguments = ["-x", "-o", "-l", "\(window.windowNumber)", arguments[index + 2]]
+                try? shot.run()
+                shot.waitUntilExit()
+                exit(0)
+            }
+            app.run()
+            return
+        }
         if let index = arguments.firstIndex(of: "--setup-snapshot"), index + 1 < arguments.count {
             // Diagnostic: the setup window as a picture, drawn off screen so nothing appears or takes focus.
             let app = NSApplication.shared

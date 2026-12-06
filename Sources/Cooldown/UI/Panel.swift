@@ -164,11 +164,14 @@ final class StatusController: NSObject {
         menu.addItem(.separator())
         add(L("Настройки…"), #selector(menuSettings), ",")
         add(L("Настройка агентов…"), #selector(menuSetup))
+        add(L("Как работает Cooldown"), #selector(menuTour))
         add(L("Выйти из Cooldown"), #selector(menuQuit), "q")
         item.menu = menu
         item.button?.performClick(nil)
         item.menu = nil
     }
+
+    @objc private func menuTour() { TourWindow.shared.show() }
 
     @objc private func menuRefresh() {
         // As the refresh button: really ask the sources, not the reading from a minute ago.

@@ -10,6 +10,7 @@ import UserNotifications
 final class SetupWindow: NSObject, NSWindowDelegate {
     static let shared = SetupWindow()
     private var window: NSWindow?
+    private var tourAfter = false
 
     func show() {
         if window == nil { window = make() }
@@ -23,14 +24,21 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     func showOnFirstRun() {
         Task {
             await AgentSetup.shared.refresh()
-            guard !UserDefaults.standard.bool(forKey: "setupShown"), !DemoController.shared.active else { return }
+            guard !DemoController.shared.active else { return }
+            guard !UserDefaults.standard.bool(forKey: "setupShown") else { TourWindow.shared.showIfNew(); return }
             UserDefaults.standard.set(true, forKey: "setupShown")
             // One agent working is enough to start: the window opens when none is ready yet, or
             // when one is installed but not signed in. A missing agent the person may never use is
             // offered on its own tab, with "I don't use it".
             let setup = AgentSetup.shared
             let ready = ProviderID.agents.contains { setup.agent($0).stage == .ready }
-            if !ready || ProviderID.agents.contains(where: { setup.needsHelp($0) && setup.agent($0).stage == .signedOut }) { show() }
+            if !ready || ProviderID.agents.contains(where: { setup.needsHelp($0) && setup.agent($0).stage == .signedOut }) {
+                // The tour follows when this window closes: one window at a time.
+                tourAfter = true
+                show()
+            } else {
+                TourWindow.shared.showIfNew()
+            }
         }
     }
 
@@ -54,7 +62,10 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         DispatchQueue.main.async {
             AppWindows.leftClosed(closing)
             // Let the content go, so its permission checks stop with the window.
-            if let closing, closing === self.window, !closing.isVisible { self.window = nil }
+            if let closing, closing === self.window, !closing.isVisible {
+                self.window = nil
+                if self.tourAfter { self.tourAfter = false; TourWindow.shared.showIfNew() }
+            }
         }
     }
 }
