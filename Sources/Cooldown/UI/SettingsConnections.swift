@@ -70,7 +70,7 @@ struct StatusPill: View {
     }
 }
 
-/// Settings → Connections: each agent, the VPN guard and the iPhone, with how it is doing.
+/// Settings → Connections: each agent and the iPhone, with how it is doing.
 struct ConnectionsPane: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var setup = AgentSetup.shared

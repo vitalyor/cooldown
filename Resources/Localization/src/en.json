@@ -1708,6 +1708,7 @@
  "Все параметры защиты": "All protection options",
  "Универсальный доступ — для чатов Claude": "Accessibility, for Claude chats",
  "Агенты, защита VPN и iPhone": "Agents, VPN Guard and iPhone",
+ "Агенты и iPhone": "Agents and iPhone",
  "Claude сам сообщает Cooldown, что ответ готов, и может узнать ваши лимиты. После подключения перезапустите Claude.": "Claude tells Cooldown itself when a reply is ready and can look up your limits. Restart Claude after connecting.",
  "Диагностика, данные и отчёт": "Diagnostics, data and report",
  "дополнительно экспорт данные": "advanced export data",

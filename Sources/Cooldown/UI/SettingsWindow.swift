@@ -79,17 +79,19 @@ final class SettingsNavigation: ObservableObject {
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    /// The sidebar: five sections.
-    case general, connections, notifications, advanced, about
+    /// The sidebar: six sections.
+    case general, connections, vpn, notifications, advanced, about
     /// Connections, each with its own page.
-    case claude, codex, antigravity, vpn, iphone
+    case claude, codex, antigravity, iphone
     /// Parts of a bigger page (kept for links from cards and the menu).
     case menubar, quiet, updates, data, diagnostics
 
     var id: String { rawValue }
 
-    static let sidebar: [SettingsPane] = [.general, .connections, .notifications, .advanced, .about]
-    static let connectionPages: [SettingsPane] = [.claude, .codex, .antigravity, .vpn, .iphone]
+    static let sidebar: [SettingsPane] = [.general, .connections, .vpn, .notifications, .advanced, .about]
+    static let connectionPages: [SettingsPane] = [.claude, .codex, .antigravity, .iphone]
+    /// Pages whose header shows a status pill.
+    static let statusPages: [SettingsPane] = connectionPages + [.vpn]
 
     /// Where this pane lives now: merged parts open their page, connection pages stay themselves.
     var page: SettingsPane {
@@ -140,7 +142,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .general: return L("Запуск и значок в строке меню")
-        case .connections: return L("Агенты, защита VPN и iPhone")
+        case .connections: return L("Агенты и iPhone")
         case .advanced: return L("Диагностика, данные и отчёт")
         case .menubar: return L("Как выглядит значок и что он показывает")
         case .notifications: return L("Карточки, звуки и тишина")
@@ -280,7 +282,7 @@ private struct PaneView: View {
 
     var body: some View {
         Form {
-            if SettingsPane.connectionPages.contains(pane) {
+            if SettingsPane.statusPages.contains(pane) {
                 Section { header(status: ConnectionStatus.of(pane, model: model)) }
             } else if pane != .about {
                 Section { header(status: nil) }
@@ -290,7 +292,7 @@ private struct PaneView: View {
             case .connections: ConnectionsPane()
             case .notifications: NotificationsPane(); QuietPane()
             case .advanced: DiagnosticsPane(); DataPane()
-            case .about: AboutPane(); UpdatesPane()
+            case .about: AboutPane(); UpdatesPane(); QuitSection()
             case .iphone: PhonePane()
             case .vpn: GuardPane()
             case .codex: AgentChecks(provider: .codex); CodexPane(); ShownSection(provider: .codex)
@@ -374,6 +376,25 @@ struct InfoButton: View {
     }
 }
 
+/// A row with a button on the right, centred against a two-line label (LabeledContent pins the
+/// button to the first line, which looks lopsided).
+struct ActionRow<Action: View>: View {
+    let title: String
+    let detail: String
+    @ViewBuilder let action: Action
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Footnote(text: detail)
+            }
+            Spacer(minLength: 0)
+            action
+        }
+    }
+}
+
 struct Footnote: View {
     let text: String
     var body: some View {
@@ -433,17 +454,11 @@ private struct GeneralPane: View {
             if let problem { Footnote(text: problem) }
         } header: { Text(L("Запуск")) }
         Section {
-            LabeledContent {
+            ActionRow(title: L("Как работает Cooldown"), detail: L("Короткий рассказ с картинками")) {
                 Button(L("Открыть")) { TourWindow.shared.show() }
-            } label: {
-                Text(L("Как работает Cooldown"))
-                Text(L("Короткий рассказ с картинками"))
             }
-            LabeledContent {
+            ActionRow(title: L("Мастер настройки"), detail: L("Установить и подключить Claude Code и Codex")) {
                 Button(L("Открыть")) { SetupWindow.shared.show() }
-            } label: {
-                Text(L("Мастер настройки"))
-                Text(L("Установить и подключить Claude Code и Codex"))
             }
         } header: { Text(L("Помощь")) }
     }
@@ -470,7 +485,7 @@ private struct ReadinessRows: View {
     var body: some View {
         Group {
             // Agents, the VPN guard and the iPhone: their own checks are in Connections.
-            let worried = SettingsPane.connectionPages.filter { [.warning, .danger].contains(ConnectionStatus.of($0, model: model).tone) }
+            let worried = SettingsPane.statusPages.filter { [.warning, .danger].contains(ConnectionStatus.of($0, model: model).tone) }
             HStack(spacing: 10) {
                 Image(systemName: "point.3.connected.trianglepath.dotted").frame(width: 20).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
@@ -479,7 +494,7 @@ private struct ReadinessRows: View {
                                                    : L("Нужно внимание: %@", worried.map(\.title).joined(separator: ", ")))
                 }
                 Spacer()
-                Button(L("Открыть")) { SettingsWindow.shared.navigation.pane = .connections }
+                Button(L("Открыть")) { SettingsWindow.shared.navigation.pane = worried.first ?? .connections }
             }
             row(L("Уведомления"), symbol: "bell", ok: state.notifications ?? true,
                 detail: state.notifications == false ? L("Выключены в Системных настройках.") : nil) {
@@ -780,11 +795,9 @@ private struct CodexPane: View {
                          isOn: $autoRestart)
         }
         Section {
-            LabeledContent {
+            ActionRow(title: L("Под наблюдением"),
+                      detail: L("%@ из %@", "\(model.watches.filter(\.enabled).count)", "\(model.watches.count)")) {
                 Button(L("Открыть задачи")) { StatusController.shared?.open(.tasks, for: .codex) }
-            } label: {
-                Text(L("Под наблюдением"))
-                Text(L("%@ из %@", "\(model.watches.filter(\.enabled).count)", "\(model.watches.count)"))
             }
             if let error = model.relayError { Footnote(text: error) }
         } header: { Text(L("Автопродолжение")) } footer: {
@@ -822,14 +835,9 @@ private struct AntigravityPane: View {
             Footnote(text: L("Лимиты Cooldown узнаёт у этого помощника прямо на Mac — бесплатно, лимит не тратится. Помощник (команда agy) ставится вместе с приложением Antigravity при первом запуске."))
         }
         Section {
-            LabeledContent {
+            ActionRow(title: L("Остановка без VPN"),
+                      detail: AntigravityGuard.status == .on ? L("включена") : guardEnabled ? L("не подключена") : L("защита выключена")) {
                 Button(L("Открыть")) { SettingsWindow.shared.show(.vpn) }
-            } label: {
-                Text(L("Остановка без VPN"))
-                switch AntigravityGuard.status {
-                case .on: Text(L("включена"))
-                default: Text(guardEnabled ? L("не подключена") : L("защита выключена"))
-                }
             }
         } header: { Text(L("Защита VPN")) } footer: {
             Footnote(text: L("Пока связь с Google идёт мимо VPN, Antigravity останавливается, не дойдя до модели, а Cooldown ставит приложение на паузу. Cooldown добавляет в настройки Antigravity только свою запись (хук), остальное не трогает."))
@@ -1046,13 +1054,18 @@ private struct AboutPane: View {
         Section {
             if let repo { Link(destination: repo) { LabeledContent(L("Исходный код"), value: "GitHub") } }
             LabeledContent(L("Лицензия"), value: "MIT")
-            // A row like the others, not a red button: quitting loses nothing and is undone by
-            // opening Cooldown again, so it needs no warning (HIG: confirm only what can't be undone).
-            LabeledContent {
+        }
+    }
+}
+
+/// Quitting, alone at the very bottom of About: it changes no setting, so it sits apart and last.
+/// A plain row, not a red button: it loses nothing and is undone by opening Cooldown again,
+/// so it needs no warning (HIG: confirm only what can't be undone).
+private struct QuitSection: View {
+    var body: some View {
+        Section {
+            ActionRow(title: L("Выйти из Cooldown"), detail: L("Значок пропадёт из строки меню до следующего запуска.")) {
                 Button(L("Выйти")) { NSApp.terminate(nil) }
-            } label: {
-                Text(L("Выйти из Cooldown"))
-                Text(L("Значок пропадёт из строки меню до следующего запуска."))
             }
         }
     }

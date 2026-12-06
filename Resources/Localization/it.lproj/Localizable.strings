@@ -340,6 +340,7 @@
 "Агенты выходят через разные адреса — по каждому ниже." = "Gli agenti escono da indirizzi diversi: vedi ciascuno sotto.";
 "Агенты ждут" = "Gli agenti aspettano";
 "Агенты ждут, когда вы вернётесь." = "Gli agenti aspettano che tu torni.";
+"Агенты и iPhone" = "Agenti e iPhone";
 "Агенты не выходят в сеть мимо VPN" = "Gli agenti non vanno mai online aggirando la VPN";
 "Агенты не защищены" = "Agenti non protetti";
 "Агенты не устают, а вы — да. Может, на сегодня всё?" = "Gli agenti non si stancano, tu sì. Chiudiamo qui per oggi?";
@@ -347,7 +348,6 @@
 "Агенты работают без проверки VPN." = "Gli agenti lavorano senza controllo della VPN.";
 "Агенты скучают без дела." = "Gli agenti si annoiano senza niente da fare.";
 "Агенты снова выходят в сеть через VPN, всё продолжено." = "Gli agenti escono di nuovo in rete tramite la VPN, tutto è ripreso.";
-"Агенты, защита VPN и iPhone" = "Agenti, protezione VPN e iPhone";
 "Агенты, защита VPN и iPhone — всё в порядке" = "Agenti, protezione VPN e iPhone: tutto a posto";
 "Адрес %@ запрещён в настройках защиты." = "L’indirizzo %@ è bloccato nelle impostazioni di protezione.";
 "Адрес запрещён." = "Indirizzo bloccato.";
