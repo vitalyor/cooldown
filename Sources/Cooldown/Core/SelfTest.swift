@@ -290,6 +290,17 @@ enum SelfTest {
         expect(!AgentActivity.isSpent(.codex, remaining: 0, limitReached: false, stopped: false), "codex 100% alone is not spent")
         expect(AgentActivity.isSpent(.codex, remaining: 0, limitReached: true, stopped: false), "codex says reached")
         expect(AgentActivity.isSpent(.codex, remaining: 0, limitReached: false, stopped: true), "codex turn stopped by the limit")
+        // Stopped at 99 % of the week: the week ran out, not the five hours. // l10n:skip
+        expect(AgentActivity.weekStopped(session: 7, weekly: 99), "a 99 % week is the stop") // l10n:skip
+        expect(!AgentActivity.weekStopped(session: 99, weekly: 99), "five hours out too: their reset first") // l10n:skip
+        expect(!AgentActivity.weekStopped(session: 7, weekly: 80), "a week with room is not the stop") // l10n:skip
+        // The limit reset by hand: a later reading shows it open, an earlier one proves nothing. // l10n:skip
+        let stop = Date(timeIntervalSince1970: 1_800_000_000)
+        expect(AgentActivity.openedEarly(session: 0, weekly: 0, limitReached: false, fetchedAt: stop.addingTimeInterval(60), since: stop), "reset by hand is seen") // l10n:skip
+        expect(!AgentActivity.openedEarly(session: 7, weekly: 98, limitReached: false, fetchedAt: stop.addingTimeInterval(-60), since: stop), "a reading before the stop proves nothing") // l10n:skip
+        expect(!AgentActivity.openedEarly(session: 0, weekly: 99, limitReached: false, fetchedAt: stop.addingTimeInterval(60), since: stop), "the week still out") // l10n:skip
+        expect(!AgentActivity.openedEarly(session: 0, weekly: 0, limitReached: true, fetchedAt: stop.addingTimeInterval(60), since: stop), "the service says reached") // l10n:skip
+        expect(!AgentActivity.openedEarly(session: 0, weekly: 0, limitReached: false, fetchedAt: stop.addingTimeInterval(60), since: nil), "no stop time, no early reset") // l10n:skip
         expect(AgentActivity.isSpent(.claude, remaining: 0, limitReached: false, stopped: false), "claude at 100% is spent")
         // Setup reads the tools' answers, and only those.
         expect(AgentSetup.claudeSignedIn(#"{"loggedIn": true, "authMethod": "claude.ai"}"#) == true, "claude signed in")

@@ -313,10 +313,27 @@ final class AgentActivity: ObservableObject {
         return provider == .claude && remaining < 0.5
     }
 
+    /// A turn stopped by the limit while the week reads 99 % and the five hours are far from it:
+    /// the week ran out (it is rounded down), so its reset, not the five-hour one, is when work goes on.
+    nonisolated static func weekStopped(session: Double?, weekly: Double?) -> Bool {
+        (weekly ?? 0) >= 99 && (session ?? 0) < 99
+    }
+
+    /// The limit came back before its time (reset by hand or by the service): a reading taken
+    /// well after the stop shows neither window near the end. A reading from before the stop
+    /// (or just around it) proves nothing.
+    nonisolated static func openedEarly(session: Double?, weekly: Double?, limitReached: Bool,
+                                        fetchedAt: Date, since: Date?) -> Bool {
+        guard let since, fetchedAt > since.addingTimeInterval(30), !limitReached, let session, session < 90 else { return false }
+        return (weekly ?? 0) < 99
+    }
+
     static func spent(_ provider: ProviderID, now: Date = Date()) -> Date? {
         // The week spent: work waits for the weekly reset, whatever the five-hour window says.
+        // Or 99 % (rounded down) when a turn really was stopped by this week's limit.
         if let s = AppModel.shared.store(provider).snapshot, let week = s.weekly, !week.isExpired(at: now),
-           week.usedPercent >= 100, provider != .codex || s.limitReached {
+           week.usedPercent >= 100 && (provider != .codex || s.limitReached)
+            || week.usedPercent >= 99 && limitHit[provider].map({ abs($0.timeIntervalSince(week.resetsAt)) < 30 * 60 }) == true {
             if provider == .codex { AutoResume.codexSpentUntil = week.resetsAt }
             return week.resetsAt
         }
@@ -385,7 +402,10 @@ final class AgentActivity: ObservableObject {
     /// "limit spent" card, with when work can go on.
     private func stoppedByLimit(_ provider: ProviderID, name: String, opener: Opener) {
         guard !AppModel.shared.demoActive else { return }
-        let reset = Self.spent(provider) ?? AppModel.shared.store(provider).snapshot?.session?.resetsAt
+        let snapshot = AppModel.shared.store(provider).snapshot
+        let week = snapshot?.weekly.flatMap { $0.isExpired(at: Date()) ? nil : $0 }
+        let weekOut = week.map { Self.weekStopped(session: snapshot?.session?.usedPercent, weekly: $0.usedPercent) } ?? false
+        let reset = Self.spent(provider) ?? (weekOut ? week?.resetsAt : nil) ?? snapshot?.session?.resetsAt
         if let reset { Self.limitHit[provider] = reset }
         if let reset {
             // checkThresholds must not post its own "limit spent" card for this window as well.

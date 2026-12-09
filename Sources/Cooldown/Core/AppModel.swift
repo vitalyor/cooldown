@@ -641,6 +641,15 @@ final class AppModel: ObservableObject {
 
     private var confirmAsked: [ProviderID: Date] = [:]
 
+    private func openedEarly(_ provider: ProviderID) -> Bool {
+        guard let s = store(provider).snapshot, !s.isFutureDated(Date()) else { return false }
+        let now = Date()
+        return AgentActivity.openedEarly(session: s.session.flatMap { $0.isExpired(at: now) ? nil : $0.usedPercent },
+                                         weekly: s.weekly.flatMap { $0.isExpired(at: now) ? nil : $0.usedPercent },
+                                         limitReached: s.limitReached, fetchedAt: s.fetchedAt,
+                                         since: Settings.pendingResetSince(provider))
+    }
+
     /// A reading taken after the reset shows the new window: little used, or a reset hours away.
     private func resetConfirmed(_ provider: ProviderID, after pending: Date) -> Bool {
         // A reading from the future (the clock was set back) confirms nothing.
@@ -665,8 +674,12 @@ final class AppModel: ObservableObject {
         for provider in ProviderID.allCases {
             // A minute past the time, and only once a fresh reading shows the window really started
             // over: the reset time is rounded and the server's own clock may be a little behind.
-            guard let pending = Settings.pendingReset(provider), Date() >= pending.addingTimeInterval(60) else { continue }
-            if !resetConfirmed(provider, after: pending) && Date() < pending.addingTimeInterval(15 * 60) {
+            // Or earlier, when a reading after the stop shows the limit open again (reset by hand).
+            guard let pending = Settings.pendingReset(provider) else { continue }
+            let early = Date() < pending.addingTimeInterval(60) && openedEarly(provider)
+            guard early || Date() >= pending.addingTimeInterval(60) else { continue }
+            if early { AgentActivity.trace("\(provider.rawValue): limit open again before \(pending.ISO8601Format())") }
+            if !early && !resetConfirmed(provider, after: pending) && Date() < pending.addingTimeInterval(15 * 60) {
                 if Date().timeIntervalSince(confirmAsked[provider] ?? .distantPast) > 55 {
                     confirmAsked[provider] = Date()
                     Task { await self.store(provider).refreshLimits(force: true) }

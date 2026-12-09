@@ -243,7 +243,17 @@ enum Settings {
     }
 
     static func setPendingReset(_ provider: ProviderID, _ date: Date?) {
+        let old = pendingReset(provider)
         defaults.set(date?.timeIntervalSince1970 ?? 0, forKey: "pendingReset.\(provider.rawValue)")
+        // Since when it is awaited: a reading after that moment can show it came back early.
+        if let date, old.map({ abs($0.timeIntervalSince(date)) >= 1800 }) ?? true {
+            defaults.set(Date().timeIntervalSince1970, forKey: "pendingResetSince.\(provider.rawValue)")
+        }
+    }
+
+    static func pendingResetSince(_ provider: ProviderID) -> Date? {
+        let value = defaults.double(forKey: "pendingResetSince.\(provider.rawValue)")
+        return value > 0 ? Date(timeIntervalSince1970: value) : nil
     }
 
     static var notifiedKeys: [String] {
