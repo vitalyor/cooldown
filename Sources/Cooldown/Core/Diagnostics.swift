@@ -232,7 +232,7 @@ final class Diagnostics: ObservableObject {
     /// Plain text for copying.
     var report: String {
         var lines = ["Cooldown \(GitHubUpdater.current) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
-                     L("Проверено: %@", "\((finished ?? Date()).formatted(date: .abbreviated, time: .shortened))"), ""]
+                     L("Проверено: %@", "\((finished ?? Date()).formatted(Format.zoned(.dateTime.day().month(.abbreviated).hour().minute())))"), ""]
         for check in checks {
             let mark: String
             switch check.verdict {

@@ -344,6 +344,7 @@ final class RouteGuard: ObservableObject {
     /// Returns what went wrong, if anything.
     static func setEnabled(_ on: Bool) -> String? {
         Settings.set(on, forKey: SettingsKey.guardEnabled)
+        Settings.set(true, forKey: SettingsKey.guardDecided)
         var problems: [String] = []
         for agent in AgentHooks.Agent.allCases {
             do {

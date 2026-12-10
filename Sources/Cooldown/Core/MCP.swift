@@ -295,14 +295,14 @@ enum CooldownMCP {
         }
         if let millis = Num.double(cache["fetchedAtMs"]) {
             let fetched = Date(timeIntervalSince1970: millis / 1000)
-            lines.append("read at: \(fetched.formatted(date: .abbreviated, time: .standard))")
+            lines.append("read at: \(fetched.formatted(Format.zoned(.dateTime.day().month(.abbreviated).year().hour().minute().second())))")
         }
         return lines.isEmpty ? "No cached Claude limits are available yet." : lines.joined(separator: "\n")
     }
 
     private static func resetSuffix(_ raw: Any?) -> String {
         guard let text = raw as? String, let date = ISO8601DateFormatter().date(from: text) else { return "" }
-        return ", resets \(date.formatted(date: .abbreviated, time: .shortened))"
+        return ", resets \(date.formatted(Format.zoned(.dateTime.day().month(.abbreviated).year().hour().minute())))"
     }
 
     private static func append(_ event: [String: Any]) throws {

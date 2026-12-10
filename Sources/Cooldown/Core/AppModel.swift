@@ -531,6 +531,7 @@ final class AppModel: ObservableObject {
                     Insights.checkDay()
                     ClaudeChatList.shared.offerAgain()
                     AppModel.shared.checkResets()
+                    GuardOnboarding.check()
                 }
             },
         ]

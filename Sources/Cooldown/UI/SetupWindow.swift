@@ -85,6 +85,7 @@ struct SetupView: View {
                 }
                 AgentCard(provider: .claude)
                 AgentCard(provider: .codex)
+                GuardCard()
                 PermissionsCard()
                 Well {
                     Label(L("Попросить нейросеть"), systemImage: "sparkles").font(.system(size: 14, weight: .semibold))
@@ -238,6 +239,33 @@ private struct CommandRow: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.07)))
+    }
+}
+
+/// The VPN guard: asked here too, so nobody starts without having decided.
+private struct GuardCard: View {
+    @AppStorage(SettingsKey.guardEnabled) private var enabled = false
+    @AppStorage(SettingsKey.guardDecided) private var decided = false
+
+    var body: some View {
+        Well {
+            HStack {
+                Text(L("Защита VPN")).font(.system(size: 16, weight: .semibold))
+                Spacer()
+                if enabled {
+                    Label(L("Включена"), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.mintText).font(.callout)
+                } else if decided {
+                    Text(L("Выключена")).foregroundStyle(.secondary).font(.callout)
+                }
+            }
+            Footnote(text: L("Если вы заходите в Claude, ChatGPT или Gemini через VPN, включите её. Когда VPN отваливается или ещё не подключился, Cooldown ставит агентов на паузу, чтобы сервисы не увидели ваш настоящий адрес. Пока VPN работает, ничего не меняется."))
+            if !enabled {
+                HStack(spacing: 8) {
+                    Button(L("Включить защиту")) { GuardOnboarding.turnOn() }.buttonStyle(.glassProminent)
+                    if !decided { Button(L("Мне не нужен VPN")) { GuardOnboarding.notNeeded() } }
+                }
+            }
+        }
     }
 }
 

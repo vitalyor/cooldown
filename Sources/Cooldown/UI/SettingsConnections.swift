@@ -17,6 +17,7 @@ struct ConnectionStatus: Equatable {
             if AntigravityLimits.binary == nil { return .init(text: L("Не установлен"), tone: .off) }
             return .init(text: L("Нет лимитов"), tone: .warning)
         case .vpn:
+            if Settings.guardUndecided { return .init(text: L("Не включена"), tone: .warning) }
             guard Settings.guardEnabled else { return .init(text: L("Выключена"), tone: .off) }
             if let until = Settings.guardPausedUntil, until > Date() { return .init(text: L("Пауза до %@", Format.clock(until)), tone: .warning) }
             let route = RouteGuard.shared

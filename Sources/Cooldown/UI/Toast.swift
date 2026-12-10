@@ -345,6 +345,10 @@ final class ToastController: ObservableObject {
             RouteGuard.shared.pause(3600)
         case .filterOff:
             TrafficFilter.shared.setEnabled(false)
+        case .guardOn:
+            GuardOnboarding.turnOn()
+        case .guardNotNeeded:
+            GuardOnboarding.notNeeded()
         case .guardCheck:
             Task { await RouteGuard.shared.checkNow() }
         case .guardResume:

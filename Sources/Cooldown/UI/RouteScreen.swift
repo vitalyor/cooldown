@@ -25,6 +25,7 @@ struct RouteScreen: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             hero
+            GuardSetupBanner()
             if !newExits.isEmpty { newExitWell }
             SectionTitle(text: L("Агенты"))
             Well(padding: 12) {
@@ -123,6 +124,10 @@ struct RouteScreen: View {
         let held = services.filter { self.look($0) == .held }.map { route.holdReason($0).line($0.name) }
         switch look {
         case .off:
+            if Settings.guardUndecided {
+                return HeroState(symbol: "exclamationmark.shield", color: Theme.amber, title: L("Защита VPN не включена"),
+                                 detail: L("Без неё запрос агента может уйти мимо VPN, если тот отвалится или ещё не подключился."))
+            }
             if !Settings.guardEnabled {
                 return HeroState(symbol: "shield.slash", color: .secondary, title: L("Защита VPN выключена"),
                                  detail: L("Включить её можно в настройках защиты."))
@@ -292,10 +297,11 @@ struct RouteScreen: View {
 }
 
 /// The shield in the header: the VPN country's flag while all is well, a red shield while work is
-/// held. Shown only with the guard switched on.
+/// held. With the guard switched on, or still not decided on (an amber crossed-out shield then).
 struct GuardButton: View {
     @ObservedObject private var route = RouteGuard.shared
     @AppStorage(SettingsKey.guardEnabled) private var enabled = false
+    @AppStorage(SettingsKey.guardDecided) private var decided = false
     @Binding var screen: Screen
 
     var body: some View {
@@ -334,6 +340,18 @@ struct GuardButton: View {
                 .help(offline ? L("Нет сети: агенты подождут") : asks ? L("Новый адрес VPN: ждёт вашего ответа") : help(look, paused: paused, exits: exits))
                 .accessibilityLabel(L("Защита VPN"))
             }
+        } else if !decided {
+            Button { screen = .route } label: {
+                Image(systemName: "exclamationmark.shield")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.amber)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .help(L("Защита VPN не включена"))
+            .accessibilityLabel(L("Защита VPN не включена"))
         }
     }
 
@@ -365,6 +383,39 @@ struct GuardButton: View {
         case .held: return L("Защита VPN: работа на паузе")
         case .ok: return place.isEmpty ? L("Защита VPN: всё в порядке") : L("Защита VPN: %@", place)
         default: return L("Защита VPN")
+        }
+    }
+}
+
+/// On the limits, while the VPN guard is neither on nor declined: the question, with both answers.
+struct GuardSetupBanner: View {
+    @AppStorage(SettingsKey.guardEnabled) private var enabled = false
+    @AppStorage(SettingsKey.guardDecided) private var decided = false
+
+    var body: some View {
+        if !enabled && !decided {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.shield.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Theme.amber)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Защита VPN не включена")).font(.system(size: 13.5, weight: .semibold))
+                        Text(L("Заходите в Claude или ChatGPT через VPN? Включите защиту: если VPN отвалится, агенты подождут, а не уйдут мимо него."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Button(L("Включить защиту")) { GuardOnboarding.turnOn() }
+                        .buttonStyle(.glassProminent).tint(Theme.amber)
+                    Button(L("Мне не нужен VPN")) { GuardOnboarding.notNeeded() }
+                        .buttonStyle(.glass)
+                }
+                .controlSize(.small)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.amber.opacity(0.12)))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.amber.opacity(0.3), lineWidth: 1))
         }
     }
 }

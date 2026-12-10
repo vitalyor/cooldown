@@ -43,6 +43,10 @@ enum ToastAction: Equatable {
     case letCool(String)
     /// The traffic filter off (when it stopped answering).
     case filterOff
+    /// The VPN guard on, from the card that asks about it (GuardOnboarding).
+    case guardOn
+    /// "No VPN needed": the guard off and not asked about again.
+    case guardNotNeeded
 
     /// The address of the chat this action opens, when it opens one (for a system notification).
     var link: URL? {
@@ -75,6 +79,8 @@ enum ToastAction: Equatable {
         case .keepWarm: return L("Продлить на час")
         case .letCool: return L("Не нужно")
         case .filterOff: return L("Выключить фильтр")
+        case .guardOn: return L("Включить защиту")
+        case .guardNotNeeded: return L("Мне не нужен VPN")
         case .timeZoneSnooze(let seconds): return seconds < 2 * 3600 ? L("Отложить на час") : L("Отложить на день")
         case .openSchedule: return L("Задача после сброса…")
         case .installUpdate: return L("Перезапустить")

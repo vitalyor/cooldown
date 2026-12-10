@@ -6,6 +6,7 @@ enum Entry {
     @MainActor
     static func main() {
         let arguments = CommandLine.arguments
+        Settings.applyTimeZone()
         if arguments.contains("--mcp") { CooldownMCP.run() }
         if arguments.contains(ClaudeStatusLine.flag) { ClaudeStatusLine.run() }
         // Started from inside a Claude Code session, the app inherits that session's variables

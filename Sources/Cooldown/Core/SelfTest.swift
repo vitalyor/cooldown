@@ -294,6 +294,17 @@ enum SelfTest {
         expect(AgentActivity.weekStopped(session: 7, weekly: 99), "a 99 % week is the stop") // l10n:skip
         expect(!AgentActivity.weekStopped(session: 99, weekly: 99), "five hours out too: their reset first") // l10n:skip
         expect(!AgentActivity.weekStopped(session: 7, weekly: 80), "a week with room is not the stop") // l10n:skip
+        // Times in Cooldown's own zone, whatever the Mac's is. // l10n:skip
+        let savedZone = NSTimeZone.default
+        NSTimeZone.default = TimeZone(identifier: "Europe/Moscow")!
+        expect(Format.clock(Date(timeIntervalSince1970: 1_797_004_800)).hasPrefix("19"), "a reset shown in Cooldown's zone") // l10n:skip
+        NSTimeZone.default = TimeZone(identifier: "America/New_York")!
+        expect(Format.clock(Date(timeIntervalSince1970: 1_797_004_800)).hasPrefix("11"), "and follows a change of it") // l10n:skip
+        NSTimeZone.default = savedZone
+        // The VPN guard turns itself on only where the services need a VPN. // l10n:skip
+        expect(GuardOnboarding.needsVPN(region: "RU", forbidden: Settings.guardForbidden), "Russia needs a VPN") // l10n:skip
+        expect(!GuardOnboarding.needsVPN(region: "DE", forbidden: Settings.guardForbidden), "Germany does not") // l10n:skip
+        expect(!GuardOnboarding.needsVPN(region: nil, forbidden: Settings.guardForbidden), "no region, no guess") // l10n:skip
         // The limit reset by hand: a later reading shows it open, an earlier one proves nothing. // l10n:skip
         let stop = Date(timeIntervalSince1970: 1_800_000_000)
         expect(AgentActivity.openedEarly(session: 0, weekly: 0, limitReached: false, fetchedAt: stop.addingTimeInterval(60), since: stop), "reset by hand is seen") // l10n:skip

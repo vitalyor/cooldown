@@ -273,6 +273,7 @@
 "Mac заблокирован" = "O Mac está bloqueado";
 "Mac заблокирован. Отправлю, как только его разблокируют." = "O Mac está bloqueado. Vou enviar assim que ele for desbloqueado.";
 "Mac на связи" = "O Mac está online";
+"Mac настроен на страну, где Claude и ChatGPT работают только через VPN. Если VPN отвалится, Cooldown поставит агентов на паузу, чтобы сервисы не увидели ваш настоящий адрес. Пока VPN работает, ничего не меняется." = "Este Mac está configurado para um país onde Claude e ChatGPT só funcionam por VPN. Se a VPN cair, o Cooldown pausa seus agentes para que os serviços não vejam seu endereço real. Enquanto a VPN funcionar, nada muda.";
 "Mac не в сети" = "O Mac está offline";
 "Mac не в сети. Выполнится, когда он проснётся." = "O Mac está offline. Será feito quando ele acordar.";
 "Mac не на связи — то, что ждёт сброса лимита, не продолжится, пока он не вернётся" = "O Mac está offline — o que aguarda o reinício do limite não vai continuar até ele voltar";
@@ -359,6 +360,7 @@
 "Без изменений" = "Sem mudanças";
 "Без названий чатов и личных данных; никуда не отправляется." = "Sem nomes de chats nem dados pessoais; não é enviado a lugar nenhum.";
 "Без названия" = "Sem título";
+"Без неё запрос агента может уйти мимо VPN, если тот отвалится или ещё не подключился." = "Sem ela, uma solicitação de um agente pode sair por fora da VPN se ela cair ou ainda não tiver conectado.";
 "Без них Cooldown не сможет сообщить, когда экран заблокирован." = "Sem elas, o Cooldown não consegue avisar você com a tela bloqueada.";
 "Без приложения Codex не работают автопродолжение и карточки запросов; лимиты читаются через codex." = "Sem o app Codex, a retomada automática e os cartões de solicitação não funcionam; os limites são lidos pelo codex.";
 "Без этого Cooldown не может показать лимиты. Настройка займёт пару минут." = "Sem isso, o Cooldown não consegue mostrar os limites. A configuração leva alguns minutos.";
@@ -383,6 +385,7 @@
 "В релизе нет SHA256SUMS.txt — обновление не установлено." = "A versão não tem SHA256SUMS.txt — a atualização não foi instalada.";
 "В среднем на одну задачу: доля лимита на 5 часов, токены и время. Помогает выбрать модель под задачу." = "Em média por tarefa: fatia do limite de 5 horas, tokens e tempo. Ajuda a escolher o modelo para cada trabalho.";
 "В углу экрана появляется карточка: агент закончил, просит разрешения выполнить команду или упёрся в лимит. Отвечать можно прямо на ней, не переключаясь в окно агента." = "Um cartão aparece no canto da tela: um agente terminou, pede permissão para executar um comando ou atingiu um limite. Você pode responder nele mesmo, sem trocar para a janela do agente.";
+"В этом поясе Cooldown показывает время сброса лимитов, карточки, «сегодня» и тихие часы. Пояс Mac, который видят программы и сайты, не меняется." = "O Cooldown mostra neste fuso os reinícios de limites, os cartões, “hoje” e as horas de silêncio. O fuso do Mac, que apps e sites veem, não muda.";
 "Вариант ответа не найден." = "Opção de resposta não encontrada.";
 "Ваш Mac" = "Seu Mac";
 "Ваш ответ" = "Sua resposta";
@@ -399,10 +402,11 @@
 "Виден чат «%@»" = "O chat “%@” está visível";
 "Вижу: США" = "Vejo: EUA";
 "Включаю…" = "Ativando…";
+"Включена" = "Ativada";
 "Включите «Cooldown для iPhone» и нажмите «Добавить iPhone»" = "Ative “Cooldown para iPhone” e clique em “Adicionar iPhone”";
 "Включить автопродолжение" = "Ativar retomada automática";
-"Включить в настройках" = "Ativar nos Ajustes";
 "Включить её можно в настройках защиты." = "Você pode ligá-la nos ajustes de proteção.";
+"Включить защиту" = "Ativar proteção";
 "Включить снова" = "Ativar de novo";
 "Войдите аккаунтом Claude с подпиской Pro или Max." = "Entre com uma conta Claude com Pro ou Max.";
 "Войдите в %@" = "Entrar em %@";
@@ -460,7 +464,7 @@
 "Где установлено" = "Onde está instalado";
 "Год работы" = "Ano de trabalho";
 "Готовность" = "Prontidão";
-"Готовность и запуск" = "Prontidão e início";
+"Готовность, запуск и время" = "Prontidão, início e hora";
 "Готово" = "Pronto";
 "Готово." = "Pronto.";
 "Готово. Вернитесь в Cooldown и нажмите «Проверить снова». Это окно можно закрыть." = "Pronto. Volte ao Cooldown e clique em “Verificar de novo”. Você pode fechar esta janela.";
@@ -518,9 +522,11 @@
 "Если VPN вывел в сеть через адрес, которого Cooldown ещё не видел, работа встаёт на паузу, пока вы не ответите на карточке: это ваш VPN или нет. Выключено — работа идёт, а карточка просто спрашивает. Выключите, если VPN меняет адрес при каждом подключении." = "Se a VPN levar você à rede por um endereço que o Cooldown ainda não viu, o trabalho pausa até você responder no cartão: se é a sua VPN ou não. Desligado — o trabalho continua e o cartão só pergunta. Desligue se a sua VPN muda de endereço a cada conexão.";
 "Если VPN отвалился, Claude Code и Codex не отправляют ваши сообщения, а приложения агентов замирают. Ничего не закрывается и не теряется." = "Se a VPN cair, o Claude Code e o Codex não enviam suas mensagens, e os apps dos agentes congelam. Nada é fechado ou perdido.";
 "Если VPN отвалился, агенты замирают и ничего не отправляют, а когда VPN вернётся, продолжают с того же места. Ни один запрос не уйдёт с вашего настоящего адреса." = "Se a VPN cair, os agentes congelam e não enviam nada; quando a VPN volta, continuam do mesmo ponto. Nenhuma solicitação sai do seu endereço real.";
+"Если VPN отвалится, агенты подождут, пока он вернётся. Настройки — в разделе «Защита VPN»." = "Se a VPN cair, seus agentes esperam até ela voltar. Os ajustes ficam em “Proteção VPN”.";
 "Если браузер показал код, вставьте его сюда:" = "Se o navegador mostrar um código, cole-o aqui:";
 "Если в вашем темпе окно закончится до времени сброса." = "Se, no seu ritmo, a janela acabar antes da hora da restauração.";
 "Если вернуться позже, Claude перечитает весь разговор заново." = "Se voltar depois, o Claude relê a conversa inteira.";
+"Если вы заходите в Claude, ChatGPT или Gemini через VPN, включите её. Когда VPN отваливается или ещё не подключился, Cooldown ставит агентов на паузу, чтобы сервисы не увидели ваш настоящий адрес. Пока VPN работает, ничего не меняется." = "Se você acessa Claude, ChatGPT ou Gemini por VPN, ative-a. Quando a VPN cai ou ainda não conectou, o Cooldown pausa seus agentes para que os serviços não vejam seu endereço real. Enquanto a VPN funcionar, nada muda.";
 "Если вы пользуетесь Claude Code, Codex или другим помощником, который умеет выполнять команды, скопируйте текст и вставьте ему. Он сделает всё сам и объяснит каждый шаг." = "Se você usa Claude Code, Codex ou outro assistente que execute comandos, copie este texto e cole lá. Ele fará tudo e explicará cada passo.";
 "Если загрузка не удалась, включите VPN и повторите. Либо установите через Homebrew, если он у вас есть:" = "Se o download falhar, ative uma VPN e tente de novo. Ou instale com Homebrew, se tiver:";
 "Если не горит — пусть подождёт до сброса." = "Se não for urgente, deixe esperar o reset.";
@@ -615,10 +621,15 @@
 "Запустите claude в Терминале и проверьте вход; затем повторите проверку." = "Rode claude no Terminal, confira o login e verifique de novo.";
 "Запустить" = "Iniciar";
 "Запущено: «%@»" = "Iniciada: “%@”";
+"Заходите в Claude или ChatGPT через VPN?" = "Você usa Claude ou ChatGPT por VPN?";
+"Заходите в Claude или ChatGPT через VPN? Включите защиту: если VPN отвалится, агенты подождут, а не уйдут мимо него." = "Você usa Claude ou ChatGPT por VPN? Ative a proteção: se a VPN cair, os agentes esperam em vez de sair por fora dela.";
 "Защита VPN" = "Proteção VPN";
+"Защита VPN включена" = "Proteção VPN ativada";
+"Защита VPN включена не полностью" = "Proteção VPN ativada só em parte";
 "Защита VPN выключена" = "Proteção VPN desligada";
 "Защита VPN выключена на время" = "Proteção VPN desligada por enquanto";
 "Защита VPN на паузе: VPN не проверяется." = "Proteção VPN em pausa: a VPN não está sendo verificada.";
+"Защита VPN не включена" = "Proteção VPN desativada";
 "Защита VPN сейчас не пускает запросы к Claude" = "A proteção VPN não está deixando passar pedidos ao Claude agora";
 "Защита VPN сейчас не пускает запросы к Codex" = "A proteção VPN não está deixando passar pedidos ao Codex agora";
 "Защита VPN: %@" = "Proteção VPN: %@";
@@ -664,6 +675,7 @@
 "Каждые 5 минут" = "A cada 5 minutos";
 "Каждые несколько секунд Cooldown спрашивает Anthropic, OpenAI и Google, из какой страны они вас видят. Тем же путём, что и агенты, поэтому VPN может быть включён и на Mac, и на роутере." = "A cada poucos segundos o Cooldown pergunta à Anthropic, à OpenAI e ao Google em que país eles veem você, pelo mesmo caminho dos agentes; assim a VPN pode estar no Mac ou no roteador.";
 "Как будто агент поработал, пока вас нет: на iPhone плашка «работает» с таймером, через 40 секунд — уведомление «готово», и плашка закрывается. На Mac ничего не запускается." = "Como se um agente tivesse trabalhado enquanto você estava fora: no iPhone, uma Atividade ao Vivo mostra “trabalhando” com um cronômetro; após 40 segundos chega a notificação “concluído” e a atividade fecha. Nada roda no Mac.";
+"Как в системе — %@" = "Igual ao sistema — %@";
 "Как выглядит значок и что он показывает" = "Como o ícone aparece e o que ele mostra";
 "Как обычно: к этому моменту недели уходит около %@." = "Como sempre: a esta altura da semana, cerca de %@ já foi gasto.";
 "Как показывать" = "Como mostrar";
@@ -759,6 +771,7 @@
 "Лучшие идеи часто приходят утром. Проверим?" = "As melhores ideias costumam vir de manhã. Vamos testar?";
 "Мастер настройки" = "Assistente de configuração";
 "Мелочи подождут, главное — сейчас." = "O que é pequeno pode esperar; o principal é agora.";
+"Мне не нужен VPN" = "Não preciso de VPN";
 "Модели" = "Modelos";
 "Модель не указана" = "Modelo não informado";
 "Может менять файлы в этой папке" = "Pode alterar arquivos nesta pasta";
@@ -799,6 +812,7 @@
 "Настройки уведомлений" = "Ajustes de notificações";
 "Настройки…" = "Ajustes…";
 "Не видно, какая задача в диалоге последняя." = "Não dá para saber qual tarefa da conversa é a mais recente.";
+"Не включена" = "Não ativada";
 "Не выбрана" = "Não escolhida";
 "Не ждать" = "Não esperar";
 "Не запущено: «%@»" = "Não iniciada: “%@”";
@@ -1379,6 +1393,7 @@
 "Тишина" = "Silêncio";
 "Тишина, темнота и вы. Не засиживайтесь." = "Silêncio, escuridão e você. Não fique acordado até tarde.";
 "Тишина. Лимит копит силы." = "Tudo quieto. O limite está recarregando.";
+"Тогда включите защиту VPN. Без неё запрос агента может уйти мимо VPN, если тот отвалится или ещё не подключился, и сервис увидит ваш настоящий адрес. С защитой агенты подождут, пока VPN вернётся." = "Então ative a proteção VPN. Sem ela, uma solicitação de um agente pode sair por fora da VPN se ela cair ou ainda não tiver conectado, e o serviço vê seu endereço real. Com a proteção, os agentes esperam a VPN voltar.";
 "Токены" = "Tokens";
 "Токены считаются по Claude Code на этом Mac. Чаты и Cowork в Claude Desktop не хранят расход на Mac — их работу видно на вкладке «Задачи»." = "Os tokens são contados a partir do Claude Code neste Mac. Chats e Cowork no Claude Desktop não guardam o gasto no Mac — o trabalho deles aparece na aba “Tarefas”.";
 "Токены, деньги и доля недели для Codex и Claude — CSV для Numbers или Excel." = "Tokens, dinheiro e fatia da semana do Codex e do Claude — CSV para Numbers ou Excel.";
@@ -1435,6 +1450,7 @@
 "Хорошо, не продлеваю." = "Tudo bem, não vou estender.";
 "Цель диалога не активна — решите, что с ней делать." = "O objetivo da conversa não está ativo — decida o que fazer com ele.";
 "Часовой пояс" = "Fuso horário";
+"Часовой пояс Cooldown" = "Fuso horário do Cooldown";
 "Часовой пояс Mac — %@, а VPN выходит в стране «%@». Приложения и сайты видят и то и другое, и несовпадение заметно." = "O fuso horário do Mac é %@, mas a VPN sai em %@. Apps e sites veem os dois, e a diferença aparece.";
 "Часовой пояс выдаёт VPN" = "O fuso horário denuncia a VPN";
 "Часы iPhone спешат на %@ мин относительно Mac, поэтому команда не выполнена. Включите на iPhone «Настройки → Основные → Дата и время → Автоматически»." = "O relógio do iPhone está %@ min adiantado em relação ao Mac, por isso o comando não foi executado. No iPhone, ative Ajustes → Geral → Data e Hora → Ajustar Automaticamente.";
@@ -1499,7 +1515,7 @@
 "вчера в %@" = "ontem às %@";
 "выбран вами" = "escolhido por você";
 "выключены" = "desativadas";
-"готовность разрешения автозапуск вход частота проверка лимитов" = "prontidão permissões início login frequência verificação limites";
+"готовность разрешения автозапуск вход частота проверка лимитов часовой пояс время" = "prontidão permissões início login frequência verificação limites fuso horário hora";
 "готово" = "pronta";
 "демо" = "Demo";
 "день|дня|дней" = "dia|dias";

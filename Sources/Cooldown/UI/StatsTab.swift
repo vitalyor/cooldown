@@ -87,7 +87,7 @@ private func timeAxis(_ range: StatsRange) -> some AxisContent {
         AxisGridLine().foregroundStyle(.secondary.opacity(0.12))
         AxisValueLabel {
             if let date = value.as(Date.self) {
-                Text(range == .day ? Format.clock(date) : date.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.locale)))
+                Text(range == .day ? Format.clock(date) : date.formatted(Format.zoned(.dateTime.day().month(.abbreviated).locale(AppLanguage.locale))))
                     .font(.caption2)
             }
         }
@@ -130,7 +130,7 @@ private struct LimitsHistory: View {
             ])
             let times = Pace.exhaustions(store.samples, since: now.addingTimeInterval(-range.interval))
             if !times.isEmpty {
-                Label(L("Упирались в лимит: ") + times.suffix(8).map { $0.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(AppLanguage.locale)) }.joined(separator: ", "),
+                Label(L("Упирались в лимит: ") + times.suffix(8).map { $0.formatted(Format.zoned(.dateTime.weekday(.abbreviated).hour().minute().locale(AppLanguage.locale))) }.joined(separator: ", "),
                       systemImage: "exclamationmark.circle")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
@@ -337,7 +337,7 @@ extension ProjectsBreakdown {
     }
 
     private func turnDetail(_ turn: TurnLog.Turn) -> String {
-        var parts = [turn.ended.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(AppLanguage.locale))]
+        var parts = [turn.ended.formatted(Format.zoned(.dateTime.day().month(.abbreviated).hour().minute().locale(AppLanguage.locale)))]
         if let seconds = turn.seconds, seconds >= 60 { parts.append(Format.duration(seconds)) }
         if let tokens = turn.tokens, tokens > 0 { parts.append(L("%@ токенов", "\(Format.tokens(tokens))")) }
         return parts.joined(separator: " · ")
@@ -385,7 +385,7 @@ private struct ProjectTasks: View {
     }
 
     private func detail(_ turn: TurnLog.Turn) -> String {
-        var parts = [turn.ended.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(AppLanguage.locale))]
+        var parts = [turn.ended.formatted(Format.zoned(.dateTime.weekday(.abbreviated).hour().minute().locale(AppLanguage.locale)))]
         if let seconds = turn.seconds, seconds >= 60 { parts.append(Format.duration(seconds)) }
         if let tokens = turn.tokens, tokens > 0 { parts.append(Format.tokens(tokens)) }
         if let model = turn.model { parts.append(model) }

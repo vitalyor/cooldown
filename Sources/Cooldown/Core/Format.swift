@@ -2,6 +2,13 @@ import Foundation
 
 // l10n:file-skip — texts here are already wrapped in L().
 enum Format {
+    /// A date style in Cooldown's zone (`.formatted` otherwise uses the system's).
+    static func zoned(_ style: Date.FormatStyle) -> Date.FormatStyle {
+        var style = style
+        style.timeZone = NSTimeZone.default
+        return style
+    }
+
     private static let hourMinute: DateFormatter = make("HHmm")
     private static let weekdayTime: DateFormatter = make("EEEHHmm")
     private static let dayMonth: DateFormatter = make("dMMMM")
@@ -16,20 +23,26 @@ enum Format {
 
     static func percent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
 
+    /// A formatter in Cooldown's zone, which can change while it runs (Settings → General).
+    private static func zoned(_ formatter: DateFormatter) -> DateFormatter {
+        formatter.timeZone = NSTimeZone.default
+        return formatter
+    }
+
     /// "11:15", "tomorrow at 09:40" or "Fri 10:56".
     static func time(_ date: Date, now: Date = Date()) -> String {
         let calendar = Calendar.current
-        if calendar.isDate(date, inSameDayAs: now) { return hourMinute.string(from: date) }
+        if calendar.isDate(date, inSameDayAs: now) { return zoned(hourMinute).string(from: date) }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
-            return L("завтра в %@", hourMinute.string(from: date))
+            return L("завтра в %@", zoned(hourMinute).string(from: date))
         }
-        return weekdayTime.string(from: date)
+        return zoned(weekdayTime).string(from: date)
     }
 
-    static func clock(_ date: Date) -> String { hourMinute.string(from: date) }
+    static func clock(_ date: Date) -> String { zoned(hourMinute).string(from: date) }
 
     /// "18 October".
-    static func day(_ date: Date) -> String { dayMonth.string(from: date) }
+    static func day(_ date: Date) -> String { zoned(dayMonth).string(from: date) }
 
     /// A word that agrees with the number: `forms` is "one|few|many" in the person's language
     /// (as many forms as it has).
@@ -86,11 +99,11 @@ enum Format {
         if seconds < 60 { return L("только что") }
         if seconds < 3600 { return L("%@ мин назад", "\(Int(seconds / 60))") }
         let calendar = Calendar.current
-        if calendar.isDate(date, inSameDayAs: now) { return L("сегодня в %@", hourMinute.string(from: date)) }
+        if calendar.isDate(date, inSameDayAs: now) { return L("сегодня в %@", zoned(hourMinute).string(from: date)) }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
-            return L("вчера в %@", hourMinute.string(from: date))
+            return L("вчера в %@", zoned(hourMinute).string(from: date))
         }
-        return dayMonth.string(from: date)
+        return zoned(dayMonth).string(from: date)
     }
 
 }

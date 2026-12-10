@@ -27,6 +27,10 @@ enum SettingsKey {
     static let cardsWhenFront = "cardsWhenFront"
     static let cardsInCapture = "cardsInCapture"
     static let guardEnabled = "guardEnabled"
+    /// The time zone Cooldown shows its times in ("" = the system's).
+    static let displayTimeZone = "displayTimeZone"
+    /// The person has said whether they want the VPN guard (turned it on or off, or "no VPN needed").
+    static let guardDecided = "guardDecided"
     static let guardFreeze = "guardFreeze"
     static let guardHoldNew = "guardHoldNew"
     static let cacheWarn = "cacheWarn"
@@ -271,6 +275,27 @@ enum Settings {
     static var phoneKeepAlive: Bool { bool(SettingsKey.phoneKeepAlive, true) }
     /// Codex lost its connection to Cooldown while a task waits: restart it by itself once it is free.
     static var autoRestartAgents: Bool { bool(SettingsKey.autoRestartAgents, true) }
+
+    /// The zone Cooldown's own times are shown in: resets, cards, "today", quiet hours. The
+    /// system's zone (what apps and sites see, and what the VPN guard compares) stays as it is.
+    static var displayTimeZone: TimeZone? {
+        defaults.string(forKey: SettingsKey.displayTimeZone).flatMap { $0.isEmpty ? nil : TimeZone(identifier: $0) }
+    }
+
+    /// Makes it the process's default zone: Calendar.current and the date formatters follow it.
+    /// With "the system's", a change of the Mac's zone is followed too.
+    static func applyTimeZone() {
+        NSTimeZone.default = displayTimeZone ?? NSTimeZone.system
+        guard zoneObserver == nil else { return }
+        zoneObserver = NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
+            NSTimeZone.resetSystemTimeZone()
+            NSTimeZone.default = displayTimeZone ?? NSTimeZone.system
+        }
+    }
+    nonisolated(unsafe) private static var zoneObserver: NSObjectProtocol?
+
+    /// The VPN guard off and never decided on: Cooldown keeps asking (GuardOnboarding).
+    static var guardUndecided: Bool { !guardEnabled && !bool(SettingsKey.guardDecided, false) }
 
     private static func bool(_ key: String, _ fallback: Bool) -> Bool {
         defaults.object(forKey: key) as? Bool ?? fallback

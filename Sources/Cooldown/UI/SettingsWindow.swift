@@ -138,7 +138,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .general: return L("Готовность и запуск")
+        case .general: return L("Готовность, запуск и время")
         case .advanced: return L("Диагностика, данные и отчёт")
         case .menubar: return L("Как выглядит значок и что он показывает")
         case .notifications: return L("Карточки, звуки и тишина")
@@ -196,7 +196,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// Words to find this pane by in the sidebar's search.
     var keywords: String {
         switch self {
-        case .general: return L("готовность разрешения автозапуск вход частота проверка лимитов")
+        case .general: return L("готовность разрешения автозапуск вход частота проверка лимитов часовой пояс время")
         case .advanced: return L("дополнительно экспорт данные")
         case .menubar: return L("значок проценты линии свечение активность")
         case .notifications: return L("карточки баннеры звуки лимит сброс задачи запросы разрешения итоги проекты")
@@ -398,6 +398,7 @@ struct Footnote: View {
 private struct GeneralPane: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(SettingsKey.refreshInterval) private var refreshInterval: Double = 60
+    @AppStorage(SettingsKey.displayTimeZone) private var displayZone = ""
     @State private var launchAtLogin = LoginItem.isEnabled
     /// The switch is being set to what macOS reports: not a change by the person.
     @State private var syncingLogin = false
@@ -440,6 +441,50 @@ private struct GeneralPane: View {
             .onChange(of: refreshInterval) { _, _ in model.schedule() }
             if let problem { Footnote(text: problem) }
         } header: { Text(L("Запуск")) }
+        Section {
+            Picker(selection: $displayZone) {
+                Text(L("Как в системе — %@", Self.zoneName(NSTimeZone.system))).tag("")
+                Divider()
+                ForEach(Self.zones(including: displayZone), id: \.identifier) { zone in
+                    Text(Self.zoneName(zone)).tag(zone.identifier)
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(L("Часовой пояс Cooldown"))
+                    InfoButton(text: L("В этом поясе Cooldown показывает время сброса лимитов, карточки, «сегодня» и тихие часы. Пояс Mac, который видят программы и сайты, не меняется."))
+                }
+            }
+            .onChange(of: displayZone) { _, _ in
+                Settings.applyTimeZone()
+                model.updateMenuImage(animated: false)
+                model.updateMenuTooltip()
+            }
+        } header: { Text(L("Время")) }
+    }
+
+    /// Zones people pick most (around the services' unsupported countries and where VPNs go out),
+    /// plus the chosen one if it is elsewhere; east to west by offset.
+    private static let common = ["Europe/Kaliningrad", "Europe/Moscow", "Europe/Samara", "Asia/Yekaterinburg", "Asia/Omsk",
+                                 "Asia/Novosibirsk", "Asia/Krasnoyarsk", "Asia/Irkutsk", "Asia/Yakutsk", "Asia/Vladivostok",
+                                 "Europe/Minsk", "Europe/Kyiv", "Asia/Almaty", "Asia/Tashkent", "Asia/Bishkek", "Asia/Tbilisi",
+                                 "Asia/Yerevan", "Asia/Baku", "Europe/Istanbul", "Asia/Dubai", "Europe/Berlin", "Europe/London",
+                                 "America/New_York", "America/Chicago", "America/Los_Angeles", "Asia/Shanghai", "Asia/Tokyo"]
+
+    static func zones(including chosen: String) -> [TimeZone] {
+        let ids = common + (chosen.isEmpty || common.contains(chosen) ? [] : [chosen])
+        let now = Date()
+        return ids.compactMap(TimeZone.init(identifier:))
+            .sorted { $0.secondsFromGMT(for: now) == $1.secondsFromGMT(for: now) ? $0.identifier < $1.identifier
+                                                                                 : $0.secondsFromGMT(for: now) < $1.secondsFromGMT(for: now) }
+    }
+
+    /// "Moscow Standard Time (GMT+3)" in the person's language.
+    static func zoneName(_ zone: TimeZone) -> String {
+        let name = zone.localizedName(for: .generic, locale: AppLanguage.locale) ?? zone.identifier
+        let seconds = zone.secondsFromGMT(for: Date())
+        let hours = seconds / 3600, minutes = abs(seconds % 3600) / 60
+        let offset = "GMT" + (hours >= 0 ? "+" : "−") + "\(abs(hours))" + (minutes > 0 ? String(format: ":%02d", minutes) : "")
+        return "\(name) (\(offset))"
     }
 
     /// The switch shows what macOS says, not what was asked: a failed change or one still
