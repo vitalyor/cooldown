@@ -218,7 +218,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
 private struct SettingsRoot: View {
     @ObservedObject var navigation: SettingsNavigation
+    @ObservedObject private var updater = GitHubUpdater.shared
     @State private var search = ""
+
+    /// A new version waits: a dot on About, where it is installed.
+    private var update: Bool { updater.available != nil || updater.readyVersion != nil }
 
     /// The sidebar's groups, narrowed by the search (a group with nothing left goes away).
     private var groups: [(heading: String?, panes: [SettingsPane])] {
@@ -239,7 +243,13 @@ private struct SettingsRoot: View {
                     Section {
                         ForEach(group.panes) { pane in
                             Label {
-                                Text(pane.title)
+                                HStack {
+                                    Text(pane.title)
+                                    if pane == .about && update {
+                                        Spacer()
+                                        UpdateDot().help(L("Есть новая версия"))
+                                    }
+                                }
                             } icon: {
                                 PaneIcon(pane: pane, size: 22)
                             }
@@ -295,7 +305,7 @@ private struct PaneView: View {
             case .menubar: MenuBarPane()
             case .notifications: NotificationsPane(); QuietPane()
             case .advanced: DiagnosticsPane(); DataPane()
-            case .about: AboutPane(); HelpSection(); UpdatesPane(); QuitSection()
+            case .about: AboutPane(); UpdatesPane(); HelpSection(); QuitSection()
             case .iphone: PhonePane()
             case .vpn: GuardPane()
             case .codex: HiddenRow(provider: .codex); AgentChecks(provider: .codex); CodexPane()

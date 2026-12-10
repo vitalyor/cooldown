@@ -248,8 +248,7 @@ private struct Header: View {
             GuardButton(screen: $screen)
             FeedButton(screen: $screen)
             RefreshButton(codex: model.codex, claude: model.claude)
-            GlassIconButton(symbol: "gearshape", help: L("Настройки (⌘,)")) { SettingsWindow.shared.show() }
-                .keyboardShortcut(",", modifiers: .command)
+            SettingsButton()
         }
     }
 }
@@ -336,6 +335,22 @@ struct TabScroll<Content: View>: View {
         } else {
             ScrollView(.vertical, showsIndicators: false) { stack }
                 .scrollEdgeEffectStyle(.soft, for: .bottom)
+        }
+    }
+}
+
+/// The gear in the header: Settings, with a dot while a new version of Cooldown waits.
+private struct SettingsButton: View {
+    @ObservedObject private var updater = GitHubUpdater.shared
+
+    var body: some View {
+        let update = updater.available != nil || updater.readyVersion != nil
+        GlassIconButton(symbol: "gearshape", help: update ? L("Настройки (⌘,) · есть новая версия") : L("Настройки (⌘,)")) {
+            SettingsWindow.shared.show(update ? .about : nil)
+        }
+        .keyboardShortcut(",", modifiers: .command)
+        .overlay(alignment: .topTrailing) {
+            if update { UpdateDot().offset(x: 1, y: -1) }
         }
     }
 }

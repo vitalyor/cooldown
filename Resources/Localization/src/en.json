@@ -1784,5 +1784,7 @@
  "Готовность, запуск и время": "Readiness, launch and time",
  "Как в системе — %@": "Same as the system — %@",
  "Часовой пояс Cooldown": "Cooldown time zone",
- "готовность разрешения автозапуск вход частота проверка лимитов часовой пояс время": "readiness permissions launch login frequency check limits time zone"
+ "готовность разрешения автозапуск вход частота проверка лимитов часовой пояс время": "readiness permissions launch login frequency check limits time zone",
+ "Настройки (⌘,) · есть новая версия": "Settings (⌘,) · a new version is available",
+ "Есть новая версия": "A new version is available"
 }

@@ -532,6 +532,7 @@
 "Если не горит — пусть подождёт до сброса." = "Se não for urgente, deixe esperar o reset.";
 "Если это видно на iPhone, уведомления работают." = "Se você vê isto no iPhone, as notificações funcionam.";
 "Если этот диалог подключён на вкладке «Задачи», Cooldown продолжит его сам." = "Se esta conversa estiver conectada na aba “Tarefas”, o Cooldown vai continuá-la sozinho.";
+"Есть новая версия" = "Há uma nova versão";
 "Есть новая сборка Cooldown" = "Há uma nova compilação do Cooldown";
 "Есть чат с неподтверждённым продолжением. Проверьте его." = "Há um chat com uma continuação não confirmada. Verifique-o.";
 "Ещё не тревога, но уже повод присмотреться." = "Ainda não é alarme, mas vale olhar de perto.";
@@ -807,6 +808,7 @@
 "Настройка Cooldown" = "Configuração do Cooldown";
 "Настройка агентов…" = "Configurar agentes…";
 "Настройки (⌘,)" = "Ajustes (⌘,)";
+"Настройки (⌘,) · есть новая версия" = "Ajustes (⌘,) · há uma nova versão";
 "Настройки Cooldown" = "Ajustes do Cooldown";
 "Настройки защиты" = "Ajustes de proteção";
 "Настройки уведомлений" = "Ajustes de notificações";

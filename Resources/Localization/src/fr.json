@@ -1784,5 +1784,7 @@
  "Готовность, запуск и время": "Préparation, démarrage et heure",
  "Как в системе — %@": "Comme le système — %@",
  "Часовой пояс Cooldown": "Fuseau horaire de Cooldown",
- "готовность разрешения автозапуск вход частота проверка лимитов часовой пояс время": "préparation autorisations démarrage connexion fréquence vérification limites fuseau horaire heure"
+ "готовность разрешения автозапуск вход частота проверка лимитов часовой пояс время": "préparation autorisations démarrage connexion fréquence vérification limites fuseau horaire heure",
+ "Настройки (⌘,) · есть новая версия": "Réglages (⌘,) · une nouvelle version est disponible",
+ "Есть новая версия": "Une nouvelle version est disponible"
 }

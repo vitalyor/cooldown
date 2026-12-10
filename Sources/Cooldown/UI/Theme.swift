@@ -388,6 +388,15 @@ struct Well<Content: View>: View {
 
 /// A round glass button for the header, Liquid Glass style. While work is going on it dims
 /// instead of turning.
+/// A new version of Cooldown waits (the gear in the window, About in Settings).
+struct UpdateDot: View {
+    var body: some View {
+        Circle().fill(Theme.signal).frame(width: 8, height: 8)
+            .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+            .accessibilityLabel(L("Есть новая версия"))
+    }
+}
+
 struct GlassIconButton: View {
     let symbol: String
     var help: String = ""
