@@ -484,13 +484,18 @@ private struct GeneralPane: View {
         let ids = common + (chosen.isEmpty || common.contains(chosen) ? [] : [chosen])
         let now = Date()
         return ids.compactMap(TimeZone.init(identifier:))
-            .sorted { $0.secondsFromGMT(for: now) == $1.secondsFromGMT(for: now) ? $0.identifier < $1.identifier
+            .sorted { $0.secondsFromGMT(for: now) == $1.secondsFromGMT(for: now) ? zoneName($0) < zoneName($1)
                                                                                  : $0.secondsFromGMT(for: now) < $1.secondsFromGMT(for: now) }
     }
 
-    /// "Moscow Standard Time (GMT+3)" in the person's language.
+    /// "Moscow (GMT+3)" in the person's language. A city, not the zone's name:
+    /// Moscow and Minsk, or Krasnoyarsk and Novosibirsk, share one.
     static func zoneName(_ zone: TimeZone) -> String {
-        let name = zone.localizedName(for: .generic, locale: AppLanguage.locale) ?? zone.identifier
+        let city = DateFormatter()
+        city.locale = AppLanguage.locale
+        city.timeZone = zone
+        city.dateFormat = "VVV"
+        let name = city.string(from: Date())
         let seconds = zone.secondsFromGMT(for: Date())
         let hours = seconds / 3600, minutes = abs(seconds % 3600) / 60
         let offset = "GMT" + (hours >= 0 ? "+" : "−") + "\(abs(hours))" + (minutes > 0 ? String(format: ":%02d", minutes) : "")
