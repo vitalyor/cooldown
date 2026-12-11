@@ -197,7 +197,10 @@ enum SelfTest {
                "a weekly window past its reset is full again")
 
         // /usage screens are read as of 20:00 on Oct 20 (resets: a few hours and a few days ahead).
-        let usageNow = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 20, hour: 20)) ?? now
+        // In the Mac's own zone, as Claude Code writes the screen (Cooldown's chosen zone moves Calendar.current).
+        var usageCalendar = Calendar(identifier: .gregorian)
+        usageCalendar.timeZone = .current
+        let usageNow = usageCalendar.date(from: DateComponents(year: 2026, month: 10, day: 20, hour: 20)) ?? now
         // /usage: only the last drawing counts.
         let screen = "Current session 98% used Resets 9:30pm Current week (all models) 77% used Resets Oct 23 at 7pm Refreshing… "
             + "Current session 3% used Resets 12:50am Current week (all models) 1% used Resets Oct 23 at 7pm"
