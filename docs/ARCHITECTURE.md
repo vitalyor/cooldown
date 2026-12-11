@@ -18,7 +18,7 @@ A Swift package, SwiftUI + AppKit, no third-party dependencies. The window is a 
 | `Core/CodexLink`, `Core/AgentRestart` | noticing that Codex stopped answering Cooldown; a safe restart of Codex or Claude |
 | `Sources/CooldownLink/` | the end-to-end encrypted link shared by the Mac and the iPhone app |
 | `Core/RouteGuard`, `Core/NetWatch` | the VPN guard: route checks per service, network events, freezing apps (`Freezer`), the hook files, the time zone |
-| `Core/TrafficFilter`, `CooldownFilter`, `CooldownFilterCore` | the traffic filter: a Network Extension content filter (system extension) that holds every new AI flow until a check of its exit |
+| `Core/TrafficFilter`, `CooldownFilter`, `CooldownFilterCore` | the traffic filter: a Network Extension content filter (system extension) that holds every new AI flow until a check of its exit (for now it only logs) |
 | `Core/AntigravityLimits` | Antigravity's limits from its own `agy /usage` |
 
 ## One coordinator for events
@@ -81,12 +81,14 @@ self-test.
   (browsers fall back to TCP). Not to a shared front: VPNs such as Cloudflare WARP tunnel over UDP 443 there, so
   QUIC from Chromium and Electron apps (own DNS, no name) straight to Cloudflare or Google goes unchecked. The guard's own curl checks, from the app and from its agent
   hooks, go at once.
+- **Watching for now.** Blocking is off (`Watch.enforcing` in the extension): every flow goes at once, and the
+  log says what would have happened and after how long. It goes on after another week of reading the log.
 - **Settings kept.** The extension saves the guard's settings it was last handed, so after a restart of the Mac
   it judges as before until Cooldown speaks again (before the first handover: the guard's default forbidden
   countries). With the guard off, paused or off for an agent, its flows go at once.
 - **The log.** Quick allows are summed per app, service and path once a minute; every drop, slow check and
   other verdict gets its own line: app, destination, class (`fakeip` / `real-ai` / `shared`), interface and
-  path, what the check said, and what was done after how long. A week of watching before blocking showed a
+  path, what the check said, and what was done after how long. The first week of watching showed a
   hold of 0.7 s at the median (1.1 s at p90) and a check with no answer for about 1 % of flows.
 - **Link.** XPC over the extension's Mach service (`NEMachServiceName`, prefixed with the app group); each side
   checks the other's code signature (`setCodeSigningRequirement`). Every 5 s the app takes the new log lines

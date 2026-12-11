@@ -8,12 +8,13 @@ import os
 /// The content filter. Only AI destinations (and the canary) reach it — its rules leave every
 /// other flow to the system. Each AI flow is paused until a check of the exit that started
 /// after it arrived, then let go or dropped as the VPN guard would judge that exit; no answer
-/// from the check drops it too. QUIC to AI is dropped at once.
+/// from the check drops it too. QUIC to AI is dropped at once. Until `Watch.enforcing` is on, it
+/// all only goes to the log, and every flow goes at once.
 @objc(FilterDataProvider)
 final class FilterDataProvider: NEFilterDataProvider {
     override func startFilter(completionHandler: @escaping (Error?) -> Void) {
         Watch.shared.provider = self
-        Watch.shared.note("filter: started (blocking)")
+        Watch.shared.note(Watch.enforcing ? "filter: started (blocking)" : "filter: started (watch only)")
         apply(Watch.settings(Watch.shared.list)) { error in
             if let error { Watch.shared.note("filter: rules not applied: \(error.localizedDescription)") }
             completionHandler(error)
@@ -44,7 +45,7 @@ final class FilterDataProvider: NEFilterDataProvider {
             // Electron apps (own DNS, no name) straight to Cloudflare or Google goes unchecked;
             // not logged, YouTube alone would flood the log.
             let fake = Watch.shared.matcher.isFake(CIDR.bytes(seen.ip) ?? [])
-            return fake && seen.port == 443 && Watch.shared.guarding ? .drop() : .allow()
+            return Watch.enforcing && fake && seen.port == 443 && Watch.shared.guarding ? .drop() : .allow()
         }
         guard let destination, destination.kind != .other else { return .allow() }
         switch Watch.shared.judge(seen, destination, name: seen.name) {
@@ -184,6 +185,9 @@ final class Watch: @unchecked Sendable {
     private let lookups = DispatchQueue(label: "cooldown.filter.lookups", qos: .utility)
     private var tallied = FlowTally()
     private static let savedConfig = "lastConfig"
+    /// Blocking is off for now: every flow goes at once, and the log says what the filter would
+    /// have done and after how long. ponytail: a week more of watching (Dec 11, 2026), then true.
+    static let enforcing = false
 
     /// The guard's settings as last handed over: after a restart of the Mac the filter judges as
     /// before until Cooldown speaks again.
@@ -221,8 +225,8 @@ final class Watch: @unchecked Sendable {
             + "\(destination.kind.rawValue) \(destination.service ?? "?")"
         let plan = FilterDecision.plan(destination, udp: seen.udp)
         guard plan == .probe, let service = destination.service else {
-            flow(head + ": \(plan.text) at once")
-            if case .drop = plan { return .drop }
+            flow(head + ": \(Self.enforcing ? "" : "would ")\(plan.text) at once")
+            if Self.enforcing, case .drop = plan { return .drop }
             return .allow
         }
         let host = FilterDecision.probeHost(service: service, name: name)
@@ -244,7 +248,7 @@ final class Watch: @unchecked Sendable {
                 // callback has returned .pause() (with no network a check fails at once); a callback
                 // slower than that would leave the flow paused.
                 queue.asyncAfter(deadline: .now() + max(0, 0.05 - Date().timeIntervalSince(seen.at))) { [self] in
-                    provider?.resume(seen, allow: allow)
+                    if Self.enforcing { provider?.resume(seen, allow: allow) }
                 }
                 let delay = Date().timeIntervalSince(seen.at)
                 lookups.async { [self] in
@@ -260,11 +264,11 @@ final class Watch: @unchecked Sendable {
                         return "\(exit.country)\(exit.colo.isEmpty ? "" : "/" + exit.colo) \(known)"
                     } ?? "no answer"
                     flow(head + " via \(via): check #\(number) \(label) \(verdict.rawValue)\(config == nil ? " (no settings from Cooldown yet)" : "")"
-                         + " → \(allow ? "allowed" : "dropped") after \(String(format: "%.2f", delay)) s")
+                         + " → \(Self.enforcing ? "" : "would ")\(allow ? "allow" : "drop") after \(String(format: "%.2f", delay)) s")
                 }
             }
         }
-        return .hold
+        return Self.enforcing ? .hold : .allow
     }
 
     // MARK: Log and the app

@@ -12,6 +12,8 @@ import SystemExtensions
 // filter (a system extension inside Cooldown.app) sees every new flow to an AI service before
 // its first packet and holds it until a check of the exit that started after the flow arrived;
 // it goes out only if the guard would let that exit through. What it did goes to filter.log.
+// For now it only watches (`Watch.enforcing` in the extension): every flow goes at once, and the
+// log says what would have happened.
 //
 // The extension is in the app only when the build had Apple's provisioning profiles (build.sh).
 // Turning it on takes the person's approval twice (the extension, then "filter network content");
