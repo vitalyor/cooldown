@@ -442,7 +442,9 @@ enum SelfTest {
                 try? lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
                 return HookEventReader.backgroundRunning(file.path, now: now)
             }
-            expect(running([old, shell, agent]) == ["b1", "a1"] || running([old, shell, agent]) == ["a1", "b1"], "background: both launches still running")
+            // Launched in the same second: either order (one call, the sort is not stable).
+            let both = running([old, shell, agent])
+            expect(both.count == 2 && Set(both) == ["b1", "a1"], "background: both launches still running")
             expect(running([shell, agent, shellDone]) == ["a1"], "background: the shell command reported, the agent did not")
             expect(running([shell, agent, shellDone, agentDone]).isEmpty, "background: all reported, the turn is over")
             expect(running([shell, agent, shellDone, agentStopped]).isEmpty, "background: a stopped task counts as over")
