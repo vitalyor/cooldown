@@ -31,8 +31,9 @@ Cooldown runs on your Mac. It has no analytics or telemetry. It connects to the 
 - The traffic filter (Settings → VPN guard, off by default; only in builds that carry it) — a macOS
   network content filter, installed only after you approve it in System Settings. It sees connections to AI
   services (and Cloudflare's and Google's shared fronts, where it reads only the server name the app sends in
-  the clear at the start of TLS), never their contents. In its current stage it blocks nothing; it writes the
-  app name, the destination and what it would have done into Cooldown's activity log on this Mac. From the
+  the clear at the start of TLS), never their contents. It holds each new one until a route check and drops it if
+  the VPN guard would not let it out; it writes the app name, the destination and what it did into Cooldown's
+  activity log on this Mac. From the
   extension it makes the same anonymous route checks as the VPN guard (below). Turning it off works at once;
   "Remove extension" uninstalls it.
 - `~/.claude/settings.json` — Cooldown's status line and hooks, if you turned them on. A copy is saved

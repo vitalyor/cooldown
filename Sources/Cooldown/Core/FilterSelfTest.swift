@@ -39,13 +39,23 @@ enum FilterSelfTest {
 
         // What would be done.
         let real = Destination(.realAI, "anthropic"), fake = Destination(.fakeip, "openai"), shared = Destination(.shared, "openai")
-        expect(FilterDecision.plan(real, path: .physical, udp: false) == .drop("leak: real address outside the VPN"), "real address out of Wi-Fi is a leak")
-        expect(FilterDecision.plan(shared, path: .physical, udp: false) == .drop("leak: real address outside the VPN"), "shared front out of Wi-Fi is a leak")
-        expect(FilterDecision.plan(real, path: .tunnel, udp: false) == .probe, "through a tunnel: check the exit")
-        expect(FilterDecision.plan(fake, path: .physical, udp: false) == .probe, "a fake address: the router's VPN, check the exit")
-        expect(FilterDecision.plan(real, path: .unknown, udp: false) == .drop("no route"), "no route: dropped")
-        expect(FilterDecision.plan(fake, path: .physical, udp: true) == .drop("quic") && FilterDecision.plan(real, path: .tunnel, udp: true) == .drop("quic"), "QUIC dropped")
-        expect(FilterDecision.plan(Destination(.other), path: .physical, udp: false) == .allow, "not AI: allowed")
+        expect(FilterDecision.plan(real, udp: false) == .probe && FilterDecision.plan(shared, udp: false) == .probe
+               && FilterDecision.plan(fake, udp: false) == .probe, "every AI flow waits for a check of its exit")
+        expect(FilterDecision.plan(fake, udp: true) == .drop("quic") && FilterDecision.plan(real, udp: true) == .drop("quic"), "QUIC dropped")
+        expect(FilterDecision.plan(Destination(.other), udp: false) == .allow, "not AI: allowed")
+        expect(FilterDecision.after(FilterDecision.judge(nil, FilterDecision.fallback)) != .allow, "no answer from the check: dropped")
+        expect(FilterDecision.fallback.forbidden.joined(separator: " ") == Settings.guardForbiddenDefault, "the filter's fallback forbids what the guard does")
+        expect(FilterDecision.probeHost(service: "anthropic", name: "claude.ai.") == "claude.ai"
+               && FilterDecision.probeHost(service: "anthropic", name: "api.anthropic.com") == "api.anthropic.com"
+               && FilterDecision.probeHost(service: "anthropic", name: nil) == "api.anthropic.com"
+               && FilterDecision.probeHost(service: "openai", name: "api.openai.com") == "api.openai.com"
+               && FilterDecision.probeHost(service: "openai", name: "chatgpt.com") == "chatgpt.com"
+               && FilterDecision.probeHost(service: "google", name: "cloudcode-pa.googleapis.com") == "www.youtube.com"
+               && FilterDecision.probeHost(service: "newai", name: "api.newai.dev") == "api.newai.dev",
+               "each flow is checked along the guard's host nearest its name")
+        let guardHosts = Set(GuardService.allCases.filter { $0 != .google }.flatMap(\.hosts))
+        expect(Set(["anthropic", "openai"].flatMap { service in [nil, "claude.ai", "api.openai.com", "x.chatgpt.com"].map { FilterDecision.probeHost(service: service, name: $0) } })
+               .isSubset(of: guardHosts), "the filter checks only hosts the guard checks")
 
         // The check's verdict, as the VPN guard judges it.
         let us = RouteExit(ip: "84.32.53.42", country: "US", colo: "ORD")

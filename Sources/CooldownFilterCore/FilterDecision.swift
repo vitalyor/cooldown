@@ -36,7 +36,7 @@ public enum PathKind: String, Sendable {
     }
 }
 
-/// What the filter does with a flow (stage 1 only writes it down).
+/// What the filter does with a flow.
 public enum FilterPlan: Equatable, Sendable {
     case allow
     /// Dropped before it leaves; the reason goes to the log.
@@ -75,22 +75,14 @@ public enum FilterDecision {
         return Destination(.other)
     }
 
-    /// The rule: an AI flow must go to a fake address (the router's VPN carries it) or through a
-    /// tunnel on this Mac. A real AI address straight out of Wi-Fi or Ethernet is a leak, known
-    /// before the first packet. Everything that may go out is held for a fresh check of its
-    /// exit, which no address on the Mac can show (the router's VPN may switch servers).
+    /// The rule: every AI flow is held until a check of its exit that started after it arrived,
+    /// and goes out only if the guard would let it. The route on the Mac decides nothing: a
+    /// router that tunnels everything sends a real AI address out of Wi-Fi through its VPN
+    /// (seen: "leaks" by the route whose exit was a known US address).
     /// QUIC (UDP) to AI is dropped: browsers fall back to TCP, whose name can be read.
-    public static func plan(_ destination: Destination, path: PathKind, udp: Bool) -> FilterPlan {
-        switch destination.kind {
-        case .other: return .allow
-        case .fakeip: return udp ? .drop("quic") : .probe
-        case .realAI, .shared:
-            switch path {
-            case .tunnel: return udp ? .drop("quic") : .probe
-            case .physical: return .drop("leak: real address outside the VPN")
-            case .loopback, .unknown: return .drop("no route")
-            }
-        }
+    public static func plan(_ destination: Destination, udp: Bool) -> FilterPlan {
+        if destination.kind == .other { return .allow }
+        return udp ? .drop("quic") : .probe
     }
 
     /// The guard's own judgement of a check, plus "a new address waits for an answer" when the
@@ -102,6 +94,27 @@ public enum FilterDecision {
            !(service.flatMap { config.allowedOnce?[$0] }?.contains(exit.ip) ?? false) { return .unknown }
         return verdict
     }
+
+    /// The host whose exit the check asks for a flow: of the guard's own hosts for the service,
+    /// the one nearest the flow's name (per-site VPN rules may route them apart). A service the
+    /// guard does not know is asked along the flow's own name.
+    public static func probeHost(service: String, name: String?) -> String {
+        let name = (name ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        func under(_ domain: String) -> Bool { name == domain || name.hasSuffix("." + domain) }
+        switch service {
+        case "anthropic": return under("claude.ai") ? "claude.ai" : "api.anthropic.com"
+        case "openai": return under("openai.com") ? "api.openai.com" : "chatgpt.com"
+        // ponytail: Google is asked at youtube.com, not along googleapis' own address (the guard's
+        // curl --connect-to); under per-site VPN rules that may be another route.
+        case "google": return "www.youtube.com"
+        default: return name
+        }
+    }
+
+    /// Before the app has handed over the guard's settings (the filter's first start): its
+    /// default forbidden countries, nothing refused or known.
+    public static let fallback = FilterConfig(forbidden: ["RU", "BY", "CN", "HK", "MO", "IR", "KP", "CU", "SY"], refused: [], known: [],
+                                              holdNew: false, list: nil)
 
     public static func after(_ verdict: RouteVerdict) -> FilterPlan { verdict == .ok ? .allow : .drop(verdict.rawValue) }
 

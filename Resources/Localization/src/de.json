@@ -1786,5 +1786,8 @@
  "Часовой пояс Cooldown": "Zeitzone von Cooldown",
  "готовность разрешения автозапуск вход частота проверка лимитов часовой пояс время": "bereitschaft berechtigungen autostart anmeldung häufigkeit prüfung limits zeitzone zeit",
  "Настройки (⌘,) · есть новая версия": "Einstellungen (⌘,) · neue Version verfügbar",
- "Есть новая версия": "Neue Version verfügbar"
+ "Есть новая версия": "Neue Version verfügbar",
+ "Сетевой фильтр": "Netzwerkfilter",
+ "Необязательная дополнительная защита. Между проверками VPN проходит несколько секунд; фильтр закрывает и их. Каждое новое соединение с Claude, ChatGPT или Gemini ждёт свежей проверки VPN и уходит в сеть, только если VPN-защита его пропустила бы. Проверка не ответила — соединение обрывается, программа подключится снова. Новые соединения открываются примерно на секунду дольше.": "Optionaler Zusatzschutz. Zwischen zwei VPN-Prüfungen vergehen einige Sekunden; der Filter schließt auch diese Lücke. Jede neue Verbindung zu Claude, ChatGPT oder Gemini wartet auf eine frische VPN-Prüfung und geht nur hinaus, wenn der VPN-Schutz sie durchlassen würde. Antwortet die Prüfung nicht, wird die Verbindung abgebrochen und das Programm verbindet sich neu. Neue Verbindungen brauchen etwa eine Sekunde länger.",
+ "Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал с каждым соединением, записано в журнале (Настройки → Дополнительно).": "Internet weg? Schalte den Schalter oben aus – das wirkt sofort. Der Filter bleibt in macOS, bis du auf „Filter aus macOS entfernen“ klickst. Was der Filter mit jeder Verbindung getan hat, steht im Protokoll (Einstellungen → Erweitert)."
 }

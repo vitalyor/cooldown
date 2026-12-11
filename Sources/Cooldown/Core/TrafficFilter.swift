@@ -5,15 +5,13 @@ import Network
 import NetworkExtension
 import SystemExtensions
 
-// MARK: Traffic filter (stage 1: watching)
+// MARK: Traffic filter
 //
 // The VPN guard asks every few seconds where requests leave; between two checks a dropped VPN
 // can let a request out. The traffic filter closes that window: a Network Extension content
 // filter (a system extension inside Cooldown.app) sees every new flow to an AI service before
-// its first packet. A real AI address going out of Wi-Fi or Ethernet is a leak; anything else is
-// held until a check of the exit that started after the flow arrived. Stage 1 only watches: it
-// lets every flow through and writes into the activity log what it would have done and the
-// delay it would have cost. Blocking comes once that log has been read for a while.
+// its first packet and holds it until a check of the exit that started after the flow arrived;
+// it goes out only if the guard would let that exit through. What it did goes to filter.log.
 //
 // The extension is in the app only when the build had Apple's provisioning profiles (build.sh).
 // Turning it on takes the person's approval twice (the extension, then "filter network content");

@@ -18,7 +18,7 @@ A Swift package, SwiftUI + AppKit, no third-party dependencies. The window is a 
 | `Core/CodexLink`, `Core/AgentRestart` | noticing that Codex stopped answering Cooldown; a safe restart of Codex or Claude |
 | `Sources/CooldownLink/` | the end-to-end encrypted link shared by the Mac and the iPhone app |
 | `Core/RouteGuard`, `Core/NetWatch` | the VPN guard: route checks per service, network events, freezing apps (`Freezer`), the hook files, the time zone |
-| `Core/TrafficFilter`, `CooldownFilter`, `CooldownFilterCore` | the traffic filter: a Network Extension content filter (system extension) that sees every new AI flow before it leaves; stage 1 only logs |
+| `Core/TrafficFilter`, `CooldownFilter`, `CooldownFilterCore` | the traffic filter: a Network Extension content filter (system extension) that holds every new AI flow until a check of its exit |
 | `Core/AntigravityLimits` | Antigravity's limits from its own `agy /usage` |
 
 ## One coordinator for events
@@ -59,7 +59,7 @@ IPv4 and IPv6 apart, and through the system proxy if one is set; the worst answe
   throwaway app; `--guard-test-terminal`, `--guard-test … --tree` and `--guard-hooks-test` (on copies of the
   agents' settings) cover the rest.
 
-## Traffic filter (stage 1: watching)
+## Traffic filter
 
 Between two route checks a dropped VPN can let a request out. The traffic filter closes that window: a
 content filter (`NEFilterDataProvider`) in a system extension inside the app,
@@ -71,16 +71,23 @@ self-test.
   asking it: Anthropic's networks, the fake addresses a router or VPN app hands out (`198.18.0.0/15`,
   `fc00::/18`), AI host names (TCP 443, for apps that connect by name), the shared fronts of Cloudflare and
   Google (where the name in the TLS ClientHello, read from the flow's first bytes, decides), and the canary.
-- **The rule.** An AI flow must go to a fake address (the router's VPN carries it) or through a tunnel on the
-  Mac (`utun`, `ipsec`… — the route is asked with `RTM_GET` on the routing socket). A real AI address out of
-  Wi-Fi or Ethernet is a leak, known before the first packet. Everything that may go out is held until a check
-  of the exit that started after the flow arrived (zero window); flows arriving together share one check
-  (`ProbeBatcher`). The check is the guard's (Cloudflare's trace, Google's view), made from the extension,
+- **The rule.** Every AI flow is paused until a check of the exit that started after it arrived (zero window);
+  flows arriving together share one check (`ProbeBatcher`). It goes out only if the guard would let that exit
+  through; a check with no answer (after one retry) drops it, and the app connects again. The route on the Mac
+  decides nothing: a router that tunnels everything sends a real AI address out of Wi-Fi through its VPN. The check is the guard's (Cloudflare's trace, Google's view), at the guard's host nearest the flow's name
+  (`api.anthropic.com` or `claude.ai`, `chatgpt.com` or `api.openai.com`), made from the extension,
   which does not see its own connections, and judged by the guard's settings (forbidden countries, refused and
-  known exits, "hold new addresses") that the app hands over. QUIC to AI is dropped (browsers fall back to TCP).
-- **Stage 1.** Every flow is let through at once. Each AI flow gets one line in the activity log: app,
-  destination, class (`fakeip` / `real-ai` / `shared`), interface and path, what the check said and what the
-  filter would have done, with the delay the hold would have cost. Blocking comes after a week of reading it.
+  known exits, "hold new addresses") that the app hands over. QUIC to AI is dropped, and while the guard is on, QUIC to a fake address too, whose name it hides
+  (browsers fall back to TCP). Not to a shared front: VPNs such as Cloudflare WARP tunnel over UDP 443 there, so
+  QUIC from Chromium and Electron apps (own DNS, no name) straight to Cloudflare or Google goes unchecked. The guard's own curl checks, from the app and from its agent
+  hooks, go at once.
+- **Settings kept.** The extension saves the guard's settings it was last handed, so after a restart of the Mac
+  it judges as before until Cooldown speaks again (before the first handover: the guard's default forbidden
+  countries). With the guard off, paused or off for an agent, its flows go at once.
+- **The log.** Quick allows are summed per app, service and path once a minute; every drop, slow check and
+  other verdict gets its own line: app, destination, class (`fakeip` / `real-ai` / `shared`), interface and
+  path, what the check said, and what was done after how long. A week of watching before blocking showed a
+  hold of 0.7 s at the median (1.1 s at p90) and a check with no answer for about 1 % of flows.
 - **Link.** XPC over the extension's Mach service (`NEMachServiceName`, prefixed with the app group); each side
   checks the other's code signature (`setCodeSigningRequirement`). Every 5 s the app takes the new log lines
   and hands over the guard's settings when they change.

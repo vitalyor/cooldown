@@ -886,7 +886,7 @@
 "Неделя: осталось %@%%" = "Woche: %@%% übrig";
 "Незнакомое состояние последней задачи." = "Unbekannter Zustand der letzten Aufgabe.";
 "Неизвестно, дошло ли продолжение. Проверьте диалог — сам я туда больше не отправлю." = "Unklar, ob die Fortsetzung angekommen ist. Prüfe die Unterhaltung — ich sende dort von selbst nichts mehr.";
-"Необязательная дополнительная защита. Между проверками VPN проходит несколько секунд; фильтр закроет и их: увидит соединение с Claude, ChatGPT или Gemini до того, как оно уйдёт в сеть. Пока он ничего не блокирует, а только записывает, что сделал бы." = "Optionaler Zusatzschutz. Zwischen zwei VPN-Prüfungen vergehen einige Sekunden; der Filter deckt auch sie ab: Er sieht eine Verbindung zu Claude, ChatGPT oder Gemini, bevor sie den Mac verlässt. Vorerst blockiert er nichts und notiert nur, was er tun würde.";
+"Необязательная дополнительная защита. Между проверками VPN проходит несколько секунд; фильтр закрывает и их. Каждое новое соединение с Claude, ChatGPT или Gemini ждёт свежей проверки VPN и уходит в сеть, только если VPN-защита его пропустила бы. Проверка не ответила — соединение обрывается, программа подключится снова. Новые соединения открываются примерно на секунду дольше." = "Optionaler Zusatzschutz. Zwischen zwei VPN-Prüfungen vergehen einige Sekunden; der Filter schließt auch diese Lücke. Jede neue Verbindung zu Claude, ChatGPT oder Gemini wartet auf eine frische VPN-Prüfung und geht nur hinaus, wenn der VPN-Schutz sie durchlassen würde. Antwortet die Prüfung nicht, wird die Verbindung abgebrochen und das Programm verbindet sich neu. Neue Verbindungen brauchen etwa eine Sekunde länger.";
 "Нет «Универсального доступа»" = "Keine Berechtigung „Bedienungshilfen“";
 "Нет данных" = "Keine Daten";
 "Нет доступа к камере. Разрешите его в Настройках или отсканируйте код камерой iPhone." = "Kein Kamerazugriff. Erlaube ihn in den Einstellungen oder scanne den Code mit der iPhone-Kamera.";
@@ -1225,7 +1225,7 @@
 "Продумать структуру таблицы учёта" = "Struktur der Buchhaltungstabelle entwerfen";
 "Проекты" = "Projekte";
 "Пройдите первую настройку Claude Code: выберите тему, войдите в аккаунт и, если спросит, разрешите работать в этой папке. Когда появится поле ввода, наберите /exit." = "Schließe die Ersteinrichtung von Claude Code ab: Wähle ein Design, melde dich an und erlaube, falls gefragt, die Arbeit in diesem Ordner. Sobald das Eingabefeld erscheint, gib /exit ein.";
-"Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал бы с каждым соединением, записано в журнале (Настройки → Дополнительно)." = "Internet weg? Schalte den Schalter oben aus – das wirkt sofort. Der Filter bleibt in macOS, bis du auf „Filter aus macOS entfernen“ klickst. Was der Filter mit jeder Verbindung getan hätte, steht im Protokoll (Einstellungen → Erweitert).";
+"Пропал интернет? Выключите переключатель выше — это действует сразу. Фильтр остаётся в macOS, пока вы не нажмёте «Удалить фильтр из macOS». Что фильтр сделал с каждым соединением, записано в журнале (Настройки → Дополнительно)." = "Internet weg? Schalte den Schalter oben aus – das wirkt sofort. Der Filter bleibt in macOS, bis du auf „Filter aus macOS entfernen“ klickst. Was der Filter mit jeder Verbindung getan hat, steht im Protokoll (Einstellungen → Erweitert).";
 "Проценты" = "Prozente";
 "Проценты рядом с линиями" = "Prozente neben den Linien";
 "Прошлое продолжение не подтвердилось. Откройте диалог и проверьте его — автоматически туда ничего не отправится, пока вы сами не продолжите работу." = "Die vorige Fortsetzung wurde nicht bestätigt. Öffne die Unterhaltung und prüfe sie — dorthin wird nichts automatisch gesendet, bis du selbst weiterarbeitest.";
@@ -1315,7 +1315,7 @@
 "Сессия закончила работу сама, продолжать нечего." = "Die Sitzung ist von selbst fertig geworden — nichts fortzusetzen.";
 "Сессия остановлена лимитом. Cooldown продолжит её, как только лимит восстановится." = "Die Sitzung wurde vom Limit gestoppt. Cooldown setzt sie fort, sobald das Limit zurückgesetzt ist.";
 "Сессия сейчас работает. Если её остановит лимит, Cooldown дождётся сброса и продолжит." = "Die Sitzung läuft. Stoppt das Limit sie, wartet Cooldown auf das Zurücksetzen und macht weiter.";
-"Сетевой фильтр (пока только наблюдает)" = "Netzwerkfilter (vorerst nur beobachtend)";
+"Сетевой фильтр" = "Netzwerkfilter";
 "Сетевой фильтр Cooldown не отвечает" = "Der Netzwerkfilter von Cooldown antwortet nicht";
 "Сигналы от Claude Code" = "Signale von Claude Code";
 "Сигналы от Codex" = "Signale von Codex";
