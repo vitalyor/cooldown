@@ -103,6 +103,11 @@ actor ClaudeUsageCLI {
                 try Self.acceptFolder(binary: binary)
                 return try Self.run(binary: binary)
             }
+            // Signed out, Claude Code also says "API Usage Billing" under the model: ask it which.
+            catch UsageError.apiBilling {
+                let status = await AgentSetup.capture(binary, ["auth", "status", "--json"], timeout: 20)
+                throw AgentSetup.claudeSignedIn(status.output) == false ? UsageError.signedOut : UsageError.apiBilling
+            }
         }
         running = task
         defer { running = nil }
