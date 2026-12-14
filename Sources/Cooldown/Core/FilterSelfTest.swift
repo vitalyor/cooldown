@@ -25,6 +25,8 @@ enum FilterSelfTest {
         expect(classify("198.18.0.65", "")?.kind == .other, "a fake address without a name")
         expect(classify("104.18.32.47", nil) == nil, "a shared front waits for its name")
         expect(classify("104.18.32.47", "chatgpt.com") == Destination(.shared, "openai"), "OpenAI on a shared front")
+        expect(classify("8.6.112.1", nil) == nil && classify("8.6.112.1", "codex-cloud-backend.chatgpt.com") == Destination(.shared, "openai"),
+               "Codex's backend on Cloudflare's other networks")
         expect(classify("142.250.74.10", "cloudcode-pa.googleapis.com") == Destination(.shared, "google"), "Antigravity on Google's front")
         expect(classify("142.250.74.10", "www.google.com")?.kind == .other, "Google search is not AI")
         expect(classify("93.184.216.34", nil)?.kind == .other, "an ordinary address")
@@ -56,6 +58,16 @@ enum FilterSelfTest {
         let guardHosts = Set(GuardService.allCases.filter { $0 != .google }.flatMap(\.hosts))
         expect(Set(["anthropic", "openai"].flatMap { service in [nil, "claude.ai", "api.openai.com", "x.chatgpt.com"].map { FilterDecision.probeHost(service: service, name: $0) } })
                .isSubset(of: guardHosts), "the filter checks only hosts the guard checks")
+        // … and at the flow's own address: the name may go through the VPN and the real address not.
+        expect(FilterDecision.probeAddress(Destination(.realAI, "anthropic"), ip: "160.79.104.10") == "160.79.104.10"
+               && FilterDecision.probeAddress(Destination(.shared, "openai"), ip: "104.18.32.47") == "104.18.32.47"
+               && FilterDecision.probeAddress(Destination(.shared, "openai"), ip: "2606:4700::1") == "2606:4700::1", "a real address is asked itself")
+        expect(FilterDecision.probeAddress(Destination(.fakeip, "openai"), ip: "198.18.0.3") == nil
+               && FilterDecision.probeAddress(Destination(.shared, "openai"), ip: "chatgpt.com") == nil, "a fake address or a bare name is asked by name")
+        let trace = "HTTP/1.1 200 OK\r\nServer: cloudflare\r\n\r\nfl=1\nip=95.0.0.1\ncolo=DME\nloc=RU\n"
+        expect(ExitProbe.body(Data(trace.utf8)).flatMap(RouteExit.parse) == RouteExit(ip: "95.0.0.1", country: "RU", colo: "DME"), "a trace read at an address")
+        expect(ExitProbe.body(Data(trace.replacingOccurrences(of: "200 OK", with: "403 Forbidden").utf8)) == nil
+               && ExitProbe.body(Data("HTTP/1.1 200 OK\r\nServer: x".utf8)) == nil, "a refusal or a cut answer says nothing")
 
         // The check's verdict, as the VPN guard judges it.
         let us = RouteExit(ip: "84.32.53.42", country: "US", colo: "ORD")

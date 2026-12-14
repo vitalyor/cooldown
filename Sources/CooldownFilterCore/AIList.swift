@@ -37,10 +37,10 @@ public struct AIList: Codable, Equatable, Sendable {
         seq: 1, kind: kindName,
         networks: ["anthropic": ["160.79.104.0/21", "153.61.208.0/20", "2607:6bc0::/48"]],
         domains: ["anthropic": ["anthropic.com", "claude.ai", "claude.com", "claudeusercontent.com"],
-                  "openai": ["openai.com", "chatgpt.com", "oaiusercontent.com"],
+                  "openai": ["openai.com", "chatgpt.com", "chat.com", "oaiusercontent.com", "oaistatic.com", "oaistatsig.com"],
                   "google": ["generativelanguage.googleapis.com", "cloudcode-pa.googleapis.com", "gemini.google.com",
                              "aistudio.google.com", "antigravity.google"]],
-        shared: ["104.16.0.0/12", "172.64.0.0/13", "162.159.0.0/16", "2606:4700::/32",
+        shared: ["104.16.0.0/12", "172.64.0.0/13", "162.159.0.0/16", "8.6.112.0/24", "8.47.69.0/24", "2606:4700::/32",
                  "142.250.0.0/15", "172.217.0.0/16", "216.58.192.0/19", "74.125.0.0/16", "2a00:1450::/32", "2607:f8b0::/32"],
         fake: ["198.18.0.0/15", "fc00::/18"])
 

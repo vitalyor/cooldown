@@ -74,7 +74,11 @@ self-test.
 - **The rule.** Every AI flow is paused until a check of the exit that started after it arrived (zero window);
   flows arriving together share one check (`ProbeBatcher`). It goes out only if the guard would let that exit
   through; a check with no answer (after one retry) drops it, and the app connects again. The route on the Mac
-  decides nothing: a router that tunnels everything sends a real AI address out of Wi-Fi through its VPN. The check is the guard's (Cloudflare's trace, Google's view), at the guard's host nearest the flow's name
+  decides nothing: a router that tunnels everything sends a real AI address out of Wi-Fi through its VPN. A flow to a real address
+  is checked at that same address (`ExitProbe`), since a router may send the name through the VPN and the real
+  address straight out; only when another company's server sits there (a file store behind a service's name, no
+  trace to ask) is the host asked by name, and never so in the services' own networks. A flow to a fake address
+  is checked by name. The check is the guard's (Cloudflare's trace, Google's view), at the guard's host nearest the flow's name
   (`api.anthropic.com` or `claude.ai`, `chatgpt.com` or `api.openai.com`), made from the extension,
   which does not see its own connections, and judged by the guard's settings (forbidden countries, refused and
   known exits, "hold new addresses") that the app hands over. QUIC to AI is dropped, and while the guard is on, QUIC to a fake address too, whose name it hides

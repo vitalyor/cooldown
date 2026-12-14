@@ -180,7 +180,8 @@ final class Watch: @unchecked Sendable {
     private var last = 0
     private var canary: Date?
     private let started = Date()
-    private var batches: [String: ProbeBatcher<RouteExit?>] = [:]
+    /// By host and address asked. ponytail: never emptied; the services' addresses are some dozens.
+    private var batches: [String: ProbeBatcher<Probed>] = [:]
     /// Route lookups and app names, off the flow callbacks.
     private let lookups = DispatchQueue(label: "cooldown.filter.lookups", qos: .utility)
     private var tallied = FlowTally()
@@ -236,11 +237,16 @@ final class Watch: @unchecked Sendable {
             flow(head + ": no host to check → allowed")
             return .allow
         }
+        let address = FilterDecision.probeAddress(destination, ip: seen.ip)
         queue.async { [self] in
-            let batcher = batches[host] ?? ProbeBatcher { done in Probe.run(host) { exit in self.queue.async { done(exit) } } }
-            batches[host] = batcher
+            let key = "\(host) \(address ?? "")"
+            let batcher = batches[key] ?? ProbeBatcher { done in
+                ExitProbe.run(host, at: address, byNameElsewhere: destination.kind == .shared) { probed in self.queue.async { done(probed) } }
+            }
+            batches[key] = batcher
             let number = batcher.started + 1
-            batcher.join { [self] exit in
+            batcher.join { [self] probed in
+                let exit = probed.exit
                 let config = lockedConfig()
                 let verdict = FilterDecision.judge(exit, config ?? FilterDecision.fallback, service: service)
                 let allow = FilterDecision.after(verdict) == .allow
@@ -263,7 +269,7 @@ final class Watch: @unchecked Sendable {
                             : config?.allowedOnce?[service]?.contains(exit.ip) == true ? "allowed once" : "new"
                         return "\(exit.country)\(exit.colo.isEmpty ? "" : "/" + exit.colo) \(known)"
                     } ?? "no answer"
-                    flow(head + " via \(via): check #\(number) \(label) \(verdict.rawValue)\(config == nil ? " (no settings from Cooldown yet)" : "")"
+                    flow(head + " via \(via): check #\(number) \(probed.atAddress ? "at address" : "by name") \(label) \(verdict.rawValue)\(config == nil ? " (no settings from Cooldown yet)" : "")"
                          + " → \(Self.enforcing ? "" : "would ")\(allow ? "allow" : "drop") after \(String(format: "%.2f", delay)) s")
                 }
             }
@@ -360,37 +366,3 @@ final class Watch: @unchecked Sendable {
     }
 }
 
-/// The exit check, as the VPN guard makes it: Cloudflare's trace on the service's own host, or
-/// Google's view of the address. The filter does not see its own connections, so a check here
-/// takes the same path as the flows it is for.
-enum Probe {
-    /// One try more when the first gets no answer: a TLS handshake through the VPN now and then
-    /// stalls for seconds (seen on ~5 % of checks) while the route itself is fine; one lost answer
-    /// must not drop a burst of the agent's connections.
-    static func run(_ host: String, _ done: @escaping (RouteExit?) -> Void) {
-        once(host) { exit in exit != nil ? done(exit) : once(host, done) }
-    }
-
-    /// `host` from `FilterDecision.probeHost`: Cloudflare's trace there, or Google's view at YouTube.
-    private static func once(_ host: String, _ done: @escaping (RouteExit?) -> Void) {
-        let google = host == "www.youtube.com"
-        guard !host.isEmpty, let url = URL(string: google ? "https://www.youtube.com/sw.js_data" : "https://\(host)/cdn-cgi/trace") else { return done(nil) }
-        let config = URLSessionConfiguration.ephemeral
-        config.httpCookieStorage = nil
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.timeoutIntervalForRequest = 3
-        config.timeoutIntervalForResource = 4
-        config.waitsForConnectivity = false
-        config.connectionProxyDictionary = [:] // the direct route, like the agents' own requests
-        config.httpAdditionalHeaders = ["User-Agent": "curl/8.7.1", "Accept": "*/*"]
-        let session = URLSession(configuration: config)
-        session.dataTask(with: url) { data, response, _ in
-            session.finishTasksAndInvalidate()
-            guard let data, (response as? HTTPURLResponse)?.statusCode == 200 else { return done(nil) }
-            let text = String(decoding: data, as: UTF8.self)
-            done(google ? RouteExit.parseGoogle(text) : RouteExit.parse(text))
-        }.resume()
-    }
-}

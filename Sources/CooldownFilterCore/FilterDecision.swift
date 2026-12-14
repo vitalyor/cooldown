@@ -104,11 +104,19 @@ public enum FilterDecision {
         switch service {
         case "anthropic": return under("claude.ai") ? "claude.ai" : "api.anthropic.com"
         case "openai": return under("openai.com") ? "api.openai.com" : "chatgpt.com"
-        // ponytail: Google is asked at youtube.com, not along googleapis' own address (the guard's
-        // curl --connect-to); under per-site VPN rules that may be another route.
+        // ponytail: behind a fake address Google is asked at youtube.com's, which per-site VPN rules
+        // may send another way; at a real address it is asked there (`probeAddress`).
         case "google": return "www.youtube.com"
         default: return name
         }
+    }
+
+    /// The address to ask that host at: the flow's own, since a router may send a service's real
+    /// address another way than its name (seen: ChatGPT's name through the VPN, its real address
+    /// straight out). nil: by name, for a flow the app opened by name and for a fake address, which
+    /// stands for one name only.
+    public static func probeAddress(_ destination: Destination, ip: String) -> String? {
+        destination.kind == .fakeip || CIDR.bytes(ip) == nil ? nil : ip
     }
 
     /// Before the app has handed over the guard's settings (the filter's first start): its
