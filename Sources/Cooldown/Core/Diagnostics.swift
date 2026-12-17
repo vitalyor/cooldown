@@ -109,7 +109,7 @@ final class Diagnostics: ObservableObject {
         switch AgentHooks.status(.codex) {
         case .off: set("codex-hooks", .warning, L("Не подключены"), advice: L("Подключите в «Настройки → Codex»: Cooldown будет узнавать о работе Codex сразу, а не с опозданием."))
         case .on: set("codex-hooks", .ok, HookEventReader.shared.lastEvent[.codex].map { L("Последнее событие %@", "\(Format.relative($0))") } ?? L("Подключены"))
-        case .needsTrust(let count): set("codex-hooks", .warning, L("%@ ждут разрешения в Codex", "\(count)"), advice: L("Откройте Codex и разрешите хуки от Cooldown (в Терминале — командой /hooks)."))
+        case .needsTrust(let count): set("codex-hooks", .warning, L("%@ ждут разрешения в Codex", "\(count)"), advice: L("Разрешите хуки Cooldown: в ChatGPT «Настройки → Хуки → Доверять», в Терминале — команда /hooks."))
         }
 
         let watches = AppModel.shared.watches

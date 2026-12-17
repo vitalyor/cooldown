@@ -1240,7 +1240,7 @@ private struct HookRow: View {
                 Button(status == .off ? L("Подключить") : L("Отключить")) { toggle() }
             }
             if case .needsTrust = status {
-                Footnote(text: L("Codex включает новые сигналы только с вашего согласия. Откройте Codex: он попросит проверить новые хуки — разрешите те, что от Cooldown. Если Codex у вас в Терминале, наберите там /hooks."))
+                Footnote(text: L("Codex включает новые хуки только с вашего согласия. В приложении ChatGPT откройте «Настройки → Хуки» и нажмите «Доверять» у хуков Cooldown. Если Codex у вас в Терминале, наберите там /hooks."))
             }
             if let foreign {
                 Footnote(text: L("Другая программа (%@) тоже отвечает на вопросы агента. Если карточки приходят дважды, отключите её или эту функцию.", Self.programName(foreign)))
@@ -1260,12 +1260,9 @@ private struct HookRow: View {
         foreign = AgentHooks.foreignPermissionHook(agent)
     }
 
-    /// The other handler by a name a person knows: the app it belongs to (".../Application
-    /// Support/NotchBuddy/nb-hook" → NotchBuddy, ".../Foo.app/..." → Foo), else the command's own name.
+    /// The other handler by a name a person knows: the app it belongs to, else the command's own name.
     static func programName(_ command: String) -> String {
-        let parts = command.split(separator: "/").map(String.init)
-        if let app = parts.first(where: { $0.hasSuffix(".app") }) { return String(app.dropLast(4)) }
-        if let index = parts.firstIndex(of: "Application Support"), index + 1 < parts.count - 1 { return parts[index + 1] }
+        if let app = AgentHooks.ownerApp(command) { return app }
         let first = command.trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
             .split(whereSeparator: { $0 == " " || $0 == "\"" }).first.map(String.init) ?? command
         let name = (first as NSString).lastPathComponent

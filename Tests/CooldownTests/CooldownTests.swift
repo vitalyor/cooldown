@@ -343,9 +343,21 @@ final class HookGroupPreservationTests: XCTestCase {
         XCTAssertEqual(JSON.canonical(updated["hooks"]!), JSON.canonical([foreign, replacement, foreign]))
         let removed = try XCTUnwrap(AgentHooks.updatedGroup(group, handler: nil))
         XCTAssertEqual(JSON.canonical(removed["hooks"]!), JSON.canonical([foreign, foreign]))
-        XCTAssertEqual(AgentHooks.foreignPermissionHook(in: [group]), "/bin/echo other")
+        XCTAssertEqual(AgentHooks.foreignPermissionHooks(in: [group]), ["/bin/echo other", "/bin/echo other"])
         XCTAssertNil(AgentHooks.updatedGroup(["hooks": [ours]], handler: nil))
         XCTAssertEqual(JSON.canonical(AgentHooks.updatedGroup(["hooks": [foreign]], handler: nil)!), JSON.canonical(["hooks": [foreign]]))
+    }
+}
+
+final class ForeignPermissionHookTests: XCTestCase {
+    func testStepsAsideOnlyForAnAppThatRuns() {
+        let coucou = "/bin/sh \"/Users/a/Library/Application Support/NotchBuddy/nb-hook\" --agent codex"
+        XCTAssertFalse(AgentHooks.foreignAnswers([coucou], running: ["finder"]))
+        XCTAssertTrue(AgentHooks.foreignAnswers([coucou], running: ["finder", "notchbuddy"]))
+        XCTAssertFalse(AgentHooks.foreignAnswers(["/Applications/Foo.app/Contents/MacOS/foo ask"], running: []))
+        // A script of the person's own: no app to look for, so it is left to answer.
+        XCTAssertTrue(AgentHooks.foreignAnswers([coucou, "/Users/a/bin/ask.sh"], running: []))
+        XCTAssertFalse(AgentHooks.foreignAnswers([], running: ["notchbuddy"]))
     }
 }
 

@@ -173,7 +173,7 @@
 "Claude: осталось 30%" = "Claude: restam 30%";
 "Codex Cooldown продолжает сам, Claude — по одному вашему нажатию. Нажмите «Выйти», и вернутся ваши настоящие данные." = "O Codex o Cooldown retoma sozinho; o Claude, com um clique seu. Clique em “Sair” e seus dados reais voltam.";
 "Codex вернул ошибку: %@" = "O Codex informou um erro: %@";
-"Codex включает новые сигналы только с вашего согласия. Откройте Codex: он попросит проверить новые хуки — разрешите те, что от Cooldown. Если Codex у вас в Терминале, наберите там /hooks." = "O Codex só ativa sinais novos com a sua permissão. Abra o Codex: ele vai pedir para revisar os hooks novos — permita os do Cooldown. Se você usa o Codex no Terminal, digite /hooks lá.";
+"Codex включает новые хуки только с вашего согласия. В приложении ChatGPT откройте «Настройки → Хуки» и нажмите «Доверять» у хуков Cooldown. Если Codex у вас в Терминале, наберите там /hooks." = "O Codex só ativa hooks novos com a sua permissão. No app ChatGPT, abra “Configurações → Hooks” e clique em “Confiar” nos hooks do Cooldown. Se você usa o Codex no Terminal, digite /hooks lá.";
 "Codex включит проверку только после вашего одобрения: откройте Codex, введите /hooks и отметьте хук Cooldown как доверенный." = "O Codex só ativa a verificação depois da sua aprovação: abra o Codex, digite /hooks e marque o hook do Cooldown como confiável.";
 "Codex ещё загружает диалог." = "O Codex ainda está carregando a conversa.";
 "Codex ещё работает в этом чате. Ответьте, когда он закончит." = "O Codex ainda está trabalhando neste chat. Responda quando ele terminar.";
@@ -997,7 +997,6 @@
 "Отключить от Mac" = "Desconectar do Mac";
 "Отключить этот iPhone от Mac?" = "Desconectar este iPhone do Mac?";
 "Откройте Claude Desktop — Cooldown возьмёт список чатов из его боковой панели." = "Abra o Claude Desktop — o Cooldown pega a lista de chats da barra lateral dele.";
-"Откройте Codex и разрешите хуки от Cooldown (в Терминале — командой /hooks)." = "Abra o Codex e permita os hooks do Cooldown (no Terminal, com o comando /hooks).";
 "Откройте Cooldown на iPhone или просто наведите камеру на код. Код одноразовый и действует 5 минут." = "Abra o Cooldown no iPhone ou só aponte a câmera para o código. O código vale uma vez, por 5 minutos.";
 "Откройте Терминал: нажмите ⌘ и Пробел, введите «Терминал» и нажмите Return." = "Abra o Terminal: pressione ⌘ e Espaço, digite “Terminal” e pressione Return.";
 "Откройте вкладку Claude в Cooldown и нажмите «Войти через подписку»." = "Abra a aba Claude no Cooldown e clique em “Entrar com assinatura”.";
@@ -1258,6 +1257,7 @@
 "Разрешения macOS" = "Permissões do macOS";
 "Разрешения и вопросы Codex, Claude Code и чатов Claude — с кнопками ответа прямо на карточке." = "Permissões e perguntas do Codex, do Claude Code e dos chats do Claude — com botões de resposta direto no cartão.";
 "Разрешены" = "Permitidas";
+"Разрешите хуки Cooldown: в ChatGPT «Настройки → Хуки → Доверять», в Терминале — команда /hooks." = "Permita os hooks do Cooldown: no ChatGPT “Configurações → Hooks → Confiar”, no Terminal com o comando /hooks.";
 "Разрешить" = "Permitir";
 "Разрешить в этом разговоре" = "Permitir nesta conversa";
 "Разрешить и подключить" = "Permitir e conectar";

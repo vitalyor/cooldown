@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Cooldown's hooks in Codex and Claude Code. Both agents run a command at moments of a turn
 /// (a prompt sent, a turn finished, a permission asked); Cooldown's command only appends one line
@@ -224,21 +224,45 @@ enum AgentHooks {
     /// Another tool that also answers permission requests (Coucou/NotchBuddy is common). Both
     /// handlers will run; Cooldown shows its card, the other may answer first. The person needs to
     /// know before it looks like Cooldown's answer was ignored.
-    static func foreignPermissionHook(_ agent: Agent) -> String? {
-        guard let root = try? read(agent), let hooks = root["hooks"] as? [String: Any],
-              let groups = hooks["PermissionRequest"] as? [[String: Any]] else { return nil }
-        return foreignPermissionHook(in: groups)
+    static func foreignPermissionHook(_ agent: Agent) -> String? { foreignPermissionHooks(agent).first }
+
+    /// Another tool is there to answer now. The hooks of an app that was quit or deleted stay in the
+    /// settings and answer nothing: stepping aside for them would leave the person without buttons.
+    static func foreignPermissionAnswers(_ agent: Agent) -> Bool {
+        let commands = foreignPermissionHooks(agent)
+        guard !commands.isEmpty else { return false }
+        let running = Set(NSWorkspace.shared.runningApplications.flatMap { app in
+            [app.localizedName, app.bundleURL?.deletingPathExtension().lastPathComponent,
+             app.bundleIdentifier?.split(separator: ".").last.map(String.init)].compactMap { $0?.lowercased() }
+        })
+        return foreignAnswers(commands, running: running)
     }
 
-    static func foreignPermissionHook(in groups: [[String: Any]]) -> String? {
-        for group in groups {
-            for handler in (group["hooks"] as? [[String: Any]] ?? []) where !isOurHandler(handler) {
-                if let command = handler["command"] as? String, !command.isEmpty {
-                    return String(command.prefix(80))
-                }
-            }
-        }
+    /// A plain script belongs to no app we could look for: taken as one that answers.
+    static func foreignAnswers(_ commands: [String], running: Set<String>) -> Bool {
+        commands.contains { command in ownerApp(command).map { running.contains($0.lowercased()) } ?? true }
+    }
+
+    /// The app a hook's command belongs to: ".../Application Support/NotchBuddy/nb-hook" → NotchBuddy,
+    /// ".../Foo.app/..." → Foo; nil for a plain script.
+    static func ownerApp(_ command: String) -> String? {
+        let parts = command.split(separator: "/").map(String.init)
+        if let app = parts.first(where: { $0.hasSuffix(".app") }) { return String(app.dropLast(4)) }
+        if let index = parts.firstIndex(of: "Application Support"), index + 1 < parts.count - 1 { return parts[index + 1] }
         return nil
+    }
+
+    private static func foreignPermissionHooks(_ agent: Agent) -> [String] {
+        guard let root = try? read(agent), let hooks = root["hooks"] as? [String: Any],
+              let groups = hooks["PermissionRequest"] as? [[String: Any]] else { return [] }
+        return foreignPermissionHooks(in: groups)
+    }
+
+    static func foreignPermissionHooks(in groups: [[String: Any]]) -> [String] {
+        groups.flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
+            .filter { !isOurHandler($0) }
+            .compactMap { $0["command"] as? String }
+            .filter { !$0.isEmpty }
     }
 
     // MARK: Install / remove

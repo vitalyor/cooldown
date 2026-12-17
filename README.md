@@ -175,8 +175,8 @@ permissions don't mix: `echo 'COOLDOWN_BUNDLE_ID=com.yourname.cooldown' > local.
 Cooldown shows what is missing in its Settings window (⌘, or the gear) → General → Readiness:
 - **Notifications** — for cards when you are away from the Mac.
 - **Accessibility** — to see what Claude Desktop is writing and which chats work in ChatGPT.
-- **Agent hooks** (optional) — instant events from Codex and Claude Code. Codex asks once to
-  approve the new hooks.
+- **Agent hooks** (optional) — instant events from Codex and Claude Code. For Codex, approve
+  them once: “Settings → Hooks → Trust” in ChatGPT, or /hooks in Terminal.
 - **VPN guard** (optional) — Settings → VPN guard. Turning it on adds its own hooks to Claude Code, Codex
   and Antigravity; turning it off removes them. Other tools' hooks stay as they were.
 

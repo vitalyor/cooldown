@@ -92,10 +92,10 @@ final class ClaudeAsks {
             pass(id)
             return
         }
-        // Another tool (Coucou/NotchBuddy) also answers permission requests. While the person is
-        // at this Mac, leave the question to it rather than showing a second card; when they are
-        // away or the screen is locked, Cooldown takes it so the phone still gets an answer.
-        if AgentHooks.foreignPermissionHook(codex ? .codex : .claude) != nil, !ToastController.screenLocked, ToastController.idleSeconds < 120 {
+        // Another tool (Coucou/NotchBuddy) also answers permission requests. While it runs and the
+        // person is at this Mac, leave the question to it rather than showing a second card; when they
+        // are away or the screen is locked, Cooldown takes it so the phone still gets an answer.
+        if !ToastController.screenLocked, ToastController.idleSeconds < 120, AgentHooks.foreignPermissionAnswers(codex ? .codex : .claude) {
             AgentActivity.trace("ask \(id): left to another permission handler")
             pass(id)
             return

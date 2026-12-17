@@ -38,7 +38,7 @@ Cooldown runs on your Mac. It has no analytics or telemetry. It connects to the 
   "Remove extension" uninstalls it.
 - `~/.claude/settings.json` — Cooldown's status line and hooks, if you turned them on. A copy is saved
   next to the file before writing. Other tools' entries (Coucou, for example) are left untouched.
-- `~/.codex/hooks.json` — Cooldown's hooks, if you turned them on. Codex asks you to approve them.
+- `~/.codex/hooks.json` — Cooldown's hooks, if you turned them on. Codex runs them only after you approve them.
 - `~/Library/Application Support/Claude/claude_desktop_config.json` — an optional local MCP bridge,
   only if you turn it on in Settings. Claude's other MCP servers are kept; a copy is saved first.
 - The VPN guard's hooks (Settings → VPN guard, off by default) in the same two files, as entries of
