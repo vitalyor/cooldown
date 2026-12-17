@@ -1129,6 +1129,7 @@
 "Последнее уведомление iPhone не подтвердил · %@" = "L’iPhone n’a pas confirmé la dernière notification · %@";
 "Последнее уведомление дошло за %@ с · %@" = "Dernière notification arrivée en %@ s · %@";
 "Последние проценты — на то, что не может ждать." = "Les derniers pourcents pour ce qui ne peut pas attendre.";
+"Последний ответ в этом чате прерван, и Codex ждёт вас там. Напишите в самом Codex." = "La dernière réponse de ce chat a été interrompue et Codex vous attend là-bas. Écrivez directement dans Codex.";
 "Посмотреть" = "Voir";
 "Посмотреть пример" = "Voir un exemple";
 "Посмотрите эти задачи в Codex: повторно Cooldown их не отправит." = "Vérifiez ces tâches dans Codex : Cooldown ne les renverra pas.";
@@ -1338,6 +1339,7 @@
 "Скрыть дополнительные параметры" = "Masquer les options supplémentaires";
 "Скрыть совсем" = "Masquer complètement";
 "Следить за ответами в чатах Claude" = "Suivre les réponses dans les chats Claude";
+"Следить за чатами Work в ChatGPT" = "Suivre les chats Work dans ChatGPT";
 "Слишком большое сообщение." = "Le message est trop volumineux.";
 "Слишком длинный путь к сокету Codex." = "Le chemin du socket Codex est trop long.";
 "Снова можно работать в %@" = "Vous pourrez travailler de nouveau à %@";
@@ -1378,6 +1380,7 @@
 "Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне." = "Voici l’icône telle qu’elle est maintenant. La longueur d’une ligne indique ce qui reste dans la fenêtre choisie.";
 "Так приходит «готово», когда агент закончил, а вас нет у Mac. Live Activity при этом закрывается." = "Voici comment arrive « terminé » quand un agent finit pendant que vous n’êtes pas au Mac. L’activité en direct se ferme en même temps.";
 "Также остановлены: %@." = "Également arrêtés : %@.";
+"Такие чаты работают на серверах OpenAI и не оставляют следов на Mac. Через «Универсальный доступ» Cooldown видит в окне ChatGPT, какой чат сейчас работает. Ничего не уходит в сеть." = "Ces chats tournent sur les serveurs d’OpenAI et ne laissent aucune trace sur le Mac. Grâce à l’accessibilité, Cooldown voit dans la fenêtre de ChatGPT quel chat travaille. Rien ne passe par le réseau.";
 "Такой вход не даёт лимитов на 5 часов и неделю — показывать нечего. Лимиты есть только у подписки Claude Pro или Max." = "Ce type de connexion n’a pas de limites sur 5 heures ni hebdomadaires : il n’y a rien à afficher. Seul un abonnement Claude Pro ou Max a des limites.";
 "Такой ответ здесь не поддерживается." = "Cette réponse n’est pas prise en charge ici.";
 "Тариф %@ с %@ — обычный темп считается заново." = "Forfait %@ depuis le %@ — votre rythme habituel est réappris.";

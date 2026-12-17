@@ -1129,6 +1129,7 @@
 "Последнее уведомление iPhone не подтвердил · %@" = "The iPhone didn’t confirm the last notification · %@";
 "Последнее уведомление дошло за %@ с · %@" = "Last notification arrived in %@ s · %@";
 "Последние проценты — на то, что не может ждать." = "Spend the last percent on what can't wait.";
+"Последний ответ в этом чате прерван, и Codex ждёт вас там. Напишите в самом Codex." = "The last answer in this chat was interrupted, and Codex is waiting for you there. Write in Codex itself.";
 "Посмотреть" = "View";
 "Посмотреть пример" = "See an example";
 "Посмотрите эти задачи в Codex: повторно Cooldown их не отправит." = "Check these tasks in Codex: Cooldown won't send them again.";
@@ -1338,6 +1339,7 @@
 "Скрыть дополнительные параметры" = "Hide extra options";
 "Скрыть совсем" = "Hide completely";
 "Следить за ответами в чатах Claude" = "Watch replies in Claude chats";
+"Следить за чатами Work в ChatGPT" = "Watch Work chats in ChatGPT";
 "Слишком большое сообщение." = "The message is too large.";
 "Слишком длинный путь к сокету Codex." = "The path to the Codex socket is too long.";
 "Снова можно работать в %@" = "You can work again at %@";
@@ -1378,6 +1380,7 @@
 "Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне." = "This is how the icon looks now. A line's length is how much is left in the chosen window.";
 "Так приходит «готово», когда агент закончил, а вас нет у Mac. Live Activity при этом закрывается." = "This is how “done” arrives when an agent finishes while you’re away from the Mac. The Live Activity closes at the same time.";
 "Также остановлены: %@." = "Also stopped: %@.";
+"Такие чаты работают на серверах OpenAI и не оставляют следов на Mac. Через «Универсальный доступ» Cooldown видит в окне ChatGPT, какой чат сейчас работает. Ничего не уходит в сеть." = "These chats run on OpenAI's servers and leave no trace on the Mac. Through Accessibility, Cooldown sees in the ChatGPT window which chat is working. Nothing goes over the network.";
 "Такой вход не даёт лимитов на 5 часов и неделю — показывать нечего. Лимиты есть только у подписки Claude Pro или Max." = "This kind of sign-in has no five-hour or weekly limits, so there's nothing to show. Only a Claude Pro or Max subscription has limits.";
 "Такой ответ здесь не поддерживается." = "This answer isn't supported here.";
 "Тариф %@ с %@ — обычный темп считается заново." = "Plan %@ since %@ — your usual pace is being learned again.";

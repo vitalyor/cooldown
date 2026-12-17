@@ -22,6 +22,7 @@ enum SettingsKey {
     static let notifyFinished = "notifyFinished"
     static let notifyAttention = "notifyAttention"
     static let watchClaudeWindow = "watchClaudeWindow"
+    static let watchChatGPTWindow = "watchChatGPTWindow"
     static let showActivity = "showActivity"
     static let quietWithFocus = "quietWithFocus"
     static let cardsWhenFront = "cardsWhenFront"
@@ -140,8 +141,12 @@ enum Settings {
     static var notifyFinished: Bool { bool(SettingsKey.notifyFinished, true) }
     /// Say when an agent stops to ask for a decision (from hooks).
     static var notifyAttention: Bool { bool(SettingsKey.notifyAttention, true) }
+    /// Codex's answering permission hook was added once (AgentHooks.addCodexAsk).
+    static var codexAskHook: Bool { bool("codexAskHook", false) }
     /// Watch Claude Desktop's window for answers being written (needs Accessibility).
     static var watchClaudeWindow: Bool { bool(SettingsKey.watchClaudeWindow, true) }
+    /// Watch the ChatGPT app's window for Work chats at work (needs Accessibility).
+    static var watchChatGPTWindow: Bool { bool(SettingsKey.watchChatGPTWindow, true) }
     /// Show in the menu bar when an agent is working or waiting.
     static var showActivity: Bool { bool(SettingsKey.showActivity, true) }
     /// Quiet while a macOS Focus (Do Not Disturb, Sleep…) is on.

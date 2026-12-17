@@ -1,9 +1,11 @@
 import Foundation
 
-/// Codex's official `app-server`, used strictly for reading: limits, the list of conversations
-/// and a conversation's saved history. Nothing else can be called through it.
+/// Codex's official `app-server`: reads limits, the list of conversations and a conversation's
+/// saved history, and puts messages into (or takes them out of) a conversation's own queue
+/// (`CodexQueue`). Nothing else can be called through it: it starts no turns and answers nothing.
 final class CodexOfficial {
-    static let allowed: Set<String> = ["account/rateLimits/read", "thread/list", "thread/read"]
+    static let allowed: Set<String> = ["account/rateLimits/read", "thread/list", "thread/read", "thread/goal/get",
+                                       "thread/queue/list", "thread/queue/add", "thread/queue/delete"]
 
     private let process = Process()
     private let input = Pipe()
@@ -30,7 +32,8 @@ final class CodexOfficial {
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         try process.run()
         do {
-            _ = try call("initialize", ["clientInfo": ["name": "cooldown", "version": "1.0"]], setup: true)
+            _ = try call("initialize", ["clientInfo": ["name": "cooldown", "version": "1.0"],
+                                        "capabilities": ["experimentalApi": true]], setup: true)
             try post(["method": "initialized"])
         } catch {
             close()
@@ -51,7 +54,31 @@ final class CodexOfficial {
     func readThread(_ id: String) throws -> [String: Any] {
         let result = try call("thread/read", ["threadId": id, "includeTurns": true])
         guard let thread = result["thread"] as? [String: Any] else { throw CodexError.unexpected }
-        return thread
+        let written = (thread["path"] as? String).flatMap { try? FileManager.default.attributesOfItem(atPath: $0)[.modificationDate] as? Date }
+        return ResumeRules.markRunning(thread, appSince: CodexApp.launched, written: written, now: Date())
+    }
+
+    /// The conversation's state as far as it is saved, in the shape `ResumeRules` decides on.
+    func state(_ id: String) throws -> [String: Any] {
+        let thread = try readThread(id)
+        // A Codex without goals has none; a queue that cannot be read is an error.
+        return ResumeRules.savedState(thread, queue: try queued(id), goal: (try? call("thread/goal/get", ["threadId": id]))?["goal"])
+    }
+
+    func queued(_ id: String) throws -> [[String: Any]] {
+        (try call("thread/queue/list", ["threadId": id, "limit": 100])["data"] as? [[String: Any]]) ?? []
+    }
+
+    func enqueue(_ id: String, text: String, messageId: String) throws -> String {
+        let reply = try call("thread/queue/add", ["threadId": id, "clientUserMessageId": messageId,
+                                                  "input": [["type": "text", "text": text, "text_elements": [Any]()]]])
+        guard let entry = JSON.dig(reply, "queuedSubmission", "id") as? String else { throw CodexError.unexpected }
+        return entry
+    }
+
+    /// False when it was no longer there: Codex took it.
+    func unqueue(_ id: String, entry: String) throws -> Bool {
+        JSON.bool(try call("thread/queue/delete", ["threadId": id, "queuedSubmissionId": entry])["deleted"]) == true
     }
 
     /// Every conversation, page by page (a cursor seen twice means something is wrong).

@@ -103,7 +103,7 @@ final class AgentRestart {
                   : L("%@ открыт заново, но Cooldown пока его не видит. Проверю ещё раз через минуту.", provider.displayName)
     }
 
-    /// Back and talking to Cooldown: Codex answers on its local socket; Claude shows a window.
+    /// Back and talking to Cooldown: Codex answers on its local socket or has its queue; Claude shows a window.
     private func verify(_ provider: ProviderID) async -> Bool {
         for _ in 0..<45 {
             try? await Task.sleep(for: .seconds(2))
@@ -112,7 +112,7 @@ final class AgentRestart {
                 let ok = await Task.detached { () -> Bool in
                     let connection = CodexIPCConnection(timeout: 5)
                     defer { connection.close() }
-                    return (try? connection.open()) != nil
+                    return (try? connection.open()) != nil || (CodexApp.isRunning && CodexQueue.supported())
                 }.value
                 if ok { return true }
             case .claude:

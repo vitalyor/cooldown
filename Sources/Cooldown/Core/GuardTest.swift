@@ -634,6 +634,10 @@ enum GuardTest {
         let original = json(codex)
         do {
             try AgentHooks.install(.codex)
+            let asking = groups(json(codex), "PermissionRequest")
+            try AgentHooks.install(.codex)
+            expect(asking.count - groups(original, "PermissionRequest").count == 2 && groups(json(codex), "PermissionRequest").count == asking.count,
+                   "codex: one hook that reports a request and one that answers it, once each")
             var root = json(codex)
             var hooks = root["hooks"] as? [String: Any] ?? [:]
             let other: [String: Any] = ["hooks": [["type": "command", "command": "echo other-tool"]]]

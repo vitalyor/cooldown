@@ -12,7 +12,7 @@ A Swift package, SwiftUI + AppKit, no third-party dependencies. The window is a 
 | `Core/` | `AppModel` (state, timers), `AgentActivity` (who is working, waiting, finished), stores (`HistoryStore`, `DailyLog`, `TurnLog`, `EventLog`), forecast and pace, hooks, file watching |
 | `Codex/` | limits via `codex app-server`, history from session files, the conversation index (`state_*.sqlite`), the finish watcher, deferred tasks |
 | `Claude/` | limits (`/usage`, status line, Claude Desktop), the Claude Desktop window via Accessibility, Claude Code sessions |
-| `AutoResume/` | Codex auto-continue: the app's local socket (follower only), the decision policy, the send ledger, the per-task watcher |
+| `AutoResume/` | Codex auto-continue: messages through Codex's own queue (`CodexQueue`; older apps: the local socket, follower only), the decision policy, the send ledger, the per-task watcher |
 | `UI/` | the panel, tabs, cards, settings, the menu bar icon |
 | `Core/PhoneLink*` | the iPhone link on the Mac: cards and state out, commands in (see [LINK.md](LINK.md)) |
 | `Core/CodexLink`, `Core/AgentRestart` | noticing that Codex stopped answering Cooldown; a safe restart of Codex or Claude |
@@ -23,7 +23,7 @@ A Swift package, SwiftUI + AppKit, no third-party dependencies. The window is a 
 
 ## One coordinator for events
 
-Every source reports to `AgentActivity`: Codex session files, hooks, the Claude Desktop window.
+Every source reports to `AgentActivity`: Codex session files, hooks, the windows of Claude Desktop and ChatGPT (Work chats leave nothing else on the Mac: `ChatGPTWindowWatcher` reads the "Working" mark in the sidebar).
 It decides what to show: the same end of work seen by two sources is announced once; short
 turns are not announced; duration and the share of the limit are counted from the start of the turn.
 

@@ -101,6 +101,32 @@ enum ResumeSelfTest {
         expect(ResumeRules.judgeHistory(["ephemeral": false, "turns": [Any]()]).state == "empty", "an empty history")
         expect(ResumeRules.judgeHistory(["ephemeral": false]).state == "unknown", "an unreadable history")
 
+        // Apps without the local socket: decided from the saved conversation.
+        do {
+            let launch = Date(timeIntervalSince1970: 1_000_000)
+            func saved(_ turn: [String: Any], written: Date? = nil, queue: [[String: Any]] = [], goal: Any? = nil) -> [String: Any] {
+                let thread: [String: Any] = ["id": thread, "ephemeral": false, "path": "/x", "cwd": "/w", "model": "m", "turns": [turn]]
+                return ResumeRules.savedState(ResumeRules.markRunning(thread, appSince: launch, written: written, now: launch + 5000), queue: queue, goal: goal)
+            }
+            let working: [String: Any] = ["id": "t", "status": "interrupted", "completedAt": NSNull(), "startedAt": 1_000_100]
+            func with(_ change: (inout [String: Any]) -> Void) -> [String: Any] { var turn = working; change(&turn); return turn }
+            func task(_ state: [String: Any]) -> String { ResumeRules.decide(state, thread: thread).taskState }
+            expect(task(saved(working)) == "running", "saved: a turn without an end, started by this app, is at work")
+            expect(!ResumeRules.canReply(saved(working), thread: thread), "saved: nothing is sent into a working chat")
+            expect(task(saved(with { $0["completedAt"] = 1_000_200 })) == "interrupted", "saved: a stopped turn has an end")
+            expect(task(saved(with { $0["startedAt"] = 900_000 })) == "interrupted", "saved: left over from an app that died")
+            expect(task(saved(with { $0["startedAt"] = 900_000 }, written: launch + 4900)) == "running", "saved: a terminal session still writing")
+            let limited: [String: Any] = ["id": "t", "status": "failed", "completedAt": 1_000_200, "error": ["codexErrorInfo": "usageLimitExceeded"]]
+            let stopped = saved(limited)
+            expect(ResumeRules.decide(stopped, thread: thread).action == .send && ResumeRules.decide(stopped, thread: thread).failedTurn == "t", "saved: stopped by the limit")
+            expect(ResumeRules.decide(saved(limited, queue: [["id": "q"]]), thread: thread).action == .stop, "saved: the person's own message waits: nothing is added")
+            expect(ResumeRules.decide(saved(limited, goal: ["status": "paused"]), thread: thread).action == .stop, "saved: a paused goal is the person's to decide")
+            let print = ResumeRules.fingerprint(stopped) ?? "", live = ResumeRules.fingerprint(state(limitFailure)) ?? ""
+            expect(ResumeRules.comparable(print, print) && !ResumeRules.comparable(print, live), "fingerprints of saved and live states are not compared")
+            let mine: [String: Any] = ["turns": [["id": "a", "items": [["type": "userMessage", "clientId": "m1"]]], ["id": "b", "items": [["type": "agentMessage"]]]]]
+            expect(ResumeRules.turn(with: "m1", in: mine) == "a" && ResumeRules.turn(with: "m2", in: mine) == nil, "our message is found by its id")
+        }
+
         // Limits.
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func bucket(_ used: Double, resets: Double = 1_800_003_600, change: (inout [String: Any]) -> Void = { _ in }) -> [String: Any] {

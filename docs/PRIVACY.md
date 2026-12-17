@@ -15,6 +15,7 @@ Cooldown runs on your Mac. It has no analytics or telemetry. It connects to the 
 | `~/Library/Application Support/Claude/plan-usage-history.json` | the limit history Claude Desktop keeps itself |
 | `~/Library/Application Support/Claude/claude-code-sessions` | names of Claude Code sessions started from Claude Desktop |
 | The Claude Desktop window, via Accessibility | which chat is open, whether Claude is writing an answer, the first words of the answer |
+| The ChatGPT app's window, via Accessibility | names of the chats in the sidebar and which of them is working (Settings → Codex turns it off) |
 
 ## Runs
 
@@ -51,9 +52,9 @@ Cooldown runs on your Mac. It has no analytics or telemetry. It connects to the 
   time zone" puts yours back and turns it on again.
 - Only the newest three copies of each settings file Cooldown changed are kept.
 
-Claude Code's permission hook is the exception: while you are away from the app running that
-session, it waits for the answer you press on Cooldown's card (up to an hour) and passes it on;
-at that app, or with Cooldown not running, it returns at once and Claude Code asks as usual.
+The permission hooks of Claude Code and Codex are the exception: while you are away from the app running that
+session, they wait for the answer you press on Cooldown's card (up to an hour) and pass it on;
+at that app, or with Cooldown not running, they return at once and the agent asks as usual.
 
 A Cooldown hook only appends one line to
 `~/Library/Application Support/Cooldown/hook-events.jsonl` and exits. The file is rotated at 8 MB.
@@ -75,8 +76,8 @@ The MCP bridge only appends events Claude chose to report to `mcp-events.jsonl`.
   on (SIGCONT) when the route is right. Network changes are noticed through the system's routing messages and
   proxy settings, on this Mac; nothing about them is sent anywhere.
 
-- Answers to agents' requests (permissions, questions) — **only the button you press on a card**: to Codex through its app's follower commands, to Claude Code through its permission hook, to a Claude Desktop chat by pressing the same button there. Before sending, Cooldown checks that the very same request is still waiting.
-- Into a Codex conversation you chose — one continuation message per turn stopped by the limit, after it resets. Through the Codex app's local socket (`~/.codex/ipc/ipc.sock`), as a follower only: Cooldown approves nothing and answers none of the app's requests. The send ledger lives in `~/Library/Application Support/Cooldown/AutoResume/` (yours only); an unconfirmed send is never repeated.
+- Answers to agents' requests (permissions, questions) — **only the button you press on a card**: to Codex through its permission hook (older Codex apps: through the app's local socket), to Claude Code through its permission hook, to a Claude Desktop chat by pressing the same button there. Before sending, Cooldown checks that the very same request is still waiting.
+- Into a Codex conversation you chose — one continuation message per turn stopped by the limit, after it resets. It goes into Codex's own message queue for that conversation (`thread/queue/add` of `codex app-server`, what `codex queue` does), and a link asks the app to take it without coming to the front; a message Codex did not take is removed from the queue again. Older Codex apps get it through their local socket (`~/.codex/ipc/ipc.sock`). Cooldown approves nothing on its own. The send ledger lives in `~/Library/Application Support/Cooldown/AutoResume/` (yours only); an unconfirmed send is never repeated.
 
 - To your iPhone — only if you turned on Cooldown for iPhone and paired a phone: cards, chat names,
   answers and the delivery log are encrypted on the Mac and opened only on your phone; the Cooldown relay passes them on without reading them. For the Live Activity it

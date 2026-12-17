@@ -1129,6 +1129,7 @@
 "Последнее уведомление iPhone не подтвердил · %@" = "O iPhone não confirmou a última notificação · %@";
 "Последнее уведомление дошло за %@ с · %@" = "A última notificação chegou em %@ s · %@";
 "Последние проценты — на то, что не может ждать." = "Os últimos pontos para o que não pode esperar.";
+"Последний ответ в этом чате прерван, и Codex ждёт вас там. Напишите в самом Codex." = "A última resposta neste chat foi interrompida, e o Codex espera você lá. Escreva no próprio Codex.";
 "Посмотреть" = "Ver";
 "Посмотреть пример" = "Ver um exemplo";
 "Посмотрите эти задачи в Codex: повторно Cooldown их не отправит." = "Verifique estas tarefas no Codex: o Cooldown não vai reenviá-las.";
@@ -1338,6 +1339,7 @@
 "Скрыть дополнительные параметры" = "Ocultar opções adicionais";
 "Скрыть совсем" = "Ocultar totalmente";
 "Следить за ответами в чатах Claude" = "Acompanhar respostas nos chats do Claude";
+"Следить за чатами Work в ChatGPT" = "Acompanhar chats Work no ChatGPT";
 "Слишком большое сообщение." = "A mensagem é grande demais.";
 "Слишком длинный путь к сокету Codex." = "O caminho para o socket do Codex é longo demais.";
 "Снова можно работать в %@" = "Você poderá trabalhar de novo às %@";
@@ -1378,6 +1380,7 @@
 "Так значок выглядит сейчас. Длина линии — сколько осталось в выбранном окне." = "É assim que o ícone está agora. O comprimento de cada linha mostra quanto resta na janela escolhida.";
 "Так приходит «готово», когда агент закончил, а вас нет у Mac. Live Activity при этом закрывается." = "É assim que chega “concluído” quando um agente termina enquanto você está longe do Mac. A Atividade ao Vivo fecha ao mesmo tempo.";
 "Также остановлены: %@." = "Também parados: %@.";
+"Такие чаты работают на серверах OpenAI и не оставляют следов на Mac. Через «Универсальный доступ» Cooldown видит в окне ChatGPT, какой чат сейчас работает. Ничего не уходит в сеть." = "Esses chats rodam nos servidores da OpenAI e não deixam rastros no Mac. Pela Acessibilidade, o Cooldown vê na janela do ChatGPT qual chat está trabalhando. Nada passa pela rede.";
 "Такой вход не даёт лимитов на 5 часов и неделю — показывать нечего. Лимиты есть только у подписки Claude Pro или Max." = "Esse tipo de login não tem limites de 5 horas nem semanais — não há nada para mostrar. Só a assinatura Claude Pro ou Max tem limites.";
 "Такой ответ здесь не поддерживается." = "Esta resposta não é suportada aqui.";
 "Тариф %@ с %@ — обычный темп считается заново." = "Plano %@ desde %@ — seu ritmo habitual está sendo recalculado.";

@@ -49,13 +49,13 @@ enum AgentHooks {
     static var askScript: URL { directory.appendingPathComponent("cooldown-hook-ask") }
     static var asks: URL { Settings.appSupport.appendingPathComponent("asks", isDirectory: true) }
 
-    /// Claude Code's permission hook. At the terminal (or with Cooldown not running) it returns
-    /// at once and Claude Code asks as usual; while you are away, Cooldown shows the request as
+    /// The permission hook of Claude Code and Codex (`$1` = codex). At the terminal (or with Cooldown not running) it returns
+    /// at once and the agent asks as usual; while you are away, Cooldown shows the request as
     /// a card and this waits (up to an hour) for the answer pressed there.
     private static let askText = """
     #!/bin/sh
-    # Cooldown: Claude Code's permission request as a card while you are away from the terminal.
-    # Prints the answer pressed on the card; prints nothing (Claude Code asks as usual) otherwise.
+    # Cooldown: the agent's permission request as a card while you are away from it.
+    # Prints the answer pressed on the card; prints nothing (the agent asks as usual) otherwise.
     umask 077
     dir="$HOME/Library/Application Support/Cooldown/asks"
     pgrep -xq Cooldown || exit 0
@@ -64,6 +64,7 @@ enum AgentHooks {
     # Random and unguessable: another process cannot answer by guessing the file name.
     id="$$-$(uuidgen 2>/dev/null | tr -d '-')"
     [ -n "$id" ] || exit 0
+    [ "$1" = codex ] && id="$id-codex"
     head -c 1048576 > "$dir/$id.tmp" 2>/dev/null || exit 0
     mv "$dir/$id.tmp" "$dir/$id.req" || exit 0
     i=0
@@ -102,6 +103,31 @@ enum AgentHooks {
         return plan(agent).contains { item in
             !installed.contains(item.event) && !((hooks[item.event] as? [[String: Any]]) ?? []).contains(where: isOurs)
         }
+    }
+
+    // MARK: Codex's permission answers
+
+    /// Codex's permission requests as cards with answers: a hook of its own beside the one that
+    /// only reports, which keeps its place and so Codex's trust. Until the person trusts the new
+    /// one in Codex, it does not run and nothing changes.
+    private static let askMarker = "cooldown-hook-ask"
+
+    private static func installCodexAsk() throws {
+        let handler: [String: Any] = ["type": "command", "command": "/bin/sh \"\(askScript.path)\" codex", "timeout": 3600,
+                                      "statusMessage": "Cooldown: показывает запрос карточкой, если вы не в Codex"] // l10n:skip
+        try installOwn(.codex, plan: [("PermissionRequest", handler)]) {
+            // Or the do-nothing entry left in its place when the hooks were turned off.
+            let command = $0["command"] as? String ?? ""
+            return command.contains(askMarker) || command.contains(offMarker)
+        }
+        Settings.set(true, forKey: "codexAskHook")
+    }
+
+    /// Once for hooks installed by an earlier version; removed by the person, it is not put back.
+    static func addCodexAsk() throws {
+        guard status(.codex) != .off, !Settings.codexAskHook else { return }
+        try writeScript()
+        try installCodexAsk()
     }
 
     // MARK: Where each agent keeps hooks
@@ -236,6 +262,7 @@ enum AgentHooks {
         root["hooks"] = hooks
         try write(agent, root)
         Settings.set(plan(agent).map(\.event), forKey: "hookEvents-\(agent)")
+        if agent == .codex { try installCodexAsk() }
     }
 
     /// What stays in place of Cooldown's handler in Codex when other tools' groups follow it:

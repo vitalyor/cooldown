@@ -82,7 +82,11 @@ final class Diagnostics: ObservableObject {
             set("codex-ipc", .skipped, L("Codex не запущен — проверю, когда он будет открыт."))
         } else {
             let result: Result<Void, Error> = await Task.detached {
-                Result { let connection = CodexIPCConnection(timeout: 5); try connection.open(); connection.close() }
+                Result {
+                    let connection = CodexIPCConnection(timeout: 5)
+                    defer { connection.close() }
+                    do { try connection.open() } catch { if !CodexQueue.supported() { throw error } }
+                }
             }.value
             switch result {
             case .success: set("codex-ipc", .ok, L("Подключение есть") + (CodexRequestWatcher.shared.live ? L(", запросы видны") : ""), since: start)

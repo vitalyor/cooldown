@@ -78,6 +78,8 @@ enum CodexApp {
 
     static var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).isEmpty }
 
+    static var launched: Date? { NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first?.launchDate }
+
     /// Throws when the app is missing or older than the protocol Cooldown speaks.
     static func checkVersion() throws {
         guard let url else { throw ResumeError.refused(L("Приложение Codex не установлено.")) }
@@ -108,6 +110,14 @@ enum CodexApp {
     static func open(thread: String) {
         guard let link = URL(string: "codex://threads/\(thread.lowercased())") else { return }
         NSWorkspace.shared.open(link)
+    }
+
+    /// Has the app take the messages waiting in a conversation's queue, staying in the background.
+    static func wake(thread: String) {
+        guard let link = URL(string: "codex://threads/wake/\(thread.lowercased())") else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        NSWorkspace.shared.open(link, configuration: configuration)
     }
 
     /// Loads a conversation in the app without bringing it to the front.

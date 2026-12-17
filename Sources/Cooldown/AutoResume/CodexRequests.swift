@@ -65,6 +65,12 @@ final class CodexRequestWatcher: @unchecked Sendable {
             do {
                 try connection.open()
                 try follow(on: connection)
+            } catch CodexIPCError.unavailable {
+                // Newer apps have no socket: their requests come through the permission hook (ClaudeAsks).
+                connection.close()
+                setLive(false)
+                _ = wake.wait(timeout: .now() + 60)
+                continue
             } catch {
                 AgentActivity.trace("codex requests: \(error.localizedDescription)")
             }

@@ -204,7 +204,9 @@ final class AutoResume: @unchecked Sendable {
             try CodexApp.checkVersion()
             let connection = CodexIPCConnection(timeout: 8)
             defer { connection.close() }
-            try connection.open()
+            do { try connection.open() } catch CodexIPCError.unavailable where CodexApp.isRunning {
+                return try Self.replyThroughQueue(id, text: text)
+            }
             let owner = try Self.owner(id, connection)
             let state = try connection.snapshot(id, owner: owner)
             guard ResumeRules.canReply(state, thread: id) else { throw CodexBusy() }
@@ -214,6 +216,21 @@ final class AutoResume: @unchecked Sendable {
                 throw ResumeError.refused(L("Codex не принял сообщение."))
             }
         }
+    }
+
+    /// The same through Codex's own queue, for apps without the local socket. Also only while
+    /// Codex stands still: a question's answer must not wait in the queue behind the person's back.
+    nonisolated private static func replyThroughQueue(_ id: String, text: String) throws {
+        let official = try CodexOfficial(timeout: 60)
+        defer { official.close() }
+        let state = try official.state(id)
+        guard ResumeRules.canReply(state, thread: id) else { throw CodexBusy() }
+        // After an interrupted answer Codex leaves the queue alone until the person goes on there.
+        if ResumeRules.decide(state, thread: id).taskState == "interrupted" {
+            throw ResumeError.refused(L("Последний ответ в этом чате прерван, и Codex ждёт вас там. Напишите в самом Codex."))
+        }
+        AgentActivity.trace("reply \(id): sending the person's message through the queue")
+        _ = try CodexQueue.send(id, text: text, messageId: UUID().uuidString.lowercased(), through: official)
     }
 
     /// An answer to a question Codex asked while it works: it goes into the running turn at once,
@@ -229,7 +246,10 @@ final class AutoResume: @unchecked Sendable {
             try CodexApp.checkVersion()
             let connection = CodexIPCConnection(timeout: 8)
             defer { connection.close() }
-            try connection.open()
+            // Without the socket nothing goes into a running turn: "busy" has the caller send it after.
+            do { try connection.open() } catch CodexIPCError.unavailable where CodexApp.isRunning {
+                return try Self.replyThroughQueue(id, text: text)
+            }
             let owner = try Self.owner(id, connection)
             let state = try connection.snapshot(id, owner: owner)
             let verdict = ResumeRules.decide(state, thread: id)
@@ -489,7 +509,9 @@ final class AutoResume: @unchecked Sendable {
         defer { connection.close() }
         let state: [String: Any]
         do {
-            try connection.open()
+            do { try connection.open() } catch CodexIPCError.unavailable where CodexApp.isRunning {
+                return observeSaved(id, watch: watch, data: data)
+            }
             state = try connection.snapshot(id)
         } catch CodexIPCError.threadUnavailable {
             connection.close()
@@ -505,6 +527,31 @@ final class AutoResume: @unchecked Sendable {
         loadAsked[id] = nil
         if brokenNoted.remove(id) != nil { DispatchQueue.main.async { MainActor.assumeIsolated { CodexLink.works() } } }
         return judge(id, state: state, watch: watch, data: data)
+    }
+
+    /// The app has no local socket: the saved conversation says how its last turn ended.
+    private func observeSaved(_ id: String, watch: ResumeData.Watch, data: ResumeData) -> Outcome {
+        let state: [String: Any]
+        do {
+            if try Self.inArchive(id) {
+                return Outcome(status: "stopped", reason: L("Диалог в архиве — его не продолжить."), disable: true, next: nil)
+            }
+            let official = try CodexOfficial()
+            defer { official.close() }
+            state = try official.state(id)
+        } catch {
+            if Self.isGone(id, error) {
+                return Outcome(status: "stopped", reason: L("Диалог удалён в Codex — его не продолжить."), disable: true, next: nil)
+            }
+            return Outcome(status: "waiting_connection", reason: ResumeError.friendly(error), kind: .temporary, next: 120)
+        }
+        return judge(id, state: state, watch: watch, data: data)
+    }
+
+    /// Deleted: gone from Codex's list and Codex does not know it.
+    private static func isGone(_ id: String, _ error: Error) -> Bool {
+        guard case CodexError.server(let message) = error, CodexThreadIndex.thread(id: id) == nil else { return false }
+        return ["not found", "no rollout found", "not loaded", "no thread", "unknown thread", "does not exist"].contains(where: message.lowercased().contains)
     }
 
     /// Codex answered in a way Cooldown does not understand. After an update of the app this
@@ -551,10 +598,8 @@ final class AutoResume: @unchecked Sendable {
             defer { official.close() }
             let judged = ResumeRules.judgeHistory(try official.readThread(id))
             guard ResumeStatus.canMonitor(judged.state) else { return stopOutcome(judged.state, judged.reason) }
-        } catch CodexError.server(let message) where CodexThreadIndex.thread(id: id) == nil
-                    && ["not found", "no thread", "unknown thread", "does not exist"].contains(where: message.lowercased().contains) {
-            // Deleted: gone from Codex's list and Codex does not know it. Watching it would cost an
-            // app-server start every few minutes, forever.
+        } catch where Self.isGone(id, error) {
+            // Watching it would cost an app-server start every few minutes, forever.
             return Outcome(status: "stopped", reason: L("Диалог удалён в Codex — его не продолжить."), disable: true, next: nil)
         } catch {
             return waiting
@@ -614,7 +659,7 @@ final class AutoResume: @unchecked Sendable {
         }
 
         guard let print = ResumeRules.fingerprint(state) else { return stopOutcome("unknown", L("Не удалось запомнить состояние задачи.")) }
-        if watch.fingerprintTurn == turn, let remembered = watch.fingerprint, remembered.hasPrefix(ResumeRules.fingerprintVersion) {
+        if watch.fingerprintTurn == turn, let remembered = watch.fingerprint, ResumeRules.comparable(remembered, print) {
             if remembered != print {
                 // A changed permission, model or workspace is not a transient redraw. Keep the
                 // watch, but do not send behind the person's back; they can look and re-enable it.
@@ -697,7 +742,9 @@ final class AutoResume: @unchecked Sendable {
         do {
             // 2. The checks right before sending, all on fresh data.
             try CodexApp.checkVersion()
-            try connection.open()
+            do { try connection.open() } catch CodexIPCError.unavailable where CodexApp.isRunning {
+                return sendThroughQueue(id, turn: turn, fingerprint: fingerprint, messageId: messageId, withdraw: withdraw)
+            }
             let owner = try Self.owner(id, connection)
             let state = try connection.snapshot(id, owner: owner, keepFollowing: true)
             var moved = false
@@ -742,6 +789,39 @@ final class AutoResume: @unchecked Sendable {
         }
         let newTurn = JSON.dig(reply, "result", "result", "turn", "id") as? String
         guard let newTurn, !newTurn.isEmpty else { return unknownOutcome(id, "no turn id") }
+        return confirmed(id, messageId: messageId, newTurn: newTurn)
+    }
+
+    /// The same step for apps without the local socket: fresh checks on the saved conversation,
+    /// then the one message through Codex's own queue.
+    private func sendThroughQueue(_ id: String, turn: String, fingerprint: String, messageId: String,
+                                  withdraw: (Outcome) -> Outcome) -> Outcome {
+        var sent = false
+        do {
+            let official = try CodexOfficial(timeout: 60)
+            defer { official.close() }
+            let state = try official.state(id)
+            let again = ResumeRules.decide(state, thread: id)
+            guard again.action == .send, again.failedTurn == turn, ResumeRules.fingerprint(state) == fingerprint else {
+                return withdraw(Outcome(status: "waiting_quota", reason: L("Состояние диалога изменилось, смотрю заново."), next: 2))
+            }
+            let current = try store.load()
+            guard current.watch(id)?.enabled == true, current.pending(id)?.messageId == messageId else {
+                return withdraw(Outcome(status: "paused", reason: L("Выключено вами."), next: nil))
+            }
+            AgentActivity.trace("auto-continue \(id): queueing continuation for turn \(turn)")
+            sent = true
+            let newTurn = try CodexQueue.send(id, text: ResumeRules.continuation, messageId: messageId, through: official)
+            return confirmed(id, messageId: messageId, newTurn: newTurn)
+        } catch let error as CodexQueue.NotTaken {
+            return withdraw(Outcome(status: "waiting_connection", reason: ResumeError.friendly(error), kind: .temporary, next: 120))
+        } catch {
+            if sent { return unknownOutcome(id, error.localizedDescription) }
+            return withdraw(Outcome(status: "waiting_connection", reason: ResumeError.friendly(error), kind: .temporary, next: 60))
+        }
+    }
+
+    private func confirmed(_ id: String, messageId: String, newTurn: String) -> Outcome {
         try? store.update { data in
             for index in data.sends.indices where data.sends[index].messageId == messageId {
                 data.sends[index].state = "confirmed"

@@ -213,7 +213,8 @@ final class AgentActivity: ObservableObject {
     }
 
     static func permissionDelay(_ provider: ProviderID, openRequests: Int?) -> TimeInterval {
-        provider == .codex && openRequests == nil ? 0 : 20
+        // Two seconds: the same request may be coming as a card with its answers (ClaudeAsks).
+        provider == .codex && openRequests == nil ? 2 : 20
     }
 
     /// The agent stopped to ask the person (permission, a question).

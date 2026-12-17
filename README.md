@@ -67,8 +67,8 @@ Cooldown is signed with a Developer ID certificate and notarized by Apple, so it
 - Answer requests right on the card: permissions and questions from Codex (including app access for
   Computer Use), Claude Code and Claude chats,
   including multi-question requests, step by step. Cooldown never approves anything for you.
-- Sources: Codex session files, Codex and Claude Code hooks (optional), the Claude Desktop window
-  via Accessibility.
+- Sources: Codex session files, Codex and Claude Code hooks (optional), the Claude Desktop
+  and ChatGPT windows via Accessibility.
 
 **Continuing after a reset**
 - Codex: a task that hit the limit continues by itself, right after the limit resets (built in, nothing else to install).
@@ -174,7 +174,7 @@ permissions don't mix: `echo 'COOLDOWN_BUNDLE_ID=com.yourname.cooldown' > local.
 
 Cooldown shows what is missing in its Settings window (⌘, or the gear) → General → Readiness:
 - **Notifications** — for cards when you are away from the Mac.
-- **Accessibility** — to see what Claude Desktop is writing.
+- **Accessibility** — to see what Claude Desktop is writing and which chats work in ChatGPT.
 - **Agent hooks** (optional) — instant events from Codex and Claude Code. Codex asks once to
   approve the new hooks.
 - **VPN guard** (optional) — Settings → VPN guard. Turning it on adds its own hooks to Claude Code, Codex

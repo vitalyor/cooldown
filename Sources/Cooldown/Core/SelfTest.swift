@@ -135,6 +135,60 @@ enum SelfTest {
         expect(ClaudeDesktopWatcher.isPromptTitle("Claude wants to use Search from Drive"), "prompt title en")
         expect(!ClaudeDesktopWatcher.isPromptTitle("Входные данные показаны не полностью"), "prompt side note is not a title") // l10n:skip
 
+        // Codex's permission hook: only what Codex accepts is answered, only what is shown is allowed.
+        do {
+            let allow = ClaudeAsks.codexAnswer("allow")?["hookSpecificOutput"] as? [String: Any]
+            expect((allow?["decision"] as? [String: Any])?.keys.sorted() == ["behavior"], "codex: allow carries nothing else")
+            expect(ClaudeAsks.codexAnswer("allowSession") == nil, "codex: no answer for the whole session")
+            func card(_ tool: String, _ input: [String: Any]) -> AgentRequest? {
+                ClaudeAsks.codexCard(["session_id": "s", "tool_name": tool, "tool_input": input], id: "1-x-codex")
+            }
+            expect(card("Bash", ["command": "ls"])?.detail == "ls" && card("Bash", ["command": "ls"])?.choices.first?.id == "allow", "codex: a command")
+            expect(card("apply_patch", ["command": "*** Begin Patch\n*** Update File: a.txt\n+x\n*** Add File: b.txt"])?.detail == "a.txt\n+ b.txt", "codex: files of a patch")
+            expect(card("mcp__x__y", [:])?.choices.contains { $0.id == "allow" } == false, "codex: nothing to show, nothing to allow")
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-reviewer-\(getpid())")
+            defer { try? FileManager.default.removeItem(at: file) }
+            try? Data(#"{"approvals_reviewer":"user"}{"approvals_reviewer":"auto_review"}"#.utf8).write(to: file)
+            expect(ClaudeAsks.reviewerDecides(file.path), "codex: its own reviewer decides")
+            try? Data(#"{"approvals_reviewer":"auto_review"}{"approvals_reviewer":"user"}"#.utf8).write(to: file)
+            expect(!ClaudeAsks.reviewerDecides(file.path) && !ClaudeAsks.reviewerDecides(nil), "codex: the person decides")
+        }
+
+        // Work chats in the ChatGPT window: the sidebar's mark starts and ends a turn.
+        do {
+            func look(_ running: Set<String>, rest: Set<String> = [], local: Set<String> = []) -> ChatGPTLook {
+                var look = ChatGPTLook()
+                look.add(rows: running.union(rest), running: running, open: nil, stop: false)
+                look.local = local
+                return look
+            }
+            let t = Date(timeIntervalSince1970: 1_000_000)
+            var turns = ChatGPTTurns()
+            expect(turns.apply(look(["A"], rest: ["B"]), now: t) == [.started("A", since: t)] && turns.working["A"]?.sawStart == false, "work chat already running")
+            expect(turns.apply(look(["A", "B"]), now: t + 3) == [.started("B", since: t + 3)], "second work chat")
+            expect(turns.apply(look(["B"], rest: ["A"]), now: t + 6).isEmpty && turns.working["A"] != nil, "a mark gone once is not the end")
+            expect(turns.apply(look(["A", "B"]), now: t + 9).isEmpty && turns.working["A"]?.idle == nil, "the mark is back")
+            _ = turns.apply(look(["A"], rest: ["B"]), now: t + 12)
+            let ended = turns.apply(look(["A"], rest: ["B"]), now: t + 18)
+            if case .finished("B", let turn, let at)? = ended.first { expect(at == t + 12 && turn.since == t + 3 && turn.sawStart, "finished when the mark went") } else { expect(false, "work chat finished") }
+            expect(turns.apply(look(["Named"], rest: ["B"]), now: t + 21) == [.started("Named", since: t)] && turns.working.count == 1, "a chat named while it works is the same turn")
+            var renamed = turns
+            expect(renamed.apply(look([], rest: ["Renamed", "B"]), now: t + 24) == [.started("Renamed", since: t)], "renamed as the answer ends")
+            if case .finished("Renamed", let turn, _)? = renamed.apply(look([], rest: ["Renamed", "B"]), now: t + 30).first { expect(turn.since == t, "a renamed chat keeps its start") } else { expect(false, "a renamed chat still finishes") }
+            for i in 0..<5 { expect(turns.apply(ChatGPTLook(), now: t + 24 + Double(i) * 3).isEmpty, "a closed window finishes nothing") }
+            expect(turns.working.isEmpty, "let go when out of sight")
+            expect(turns.apply(look(["Local"], local: ["Local"]), now: t + 60).isEmpty && turns.working.isEmpty, "Codex's own conversation is left to its files")
+            var asked = ChatGPTLook()
+            asked.add(rows: ["A"], running: [], waiting: ["A"], open: nil, stop: false)
+            expect(asked.running == ["A"] && asked.waiting == ["A"] && asked.idle.isEmpty, "a waiting chat has not finished")
+            var closed = ChatGPTLook()
+            closed.add(rows: ["Stop"], running: [], open: "Open chat", stop: true)
+            expect(closed.running == ["Open chat"], "sidebar closed: the stop button tells")
+            var other = ChatGPTLook()
+            other.add(rows: ["Open chat", "Stop"], running: [], open: "Open chat", stop: true)
+            expect(other.running.isEmpty && other.idle.contains("Open chat"), "the sidebar is trusted first")
+        }
+
         // A card offers "Allow" only for what it can show whole.
         expect(RequestCenter.fullyVisible("ls -la ~/Downloads"), "short command is visible")
         expect(!RequestCenter.fullyVisible(String(repeating: "a", count: 600)), "long command is not")

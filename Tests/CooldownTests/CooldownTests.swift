@@ -449,7 +449,8 @@ final class RequestAnswerConcurrencyTests: XCTestCase {
 final class CodexFallbackNotificationTests: XCTestCase {
     @MainActor
     func testMissingLiveStateDoesNotDelayPermissionCard() async {
-        XCTAssertEqual(AgentActivity.permissionDelay(.codex, openRequests: nil), 0)
+        // Two seconds for the same request to come as a card with answers; not the twenty of a live link.
+        XCTAssertLessThanOrEqual(AgentActivity.permissionDelay(.codex, openRequests: nil), 2)
         XCTAssertEqual(AgentActivity.permissionDelay(.codex, openRequests: 1), 20)
         XCTAssertEqual(AgentActivity.permissionDelay(.codex, openRequests: 0), 20)
         XCTAssertEqual(AgentActivity.permissionDelay(.claude, openRequests: nil), 20)

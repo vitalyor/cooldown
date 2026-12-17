@@ -197,13 +197,55 @@ enum ResumeRules {
             parts["latestTurn"] = NSNull()
         }
         guard let data = JSON.canonical(parts) else { return nil }
-        return fingerprintVersion + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return (state["saved"] == nil ? fingerprintVersion : savedVersion) + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Stored fingerprints of another make (an earlier Cooldown) are taken again, not compared.
     static let fingerprintVersion = "v2:"
+    private static let savedVersion = "v2s:"
 
-    // MARK: Saved history (watching only, never sending)
+    /// Two fingerprints that can be compared: of the live state, or both of the saved one.
+    static func comparable(_ a: String, _ b: String) -> Bool { a.prefix { $0 != ":" } == b.prefix { $0 != ":" } }
+
+    // MARK: Saved state (Codex apps without a local socket)
+
+    /// Read from another process, a turn at work looks "interrupted" like one that was stopped,
+    /// but has no end time. It is at work if the app running now started it, or its file is still
+    /// being written (a terminal session); otherwise the app died in the middle of it.
+    static func markRunning(_ thread: [String: Any], appSince: Date?, written: Date?, now: Date) -> [String: Any] {
+        guard var turns = thread["turns"] as? [Any], var last = turns.last as? [String: Any], last["status"] as? String == "interrupted",
+              last["completedAt"] is NSNull, let started = JSON.number(last["startedAt"]) else { return thread }
+        // The start is in whole seconds.
+        let byApp = appSince.map { started >= $0.timeIntervalSince1970 - 1 } ?? false
+        guard byApp || (written.map { now.timeIntervalSince($0) < 600 } ?? false) else { return thread }
+        last["status"] = "inProgress"
+        turns[turns.count - 1] = last
+        var thread = thread
+        thread["turns"] = turns
+        return thread
+    }
+
+    /// A saved conversation in the shape of the live state. A request waiting for an answer keeps
+    /// its turn at work, so it needs no list of its own here.
+    static func savedState(_ thread: [String: Any], queue: [[String: Any]], goal: Any?) -> [String: Any] {
+        let running = ((thread["turns"] as? [Any])?.last as? [String: Any])?["status"] as? String == "inProgress"
+        return ["saved": true, "hostId": "local", "ephemeral": thread["ephemeral"] ?? NSNull(), "rolloutPath": thread["path"] ?? NSNull(),
+                "resumeState": "resumed", "requests": [Any](), "queuedFollowUps": queue, "threadGoal": goal ?? NSNull(),
+                "threadRuntimeStatus": ["type": running ? "active" : "idle"], "turns": thread["turns"] ?? NSNull(),
+                "cwd": thread["cwd"] ?? NSNull(), "latestModel": thread["model"] ?? NSNull(),
+                "latestReasoningEffort": thread["reasoningEffort"] ?? NSNull()]
+    }
+
+    /// The turn that a message with this id of ours started (or joined).
+    static func turn(with messageId: String, in thread: [String: Any]) -> String? {
+        for case let turn as [String: Any] in (thread["turns"] as? [Any] ?? []).reversed() {
+            let items = turn["items"] as? [[String: Any]] ?? []
+            if items.contains(where: { $0["type"] as? String == "userMessage" && $0["clientId"] as? String == messageId }) { return turnId(turn) }
+        }
+        return nil
+    }
+
+    // MARK: Saved history (watching only)
 
     /// What the saved history (`thread/read`) says. It may allow watching, never sending.
     static func judgeHistory(_ thread: [String: Any]) -> (state: String, reason: String) {

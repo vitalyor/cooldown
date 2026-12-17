@@ -463,10 +463,12 @@ final class AppModel: ObservableObject {
         CodexRequestWatcher.shared.start()
         ResetReminder.schedule()
         ClaudeDesktopWatcher.shared.start()
+        ChatGPTWindowWatcher.shared.start()
         // Keep the hook script current if hooks are installed (it is tiny and versioned with the app).
         if AgentHooks.Agent.allCases.contains(where: { AgentHooks.status($0) != .off }) { try? AgentHooks.writeScript() }
         // Hooks from an earlier version get the newer events (Claude Code's permission cards).
         if AgentHooks.needsUpdate(.claude) { try? AgentHooks.install(.claude) }
+        try? AgentHooks.addCodexAsk()
         // The hook behind "Продлить" on the cache card: with Claude Code's hooks and the setting.
         Task { await ClaudeCacheWatch.syncHook() }
         ClaudeAsks.shared.start()

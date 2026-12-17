@@ -862,6 +862,7 @@ private struct CodexPane: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(SettingsKey.codexPath) private var codexPath = ""
     @AppStorage(SettingsKey.autoRestartAgents) private var autoRestart = true
+    @AppStorage(SettingsKey.watchChatGPTWindow) private var watchWindow = true
 
     var body: some View {
         Section {
@@ -878,6 +879,9 @@ private struct CodexPane: View {
             OptionToggle(title: L("Перезапускать Codex, если он перестал отвечать"),
                          detail: L("Иногда Codex теряет связь с Cooldown: вопросы и автопродолжение перестают работать. Cooldown перезапустит его сам — только когда в нём ничего не идёт, как ⌘Q, — и скажет об этом. С iPhone перезапуск можно запустить кнопкой на карточке (с Face ID)."),
                          isOn: $autoRestart)
+            OptionToggle(title: L("Следить за чатами Work в ChatGPT"),
+                         detail: L("Такие чаты работают на серверах OpenAI и не оставляют следов на Mac. Через «Универсальный доступ» Cooldown видит в окне ChatGPT, какой чат сейчас работает. Ничего не уходит в сеть."),
+                         isOn: $watchWindow)
         } header: { Text(L("Связь с Codex")) }
         Section {
             PathRow(label: L("Программа codex"), path: CodexPaths.binary(override: codexPath)?.path, choose: {

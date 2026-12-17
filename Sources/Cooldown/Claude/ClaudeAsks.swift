@@ -2,8 +2,8 @@ import AppKit
 import Darwin
 import Foundation
 
-/// Claude Code's permission requests and questions (terminal, IDE, the Code tab) as cards.
-/// Its permission hook drops each request into a folder and waits; Cooldown answers at once
+/// Claude Code's permission requests and questions (terminal, IDE, the Code tab) as cards, and
+/// Codex's permission requests (the app, terminal). The permission hook drops each request into a folder and waits; Cooldown answers at once
 /// "ask as usual" when you are in the app running that session, and otherwise shows a card and
 /// writes back the answer you press. Coming back to that app hands the question back to it.
 @MainActor
@@ -82,6 +82,10 @@ final class ClaudeAsks {
         guard let data = try? Data(contentsOf: path(id, "req")),
               let input = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let pid = id.split(separator: "-").first.flatMap({ Int32($0) }) else { pass(id); return }
+        let codex = Self.isCodex(id)
+        // An older Codex app shows its requests through its socket, and "approve for me" leaves the
+        // decision to Codex's own reviewer, which must not wait for this hook.
+        if codex, CodexRequestWatcher.shared.live || Self.reviewerDecides(input["transcript_path"] as? String) { pass(id); return }
         let host = Self.hostApp(of: pid)
         // In the very app that runs this session, with someone at the keyboard: ask as usual there.
         if let host, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == host, ToastController.idleSeconds < 120 {
@@ -91,13 +95,14 @@ final class ClaudeAsks {
         // Another tool (Coucou/NotchBuddy) also answers permission requests. While the person is
         // at this Mac, leave the question to it rather than showing a second card; when they are
         // away or the screen is locked, Cooldown takes it so the phone still gets an answer.
-        if AgentHooks.foreignPermissionHook(.claude) != nil, !ToastController.screenLocked, ToastController.idleSeconds < 120 {
-            AgentActivity.trace("claude ask \(id): left to another permission handler")
+        if AgentHooks.foreignPermissionHook(codex ? .codex : .claude) != nil, !ToastController.screenLocked, ToastController.idleSeconds < 120 {
+            AgentActivity.trace("ask \(id): left to another permission handler")
             pass(id)
             return
         }
-        guard Settings.notifyAttention, let request = card(input, id: id, host: host) else { pass(id); return }
-        let transcript = input["transcript_path"] as? String
+        guard Settings.notifyAttention, let request = codex ? Self.codexCard(input, id: id) : card(input, id: id, host: host) else { pass(id); return }
+        // Codex asks nowhere else while the hook waits: nothing to look for in its file.
+        let transcript = codex ? nil : input["transcript_path"] as? String
         let size = transcript.flatMap { try? FileManager.default.attributesOfItem(atPath: $0)[.size] as? UInt64 } ?? 0
         held[id] = Held(pid: pid, hostBundle: host, key: request.key, transcript: transcript,
                         tool: input["tool_name"] as? String ?? "", input: input["tool_input"] as? [String: Any] ?? [:],
@@ -200,7 +205,15 @@ final class ClaudeAsks {
     private func respond(_ id: String, input: [String: Any], choice: RequestChoice) async throws {
         guard let entry = held[id], kill(entry.pid, 0) == 0,
               FileManager.default.fileExists(atPath: path(id, "req").path) else {
-            throw ResumeError.refused(L("Claude Code уже не ждёт этого ответа."))
+            throw ResumeError.refused(Self.isCodex(id) ? L("Этот запрос уже закрыт или изменился.") : L("Claude Code уже не ждёт этого ответа."))
+        }
+        if Self.isCodex(id) {
+            try RouteGuard.check(.codex)
+            guard let answer = Self.codexAnswer(choice.id) else { throw ResumeError.refused(L("Такой ответ здесь не поддерживается.")) }
+            try write(id, JSONSerialization.data(withJSONObject: answer))
+            held[id] = nil
+            AgentActivity.trace("codex ask \(id): \(choice.id)")
+            return
         }
         let tool = input["tool_name"] as? String ?? ""
         let toolInput = input["tool_input"] as? [String: Any] ?? [:]
@@ -249,6 +262,67 @@ final class ClaudeAsks {
         try write(id, data)
         held[id] = nil
         AgentActivity.trace("claude ask \(id): answered")
+    }
+
+    // MARK: Codex
+
+    nonisolated private static func isCodex(_ id: String) -> Bool { id.hasSuffix("-codex") }
+
+    /// Codex takes "allow" or "deny" and refuses anything more (changed input, a rule for the session).
+    nonisolated static func codexAnswer(_ choice: String) -> [String: Any]? {
+        let decision: [String: Any]
+        switch choice {
+        case "allow": decision = ["behavior": "allow"]
+        case "deny": decision = ["behavior": "deny", "message": L("Пользователь отклонил это действие (из Cooldown).")]
+        default: return nil
+        }
+        return ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision]]
+    }
+
+    /// Who decides in this turn, from the session file's last turn settings.
+    nonisolated static func reviewerDecides(_ path: String?) -> Bool {
+        guard let path, let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
+              let mark = data.range(of: Data(#""approvals_reviewer":""#.utf8), options: .backwards) else { return false }
+        return !data[mark.upperBound...].starts(with: Data(#"user""#.utf8))
+    }
+
+    nonisolated static func codexCard(_ input: [String: Any], id: String) -> AgentRequest? {
+        guard let thread = input["session_id"] as? String, !thread.isEmpty else { return nil }
+        let tool = input["tool_name"] as? String ?? ""
+        let toolInput = input["tool_input"] as? [String: Any] ?? [:]
+        let headline: String, detail: String?
+        switch tool {
+        case "Bash":
+            headline = L("Codex хочет выполнить команду")
+            detail = [toolInput["command"] as? String, toolInput["description"] as? String].compactMap { $0 }.joined(separator: "\n")
+        case "apply_patch", "Edit", "Write":
+            headline = L("Codex хочет изменить файлы")
+            let patch = toolInput["command"] as? String ?? toolInput["input"] as? String
+            let files = patch.map(Self.patchedFiles) ?? []
+            detail = files.isEmpty ? patch : files.joined(separator: "\n")
+        default:
+            headline = L("Codex просит разрешение: %@", tool)
+            detail = toolInput.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: toolInput, options: [.sortedKeys, .withoutEscapingSlashes]))
+                .flatMap { String(data: $0, encoding: .utf8) }
+        }
+        let title = CodexThreadIndex.thread(id: thread)?.title ?? L("Диалог Codex")
+        // Nothing to show of what is asked: it is not allowed from here.
+        let allow = detail?.isEmpty == false ? [RequestChoice(id: "allow", title: L("Разрешить"), role: .allow)] : []
+        return AgentRequest(key: CodexRequestWatcher.prefix(thread) + "hook-" + id, provider: .codex, chat: "«\(title)»",
+                            headline: headline, detail: detail,
+                            choices: allow + [RequestChoice(id: "deny", title: L("Отклонить"), role: .decline),
+                                              RequestChoice(id: "open", title: L("Ответить там"), role: .open)],
+                            appBundleIDs: [], threadId: thread)
+    }
+
+    /// The files a patch touches, one per line of its own headers.
+    nonisolated static func patchedFiles(_ patch: String) -> [String] {
+        patch.split(separator: "\n").compactMap { line in
+            ["*** Update File: ", "*** Add File: ", "*** Delete File: ", "*** Move to: "].first(where: line.hasPrefix).map {
+                let mark = $0.hasPrefix("*** Add") ? "+ " : $0.hasPrefix("*** Delete") ? "− " : $0.hasPrefix("*** Move") ? "→ " : ""
+                return mark + (String(line.dropFirst($0.count)) as NSString).abbreviatingWithTildeInPath
+            }
+        }
     }
 
     // MARK: What the card says
