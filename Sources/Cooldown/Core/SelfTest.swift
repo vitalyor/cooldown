@@ -375,6 +375,8 @@ enum SelfTest {
         expect(AgentSetup.claudeSignedIn(#"{"loggedIn": false}"#) == false, "claude signed out")
         expect(AgentSetup.claudeSignedIn("unknown command") == nil, "claude too old to say")
         expect(AgentSetup.signInLink(in: "If your browser did not open, visit: https://a.example/x?y=1\nPaste") == URL(string: "https://a.example/x?y=1"), "sign-in link")
+        expect(ClaudeSender.rowTitle(linkTitle: "Trip plan Unread", classes: ["sb-row-main"], text: "Trip plan") == "Trip plan", "Claude's sidebar: a chat row's name without its state")
+        expect(ClaudeSender.rowTitle(linkTitle: "Trip plan", classes: ["underline"], text: "Trip plan") == nil, "Claude's sidebar: a link in the page is not a chat")
         expect(AgentSetup.signInLink(in: "visit: https://a.example/partial") == nil, "a link still arriving is not used")
         expect(SetupGuide.silentInstall(.codex).contains("CODEX_NON_INTERACTIVE=1"), "Codex installer asks nothing")
         // Cards lead to the place they are about.

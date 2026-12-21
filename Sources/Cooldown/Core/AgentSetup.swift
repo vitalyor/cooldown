@@ -78,10 +78,14 @@ final class AgentSetup: ObservableObject {
     }
 
     private func check(_ provider: ProviderID) async {
-        // Asking the agent whether it is signed in may reach its servers: not while the route is wrong.
-        guard RouteGuard.allows(provider) else { return }
         guard let binary = binary(provider) else {
             agents[provider]?.stage = .missing
+            return
+        }
+        // Asking the agent whether it is signed in may reach its servers: not while the route is wrong.
+        guard RouteGuard.allows(provider) else {
+            // Installed a moment ago: no longer "missing", the rest is asked once the VPN is confirmed.
+            if agent(provider).stage == .missing || agent(provider).stage == .installing { agents[provider]?.stage = .checking }
             return
         }
         let signedIn: Bool
@@ -181,12 +185,19 @@ final class AgentSetup: ObservableObject {
 
     func install(_ provider: ProviderID) {
         guard agent(provider).stage == .missing else { return }
+        // The installer comes from the service's own site: only once the VPN is confirmed.
+        do { try RouteGuard.check(provider) } catch {
+            agents[provider]?.problem = error.localizedDescription
+            return
+        }
         agents[provider]?.stage = .installing
         agents[provider]?.problem = nil
         Task {
             let result = await Self.capture(URL(fileURLWithPath: "/bin/bash"), ["-o", "pipefail", "-c", SetupGuide.silentInstall(provider)], timeout: 900)
             AgentActivity.trace("setup: install \(provider.rawValue) exit \(result.status)")
             await check(provider)
+            if let hook = AgentHooks.Agent(rawValue: provider.rawValue), Settings.guardEnabled, binary(provider) != nil,
+               AgentHooks.guardStatus(hook) == .off { try? AgentHooks.installGuard(hook) }
             if agent(provider).stage == .missing {
                 agents[provider]?.problem = L("Не получилось установить автоматически: сервер загрузки не ответил или недоступен из вашей сети. Попробуйте включить VPN и нажать ещё раз, либо откройте подробную инструкцию ниже.")
             }
@@ -197,6 +208,11 @@ final class AgentSetup: ObservableObject {
 
     func signIn(_ provider: ProviderID) {
         guard let binary = binary(provider), logins[provider] == nil else { return }
+        // Signing in shows the service where you are: only once the VPN is confirmed.
+        do { try RouteGuard.check(provider) } catch {
+            agents[provider]?.problem = error.localizedDescription
+            return
+        }
         let process = Process()
         process.executableURL = binary
         process.arguments = provider == .claude ? ["auth", "login", "--claudeai"] : ["login"]
@@ -263,6 +279,10 @@ final class AgentSetup: ObservableObject {
 
     /// Opens Terminal running the same steps. A .command file needs no automation permission.
     func openInTerminal(_ provider: ProviderID) {
+        do { try RouteGuard.check(provider) } catch {
+            agents[provider]?.problem = error.localizedDescription
+            return
+        }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("cooldown-setup-\(provider.rawValue).command")
         do { try Self.runInTerminal(SetupGuide.terminalScript(provider, installed: binary(provider) != nil), at: url) } catch {
             agents[provider]?.problem = error.localizedDescription
@@ -355,6 +375,7 @@ enum SetupGuide {
         Current state on this Mac, as Cooldown sees it:
         - Claude Code: \(state(.claude))
         - Codex CLI: \(state(.codex))
+        \(Settings.guardEnabled ? "- I reach these services only through a VPN. Before any step that goes online, ask me whether it is connected, and stop if it is not." : "")
 
         Do only what is needed for the tools I use (ask me if you are not sure which):
         1. Check what is there: `PATH="$HOME/.local/bin:$PATH" command -v claude codex brew`.
@@ -366,7 +387,7 @@ enum SetupGuide {
            Claude Code: `PATH="$HOME/.local/bin:$PATH" claude auth login`
            Codex: `PATH="$HOME/.local/bin:$PATH" codex login`
         4. Verify: `PATH="$HOME/.local/bin:$PATH" claude auth status --text` and `PATH="$HOME/.local/bin:$PATH" codex login status`.
-        5. Tell me to return to Cooldown and press "Check again".
+        5. Tell me to return to Cooldown and press "Check again". If Cooldown says its hooks wait for approval in Codex, I approve them myself (ChatGPT app: Settings, Hooks, Trust; Terminal: /hooks in Codex). Do not approve them for me or edit Codex's trust records.
 
         Rules: never ask me for a password, token or API key, and never read credential files. Do not change any other settings on this Mac. Claude Code needs a paid Claude plan (the free plan does not include it); if that is the problem, tell me so plainly.
         """ // l10n:skip

@@ -141,6 +141,14 @@ enum Entry {
             app.run()
             return
         }
+        if let index = arguments.firstIndex(of: "--guard-first-test"), index + 1 < arguments.count {
+            Task { @MainActor in
+                let failures = await GuardTest.firstRun(home: arguments[index + 1])
+                print(failures.isEmpty ? "guard-first-test: all passed" : "FAILED:\n" + failures.joined(separator: "\n"))
+                exit(failures.isEmpty ? 0 : 1)
+            }
+            dispatchMain()
+        }
         if let index = arguments.firstIndex(where: { $0 == "--guard-test" || $0 == "--guard-test-hold" }), index + 2 < arguments.count {
             let home = arguments[index + 1], dummy = arguments[index + 2]
             if arguments[index] == "--guard-test-hold" { MainActor.assumeIsolated { GuardTest.hold(home: home, dummy: dummy) } }
@@ -261,11 +269,12 @@ enum Entry {
         }
         if let index = arguments.firstIndex(of: "--setup-snapshot"), index + 1 < arguments.count {
             // Diagnostic: the setup window as a picture, drawn off screen so nothing appears or takes focus.
-            let app = NSApplication.shared
+            let app = PictureApplication.shared
             app.setActivationPolicy(.prohibited)
             Task { @MainActor in
                 AppModel.shared.isRenderMode = true
-                let window = SetupWindow.shared.make(onScreen: false)
+                SetupWindow.showSample(index + 2 < arguments.count ? arguments[index + 2] : "")
+                let window = SetupWindow.shared.make(onScreen: false, height: arguments.contains("--tall") ? 1900 : 720)
                 window.setFrameOrigin(NSPoint(x: -4000, y: 0))
                 window.orderBack(nil)
                 try? await Task.sleep(for: .seconds(8))

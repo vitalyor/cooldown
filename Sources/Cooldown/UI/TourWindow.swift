@@ -26,7 +26,7 @@ final class TourWindow: NSObject, NSWindowDelegate {
 
     func make(page: Int = 0, onScreen: Bool = true) -> NSWindow {
         let controller = NSHostingController(rootView: TourView(page: page) { [weak self] in self?.window?.close() })
-        let window = NSWindow(contentViewController: controller)
+        let window = onScreen ? NSWindow(contentViewController: controller) : PictureWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         window.title = L("Как работает Cooldown")
         window.titlebarAppearsTransparent = true
@@ -58,12 +58,13 @@ private struct TourPage {
 struct TourView: View {
     @State var page: Int
     let close: () -> Void
+    @AppStorage(SettingsKey.guardEnabled, store: Settings.testDefaults) private var guardOn = false
 
     private var pages: [TourPage] {
         [
             TourPage(title: L("Cooldown присматривает за вашими AI-агентами"),
                      text: [L("Claude, Codex и Antigravity работают сами, а Cooldown подсказывает, когда нужно ваше участие: лимит кончается, агент закончил или ждёт разрешения, VPN отвалился."),
-                            L("Здесь за минуту — что где находится. Ничего настраивать не нужно: всё уже работает.")],
+                            L("Здесь за минуту — что где находится. Проверить настройку можно в любой момент: Настройки → О Cooldown → «Мастер настройки».")],
                      art: .hello),
             TourPage(title: L("Лимиты — в строке меню"),
                      text: [L("У значка Cooldown по линии на каждого агента. Чем короче линия, тем меньше осталось; цвет меняется от зелёного к красному."),
@@ -79,10 +80,10 @@ struct TourView: View {
                      art: .reset),
             TourPage(title: L("Защита от работы без VPN"),
                      text: [L("Anthropic, OpenAI и Google блокируют аккаунты, которыми пользуются из неподдерживаемых стран. Cooldown регулярно спрашивает сами сервисы, из какой страны они видят ваши запросы."),
-                            L("Если VPN отвалился, агенты замирают и ничего не отправляют, а когда VPN вернётся, продолжают с того же места. Ни один запрос не уйдёт с вашего настоящего адреса."),
-                            Settings.guardEnabled ? L("Защита уже включена.") : L("Защита выключена, пока вы её не включите.")],
+                            L("Если VPN отвалился, Cooldown ставит агентов на паузу, а когда VPN вернётся, они продолжают с того же места. Это снижает риск, но не гарантирует, что аккаунт не заблокируют: решают сами сервисы."),
+                            guardOn ? L("Защита уже включена.") : L("Защита выключена, пока вы её не включите.")],
                      art: .vpn,
-                     action: Settings.guardEnabled ? (L("Настройки защиты"), { SettingsWindow.shared.show(.vpn) })
+                     action: guardOn ? (L("Настройки защиты"), { SettingsWindow.shared.show(.vpn) })
                                                    : (L("Включить защиту"), { GuardOnboarding.turnOn() })),
             TourPage(title: L("Длинный разговор с Claude Code дешевле продлить"),
                      text: [L("Claude Code держит длинный разговор наготове около часа. Если вернуться позже, он перечитает его целиком, а это в десятки раз дороже короткого сообщения."),

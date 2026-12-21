@@ -26,7 +26,7 @@ struct RouteScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             hero
             GuardSetupBanner()
-            if !newExits.isEmpty { newExitWell }
+            ExitQuestion()
             SectionTitle(text: L("Агенты"))
             Well(padding: 12) {
                 ForEach(Array(services.enumerated()), id: \.element) { index, service in
@@ -253,8 +253,12 @@ struct RouteScreen: View {
             .padding(.vertical, 3)
             .background(Capsule().fill(color.opacity(0.14)))
     }
+}
 
-    // MARK: A new address
+/// A VPN address Cooldown has not seen: whose it is, with the three answers. In the window and in
+/// the setup (where the very first address is asked about).
+struct ExitQuestion: View {
+    @ObservedObject private var route = RouteGuard.shared
 
     private var newExits: [(service: GuardService, exit: RouteExit)] {
         route.pending.values.filter { GuardService.watched.contains($0.service) }
@@ -262,15 +266,21 @@ struct RouteScreen: View {
     }
 
     @ViewBuilder private func exitAnswers(_ key: String) -> some View {
-        Button(L("Да, запомнить")) { route.answerExit(.remember, key: key) }.buttonStyle(.glassProminent).tint(Theme.mint)
-        Button(L("Разрешить, не запоминая")) { route.answerExit(.once, key: key) }.buttonStyle(.glass)
-        Button(L("Нет, запретить")) { route.answerExit(.refuse, key: key) }.buttonStyle(.glass)
+        Button(L("Да, запомнить")) { route.answerExit(.remember, key: key) }.buttonStyle(ToastButton.main(Theme.mint))
+        Button(L("Разрешить, не запоминая")) { route.answerExit(.once, key: key) }.buttonStyle(ToastButton.plain)
+        Button(L("Нет, запретить")) { route.answerExit(.refuse, key: key) }.buttonStyle(ToastButton.plain)
     }
 
-    private var newExitWell: some View {
+    var body: some View {
+        if !newExits.isEmpty { question }
+    }
+
+    private var question: some View {
         let key = route.pendingKey
+        let first = route.asksFirstExit
         return Well(padding: 12) {
-            Label(Settings.guardHoldNew ? L("Это ваш VPN?") : L("Новый адрес VPN"), systemImage: "arrow.triangle.swap").font(.system(size: 14, weight: .semibold))
+            Label(first ? L("Это адрес вашего VPN?") : Settings.guardHoldNew ? L("Это ваш VPN?") : L("Новый адрес VPN"),
+                  systemImage: "arrow.triangle.swap").font(.system(size: 14, weight: .semibold))
             ForEach(Array(Set(newExits.map(\.exit.ip))).sorted(), id: \.self) { ip in
                 let items = newExits.filter { $0.exit.ip == ip }
                 if let exit = items.first?.exit {
@@ -284,8 +294,9 @@ struct RouteScreen: View {
                     .font(.callout)
                 }
             }
-            Footnote(text: Settings.guardHoldNew ? L("Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN.")
-                                                 : L("Работа не остановлена: страна разрешена. Запомните адрес, если это ваш VPN."))
+            Footnote(text: first ? RouteGuard.firstExitQuestion
+                     : Settings.guardHoldNew ? L("Страна разрешена, но адрес новый. Работа на паузе, пока вы не ответите: запомните его, если это ваш VPN.")
+                     : L("Работа не остановлена: страна разрешена. Запомните адрес, если это ваш VPN."))
             // Three answers side by side when they fit; one under the other in longer languages.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { exitAnswers(key) }
@@ -460,6 +471,21 @@ struct RouteBanner: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+        }
+    }
+}
+
+/// On the limits, while Codex waits for Cooldown's hooks to be trusted: nothing else says so.
+struct HookTrustBanner: View {
+    let provider: ProviderID
+    @ObservedObject private var trust = HookTrust.shared
+
+    var body: some View {
+        if provider == .codex, trust.waiting > 0 {
+            Well(padding: 12) {
+                Note(symbol: "exclamationmark.shield.fill", text: L("Codex ждёт, пока вы подтвердите хуки Cooldown. До этого не работают карточки с разрешениями и проверка VPN перед сообщением."), color: Theme.amber)
+                Button(L("Показать, как")) { SetupWindow.shared.show() }.buttonStyle(.glassProminent).tint(Theme.amber).controlSize(.small)
+            }
         }
     }
 }

@@ -45,6 +45,10 @@ IPv4 and IPv6 apart, and through the system proxy if one is set; the worst answe
   requests look like a robot to it). At once after a network change: `NetWatch` reads the kernel's routing
   socket and SystemConfiguration's proxy settings, and a fingerprint of the network (interface addresses,
   default routes, proxies) tells a real change from noise.
+- **First launch.** On a new install `RouteGuard.allows` answers no until the question about the VPN is answered
+  (`awaitsDecision`, set by `GuardOnboarding.launch` before anything is asked). The very first exit is asked about
+  like any new one; an empty `known` file tells the hooks that no address is allowed yet. `--guard-first-test <dir>`
+  checks this with made-up answers and no apps.
 - **Holding.** A reading that is wrong, or unanswered twice, holds Cooldown's own requests (`RouteGuard.gate`)
   and the agents: hooks in Claude Code (`UserPromptSubmit`, `PostToolBatch`), Codex (`UserPromptSubmit`) and
   Antigravity (`PreInvocation` in `~/.gemini/config/hooks.json`) read the guard's files and check by themselves

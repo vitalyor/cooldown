@@ -194,6 +194,15 @@ enum AgentHooks {
         return untrusted.isEmpty ? .on : .needsTrust(untrusted.count)
     }
 
+    /// Cooldown's hooks (the signals and the VPN guard) that Codex does not run yet: it waits for
+    /// the person to trust them.
+    static var codexUntrusted: Int {
+        [status(.codex), guardStatus(.codex)].reduce(0) { sum, status in
+            if case .needsTrust(let count) = status { return sum + count }
+            return sum
+        }
+    }
+
     private static func snake(_ event: String) -> String {
         var result = ""
         for (index, character) in event.enumerated() {
@@ -412,7 +421,7 @@ enum AgentHooks {
         done
         # New addresses hold work (when the person asked for that): any answer from an address not
         # allowed yet, as Cooldown itself judges (an IPv6 or the second host may go another way).
-        if [ "$verdict" = ok ] && [ -s "$dir/known" ] && [ -n "$unknown" ]; then verdict=new; fi
+        if [ "$verdict" = ok ] && [ -e "$dir/known" ] && [ -n "$unknown" ]; then verdict=new; fi
         rm -rf "$tmp"
       fi
       # Only a passing answer is kept: a slow round or a VPN that just came back must not hold the

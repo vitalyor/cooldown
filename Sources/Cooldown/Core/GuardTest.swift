@@ -28,6 +28,49 @@ enum GuardTest {
         Freezer.resolve = { ids in ids.contains("com.anthropic.claudefordesktop") ? [([dummy + "/"] + extra, "Dummy")] : [] }
     }
 
+    /// `Cooldown --guard-first-test <home>`: a new install, from "not answered yet" to the first
+    /// address. Made-up answers, its own folder, no app started, nothing frozen.
+    static func firstRun(home: String) async -> [String] {
+        setUp(home: home, dummy: "")
+        Freezer.resolve = { _ in [] }
+        var failures: [String] = []
+        func expect(_ ok: Bool, _ name: String) { if !ok { failures.append(name) } }
+        let guardian = RouteGuard.shared
+        var answer = RouteExit(ip: "64.0.0.1", country: "US", colo: "ORD")
+        RouteGuard.tracer = { _ in RouteTrace(direct: answer) }
+
+        expect(RouteGuard.allows(.claude), "an install that is set up already: nothing is held")
+        RouteGuard.holdsUntilDecision = true
+        expect(!RouteGuard.allows(.claude) && !RouteGuard.allows(.codex), "not answered: Cooldown asks the services nothing")
+        var threw = false
+        do { try await RouteGuard.gate(.codex) } catch { threw = true }
+        expect(threw, "not answered: its own requests are refused")
+
+        Settings.set(true, forKey: SettingsKey.guardEnabled)
+        Settings.set(true, forKey: SettingsKey.guardDecided)
+        guardian.apply()
+        await guardian.round()
+        expect(!RouteGuard.allows(.claude) && guardian.pending.count == 2 && guardian.asksFirstExit, "first address: asked about, held meanwhile")
+        expect(Settings.guardExits.values.allSatisfy(\.isEmpty), "first address: not learned by itself")
+        expect((try? String(contentsOf: RouteGuard.dir.appendingPathComponent("known"), encoding: .utf8)) == "", "first address: the hooks take any address as new")
+
+        guardian.answerExit(.refuse, key: guardian.pendingKey)
+        await guardian.round()
+        expect(!RouteGuard.allows(.claude) && guardian.pending.isEmpty, "\"not my VPN\": held")
+        answer = RouteExit(ip: "64.0.0.2", country: "NL", colo: "AMS")
+        await guardian.round()
+        expect(guardian.pending.count == 2, "the VPN comes on: asked about its address")
+        guardian.answerExit(.remember, key: guardian.pendingKey)
+        await guardian.round()
+        expect(RouteGuard.allows(.claude) && RouteGuard.allows(.codex) && !guardian.asksFirstExit, "\"my VPN\": let go")
+
+        // (Not through GuardOnboarding.notNeeded: that takes the hooks out of the real agents.)
+        Settings.set(false, forKey: SettingsKey.guardEnabled)
+        guardian.apply()
+        expect(RouteGuard.allows(.claude) && !Settings.guardUndecided, "\"no VPN\": nothing held")
+        return failures
+    }
+
     static func run(home: String, dummy: String) async -> [String] {
         setUp(home: home, dummy: dummy)
         var failures: [String] = []
@@ -74,13 +117,16 @@ enum GuardTest {
         Settings.set(true, forKey: SettingsKey.guardEnabled)
         guardian.apply()
         await guardian.round()
+        expect(!RouteGuard.allows(.claude) && !RouteGuard.allows(.codex) && Settings.guardExits.values.allSatisfy(\.isEmpty), "first exit: asked about, held meanwhile")
+        guardian.answerExit(.remember, key: guardian.pendingKey)
+        await guardian.round()
         expect(RouteGuard.allows(.claude) && RouteGuard.allows(.codex), "US: everything allowed")
         expect(hookState("anthropic") == "ok" && hookState("openai") == "ok", "US: hooks told ok")
         expect((try? String(contentsOf: on, encoding: .utf8))?.contains(".app") == true, "US: hooks on, with Cooldown's path")
         expect(guardian.shown["route-guard"] == nil, "US: no warning card")
         expect(running(), "US: dummy app running")
         expect(hook("anthropic", "prompt").0 == 0, "US: hook lets the prompt out")
-        expect(Settings.guardExits["anthropic"]?[us.ip] != nil, "US: first exit learned")
+        expect(Settings.guardExits["anthropic"]?[us.ip] != nil, "US: first exit remembered")
 
         // 3. Only Anthropic leaks to Russia: only Claude stops; the card is about Claude only.
         answers[.anthropic] = direct(ru)

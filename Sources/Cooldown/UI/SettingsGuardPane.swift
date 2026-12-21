@@ -31,7 +31,7 @@ struct GuardPane: View {
                 Note(symbol: "magnifyingglass", text: L("Каждые несколько секунд Cooldown спрашивает Anthropic, OpenAI и Google, из какой страны они вас видят. Тем же путём, что и агенты, поэтому VPN может быть включён и на Mac, и на роутере."), color: Theme.mint)
                 Note(symbol: "pause.circle", text: L("Если VPN отвалился, Claude Code и Codex не отправляют ваши сообщения, а приложения агентов замирают. Ничего не закрывается и не теряется."), color: Theme.amber)
                 Note(symbol: "play.circle", text: L("Когда VPN вернётся, всё продолжится само с того же места."), color: Theme.mint)
-                Note(symbol: "lock", text: L("Проверка анонимная, без вашего аккаунта, и своего сервера у Cooldown нет. Пока VPN не работает, Cooldown и сам не обращается к этим сервисам."), color: .secondary)
+                Note(symbol: "lock", text: L("Проверка анонимная: без вашего аккаунта и не через сервер Cooldown. Пока VPN не работает, Cooldown и сам не обращается к этим сервисам."), color: .secondary)
             }
             .font(.callout)
         } header: { Text(L("Как это работает")) }
@@ -133,7 +133,8 @@ struct GuardPane: View {
             Section {
                 hookRow("Claude Code", AgentHooks.guardStatus(.claude), extra: claudeVersionNote)
                 hookRow("Codex", AgentHooks.guardStatus(.codex),
-                        extra: AgentHooks.guardStatus(.codex) != .on ? L("Codex включит проверку только после вашего одобрения: откройте Codex, введите /hooks и отметьте хук Cooldown как доверенный.") : nil)
+                        extra: AgentHooks.guardStatus(.codex) != .on ? L("Codex включит проверку только после вашего одобрения. Как это сделать, показано в мастере настройки, шаг 3.") : nil)
+                if case .needsTrust = AgentHooks.guardStatus(.codex) { Button(L("Показать, как")) { SetupWindow.shared.show() } }
                 if AntigravityGuard.present {
                     hookRow("Antigravity", AntigravityGuard.status,
                             extra: L("Antigravity не обращается к модели, пока Google видит вас без VPN."))

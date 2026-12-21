@@ -45,6 +45,10 @@ Cloudflare на `api.anthropic.com`, `claude.ai`, `chatgpt.com` и `api.openai.c
   (частые анонимные запросы он принимает за робота). Сразу после смены сети: `NetWatch` читает системный
   канал маршрутов и настройки прокси SystemConfiguration, а «отпечаток» сети (адреса интерфейсов, основные
   маршруты, прокси) отличает настоящую смену от шума.
+- **Первый запуск.** На новом Mac `RouteGuard.allows` отвечает «нет», пока человек не ответил на вопрос про VPN
+  (`awaitsDecision`, ставится в `GuardOnboarding.launch` до любых запросов). О самом первом адресе спрашивают, как и о
+  любом новом; пустой файл `known` говорит хукам, что ни один адрес ещё не разрешён. `--guard-first-test <папка>`
+  проверяет это на выдуманных ответах, без приложений.
 - **Как держит.** Неправильный ответ или два ответа подряд не пришли — Cooldown не делает своих запросов
   (`RouteGuard.gate`) и держит агентов: хуки в Claude Code (`UserPromptSubmit`, `PostToolBatch`), Codex
   (`UserPromptSubmit`) и Antigravity (`PreInvocation` в `~/.gemini/config/hooks.json`) читают файлы защиты

@@ -9,6 +9,9 @@ enum GuardOnboarding {
     static let askKey = "guard-ask"
     static let autoKey = "guard-auto"
     private static var lastAsked: Date?
+    /// Turned on by itself at this launch; the card about it is still to come.
+    private static var announceAuto = false
+    private static var autoProblem: String?
 
     /// The Mac's region (System Settings → Language & Region), not its time zone: a zone may be
     /// set to the VPN's country on purpose.
@@ -19,18 +22,32 @@ enum GuardOnboarding {
         region.map { forbidden.contains($0) } ?? false
     }
 
+    /// At launch, before Cooldown asks any service anything: where the services are blocked the guard
+    /// goes on at once, and on a new install Cooldown stays silent until the question is answered.
+    static func launch() {
+        guard Settings.guardUndecided, !AppModel.shared.isRenderMode else { return }
+        if needsVPN(region: region, forbidden: Settings.guardForbidden) {
+            autoProblem = RouteGuard.setEnabled(true)
+            announceAuto = true
+            AgentActivity.trace("guard: turned on by itself for region \(region ?? "?")\(autoProblem.map { " — " + $0 } ?? "")")
+        } else if !SetupWindow.finished {
+            RouteGuard.holdsUntilDecision = true
+        }
+    }
+
     /// On the half-minute tick (the first one comes half a minute after launch).
     static func check(now: Date = Date()) {
-        guard Settings.guardUndecided, !AppModel.shared.isRenderMode, !AppModel.shared.demoActive else { return }
-        if needsVPN(region: region, forbidden: Settings.guardForbidden) {
-            let problem = RouteGuard.setEnabled(true)
-            AgentActivity.trace("guard: turned on by itself for region \(region ?? "?")\(problem.map { " — " + $0 } ?? "")")
+        // The setup window asks the same, larger: no card over it.
+        guard !AppModel.shared.isRenderMode, !AppModel.shared.demoActive, !SetupWindow.shared.isOpen else { return }
+        if announceAuto, Settings.guardEnabled {
+            announceAuto = false
             ToastController.shared.show(ToastContent(
                 key: autoKey, kind: .attention, provider: nil, title: L("Защита VPN включена"),
-                body: L("Mac настроен на страну, где Claude и ChatGPT работают только через VPN. Если VPN отвалится, Cooldown поставит агентов на паузу, чтобы сервисы не увидели ваш настоящий адрес. Пока VPN работает, ничего не меняется."),
+                body: autoProblem ?? L("Mac настроен на страну, где Claude и ChatGPT работают только через VPN. Если VPN отвалится, Cooldown поставит агентов на паузу, чтобы сервисы не увидели ваш настоящий адрес. Пока VPN работает, ничего не меняется."),
                 actions: [.openSettings(.vpn), .guardNotNeeded], life: .sticky))
             return
         }
+        guard Settings.guardUndecided else { return }
         // Each launch, then twice a day, while the question stays open.
         guard now.timeIntervalSince(lastAsked ?? .distantPast) > 12 * 3600 else { return }
         lastAsked = now
@@ -42,7 +59,10 @@ enum GuardOnboarding {
 
     static func turnOn() {
         let problem = RouteGuard.setEnabled(true)
+        announceAuto = false
         ToastController.shared.dismiss(key: askKey)
+        // The setup window shows the result itself.
+        if SetupWindow.shared.isOpen, problem == nil { return }
         ToastController.shared.show(ToastContent(
             key: autoKey, kind: .info, provider: nil,
             title: problem == nil ? L("Защита VPN включена") : L("Защита VPN включена не полностью"),
@@ -55,5 +75,12 @@ enum GuardOnboarding {
         Settings.set(true, forKey: SettingsKey.guardDecided)
         ToastController.shared.dismiss(key: askKey)
         ToastController.shared.dismiss(key: autoKey)
+        announceAuto = false
+        guard RouteGuard.holdsUntilDecision else { return }
+        RouteGuard.holdsUntilDecision = false
+        Task {
+            await AgentSetup.shared.refresh()
+            await AppModel.shared.refreshLimits()
+        }
     }
 }

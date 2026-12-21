@@ -40,6 +40,8 @@ Cooldown is signed with a Developer ID certificate and notarized by Apple, so it
 (the diagnostics report in Settings makes it quick) or say hi in [Discussions](https://github.com/vitalyor/cooldown/discussions).
 
 > Unofficial project, not affiliated with OpenAI, Anthropic or Google. Codex, Claude and Antigravity are trademarks of their owners.
+> Cooldown is provided as is, without warranty. The VPN guard lowers the risk of a ban but cannot rule it out:
+> the services themselves decide about accounts, and following their terms is up to you.
 
 <table>
   <tr>
@@ -87,7 +89,7 @@ Cooldown is signed with a Developer ID certificate and notarized by Apple, so it
   It quits the app the normal way (like ⌘Q), never kills it, starts it again in the background and checks
   that Cooldown sees it again. Each restart is written to the event feed.
 
-**VPN guard** (off by default)
+**VPN guard** (Cooldown asks about it at the first launch)
 
 AI services ban accounts used from countries they don't serve, and a VPN drops now and then: sleep,
 a new Wi-Fi, a router switching servers. The guard asks the services themselves which country they see,
@@ -103,8 +105,9 @@ router or only for some sites.
   steps; Claude, ChatGPT (Codex) and Antigravity are paused by the system (nothing is closed or lost, the
   answer goes on where it stopped); Cooldown makes no request of its own. Optionally, agents running in
   Terminal are paused too. When the route is right again, everything goes on by itself.
-- A new exit address in an allowed country doesn't stop anything: a card asks to allow it once, remember it
-  (with a name like "US-1") or block it.
+- A new exit address holds the work until you answer, the very first one too: a card asks to remember it (with a
+  name like "US-1"), allow it without remembering, or block it. If your VPN changes its address on every
+  connection, turn the pause off in Settings → VPN Guard: the card then only asks.
 - Per agent: switch the guard off for one agent and keep the others guarded. Or pause it all for an hour —
   it comes back by itself, even if Cooldown is closed.
 - The Mac's time zone gives the VPN away? Cooldown says so and sets the VPN country's zone in one click
@@ -172,13 +175,25 @@ permissions don't mix: `echo 'COOLDOWN_BUNDLE_ID=com.yourname.cooldown' > local.
 
 ## First launch
 
-Cooldown shows what is missing in its Settings window (⌘, or the gear) → General → Readiness:
-- **Notifications** — for cards when you are away from the Mac.
-- **Accessibility** — to see what Claude Desktop is writing and which chats work in ChatGPT.
-- **Agent hooks** (optional) — instant events from Codex and Claude Code. For Codex, approve
-  them once: “Settings → Hooks → Trust” in ChatGPT, or /hooks in Terminal.
-- **VPN guard** (optional) — Settings → VPN guard. Turning it on adds its own hooks to Claude Code, Codex
-  and Antigravity; turning it off removes them. Other tools' hooks stay as they were.
+The setup assistant opens by itself and walks you through four steps. Until you answer the first one, Cooldown
+contacts neither Claude nor ChatGPT, and the assistant comes back at the next launch if you close it.
+
+1. **VPN guard.** Do you use Claude or ChatGPT through a VPN? If yes, turn the guard on and confirm that the
+   address Cooldown sees is your VPN's. It adds its own hooks to Claude Code, Codex and Antigravity; turning it off
+   removes them. Other tools' hooks stay as they were.
+2. **Agents.** Installs Claude Code and Codex if they are missing and helps you sign in (in the browser; Cooldown
+   never sees the password).
+3. **Signals from agents** (optional) — hooks that bring events and permission requests from Codex and Claude Code at
+   once. **Codex does not run new hooks until you approve them, and does not ask about it by itself:**
+   - in the ChatGPT app: Settings → Hooks → "Trust" next to every command with the word `cooldown`;
+   - in Terminal: type `/hooks` in Codex and approve the same commands.
+
+   The assistant shows where to press and notices by itself when everything is approved.
+4. **Permissions and startup.** Opening at login (without it the VPN guard doesn't work after a restart),
+   Notifications for cards while you are away, and Accessibility to see what Claude Desktop is writing and which chats
+   work in ChatGPT.
+
+Open the assistant again any time: Settings → About Cooldown → "Setup assistant".
 
 ## Privacy
 

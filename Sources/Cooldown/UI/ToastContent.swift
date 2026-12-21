@@ -47,6 +47,8 @@ enum ToastAction: Equatable {
     case guardOn
     /// "No VPN needed": the guard off and not asked about again.
     case guardNotNeeded
+    /// The setup window (the step that waits is shown there).
+    case openSetup
 
     /// The address of the chat this action opens, when it opens one (for a system notification).
     var link: URL? {
@@ -81,6 +83,7 @@ enum ToastAction: Equatable {
         case .filterOff: return L("Выключить фильтр")
         case .guardOn: return L("Включить защиту")
         case .guardNotNeeded: return L("Мне не нужен VPN")
+        case .openSetup: return L("Показать, как")
         case .timeZoneSnooze(let seconds): return seconds < 2 * 3600 ? L("Отложить на час") : L("Отложить на день")
         case .openSchedule: return L("Задача после сброса…")
         case .installUpdate: return L("Перезапустить")

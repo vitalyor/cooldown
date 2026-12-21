@@ -385,15 +385,38 @@ enum ClaudeSender {
         var visited = 0
         while let element = stack.popLast(), visited < 5000 {
             visited += 1
-            if value(element, kAXRoleAttribute) as? String == "AXButton",
-               let title = value(element, kAXTitleAttribute) as? String, !title.isEmpty, !navigation.contains(title),
-               labelled(element, title),
-               !titles.contains(title) {
-                titles.append(title)
-            }
+            // The Code tab lists Claude Code sessions in the same rows: those are not chats.
+            if showsCode(element) { return [] }
+            if let title = rowTitle(element), !navigation.contains(title), !titles.contains(title) { titles.append(title) }
             stack.append(contentsOf: children(element).reversed())
         }
         return titles
+    }
+
+    /// The chat a sidebar row stands for, nil for anything else in the window.
+    nonisolated private static func rowTitle(_ element: AXUIElement) -> String? {
+        guard let role = value(element, kAXRoleAttribute) as? String, role == "AXButton" || role == "AXLink",
+              let title = value(element, kAXTitleAttribute) as? String, !title.isEmpty else { return nil }
+        if role == "AXButton" { return labelled(element, title) ? title : nil }
+        return rowTitle(linkTitle: title, classes: value(element, "AXDOMClassList") as? [String] ?? [], text: firstText(element))
+    }
+
+    /// Since Claude 19.39161 a row is a link titled "<name> <state>" ("Trip plan Unread"); the name
+    /// alone is the first text inside it. Links in the page itself are not rows.
+    nonisolated static func rowTitle(linkTitle: String, classes: [String], text: String?) -> String? {
+        guard classes.contains("sb-row-main"), let text, !text.isEmpty, linkTitle.hasPrefix(text) else { return nil }
+        return text
+    }
+
+    nonisolated private static func firstText(_ element: AXUIElement, depth: Int = 5) -> String? {
+        if value(element, kAXRoleAttribute) as? String == "AXStaticText", let text = value(element, kAXValueAttribute) as? String, !text.isEmpty { return text }
+        guard depth > 0 else { return nil }
+        return children(element).lazy.compactMap { firstText($0, depth: depth - 1) }.first
+    }
+
+    nonisolated private static func showsCode(_ element: AXUIElement) -> Bool {
+        value(element, kAXRoleAttribute) as? String == "AXWebArea"
+            && (value(element, kAXURLAttribute) as? URL)?.path.hasPrefix("/epitaxy") == true
     }
 
     /// Diagnostics (`--claude-sidebar`): each sidebar chat row and what is inside it, one line per
@@ -417,9 +440,9 @@ enum ClaudeSender {
         var visited = 0
         while let element = stack.popLast(), visited < 6000 {
             visited += 1
-            if value(element, kAXRoleAttribute) as? String == "AXButton", let title = value(element, kAXTitleAttribute) as? String,
-               !title.isEmpty, labelled(element, title) {
-                out.append("== row")
+            if showsCode(element) { out.append("(the Code tab is open: these rows are Claude Code sessions, not chats)") }
+            if let title = rowTitle(element) {
+                out.append("== row: \(title)")
                 // The row's parent too: a marker may sit beside the button rather than inside it.
                 if let parent = self.element(value(element, kAXParentAttribute)) { line(parent, 0) } else { line(element, 0) }
                 continue
@@ -523,7 +546,9 @@ enum ClaudeSender {
         var visited = 0
         while let element = stack.popLast(), visited < 6000 {
             visited += 1
+            if showsCode(element) { return nil }
             let role = value(element, kAXRoleAttribute) as? String
+            if role == "AXLink", rowTitle(element) == title { return element }
             if (role == "AXButton" || (anyRole && role == "AXLink")), value(element, kAXTitleAttribute) as? String == title {
                 return element
             }

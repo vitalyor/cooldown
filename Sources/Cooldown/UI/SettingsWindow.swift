@@ -144,7 +144,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .notifications: return L("Карточки, звуки и тишина")
         case .iphone: return L("Пульт Cooldown в кармане")
         case .quiet: return L("Фокусировка и тихие часы")
-        case .vpn: return L("Агенты не выходят в сеть мимо VPN")
+        case .vpn: return L("Пауза для агентов, когда VPN не работает")
         case .codex: return L("Автопродолжение и связь с Codex")
         case .claude: return L("Лимиты, чаты и связь с Claude")
         case .antigravity: return L("Лимиты и защита VPN")
@@ -1164,6 +1164,8 @@ private struct AboutPane: View {
         Section {
             if let repo { Link(destination: repo) { LabeledContent(L("Исходный код"), value: "GitHub") } }
             LabeledContent(L("Лицензия"), value: "MIT")
+        } footer: {
+            Footnote(text: L("Cooldown — неофициальная программа и не связана с Anthropic, OpenAI и Google. Она предоставляется как есть, без гарантий. Защита VPN снижает риск блокировки, но не исключает его: решения об аккаунтах принимают сами сервисы."))
         }
     }
 }
@@ -1214,8 +1216,10 @@ private struct PathRow: View {
     }
 }
 
-private struct HookRow: View {
+struct HookRow: View {
     let agent: AgentHooks.Agent
+    /// The steps for approving in Codex under the row (the setup shows them itself).
+    var explains = true
     @State private var status: AgentHooks.Status = .off
     @State private var foreign: String?
     @State private var error: String?
@@ -1239,9 +1243,7 @@ private struct HookRow: View {
                 Spacer()
                 Button(status == .off ? L("Подключить") : L("Отключить")) { toggle() }
             }
-            if case .needsTrust = status {
-                Footnote(text: L("Codex включает новые хуки только с вашего согласия. В приложении ChatGPT откройте «Настройки → Хуки» и нажмите «Доверять» у хуков Cooldown. Если Codex у вас в Терминале, наберите там /hooks."))
-            }
+            if explains, case .needsTrust = status { CodexTrustSteps() }
             if let foreign {
                 Footnote(text: L("Другая программа (%@) тоже отвечает на вопросы агента. Если карточки приходят дважды, отключите её или эту функцию.", Self.programName(foreign)))
             }

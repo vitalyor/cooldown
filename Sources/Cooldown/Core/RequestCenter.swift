@@ -240,7 +240,6 @@ final class RequestCenter: ObservableObject {
                      title: L("Codex хочет выполнить команду"), body: L("Рефакторинг парсера"), life: .sticky,
                      threadId: nil, detail: "swift test --filter ParserTests", // l10n:skip
                      choices: [RequestChoice(id: "allow", title: L("Разрешить"), role: .allow),
-                               RequestChoice(id: "session", title: L("На всю сессию"), role: .allow),
                                RequestChoice(id: "decline", title: L("Отклонить"), role: .decline),
                                RequestChoice(id: "open", title: L("Открыть чат"), role: .open)],
                      requestKey: "example")

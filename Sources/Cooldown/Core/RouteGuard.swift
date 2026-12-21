@@ -251,10 +251,17 @@ final class RouteGuard: ObservableObject {
 
     /// Whether Cooldown and the agents may reach `provider` now: both routes right and fresh.
     nonisolated static func allows(_ provider: ProviderID, now: Date = Date()) -> Bool {
+        if awaitsDecision { return false }
         guard live(now), !GuardService.of(provider).off else { return true }
         guard let reading = state.get(GuardService.of(provider)), reading.at <= now, now.timeIntervalSince(reading.at) < freshFor else { return false }
         return reading.verdict == .ok && reading.appVerdict == .ok
     }
+
+    /// A new install, the question about the VPN not answered yet: Cooldown asks the services nothing
+    /// itself (its own first request must not be the one that shows the real address).
+    nonisolated static var awaitsDecision: Bool { holdsUntilDecision && Settings.guardUndecided }
+    /// Set at launch, before anything is asked (GuardOnboarding.launch).
+    nonisolated(unsafe) static var holdsUntilDecision = false
 
     /// Apps fine through a proxy, the direct route wrong.
     private func cliOnly(_ service: GuardService) -> Bool {
@@ -299,7 +306,9 @@ final class RouteGuard: ObservableObject {
     struct Blocked: LocalizedError {
         let provider: ProviderID
         var errorDescription: String? {
-            L("Пауза: %@ сейчас видит вас без VPN, или это не удалось проверить. Cooldown не обращается к нему, пока всё не наладится.", provider.displayName)
+            RouteGuard.awaitsDecision
+                ? L("Сначала ответьте, заходите ли вы через VPN. До этого Cooldown не обращается к %@.", provider.displayName)
+                : L("Пауза: %@ сейчас видит вас без VPN, или это не удалось проверить. Cooldown не обращается к нему, пока всё не наладится.", provider.displayName)
         }
     }
 
@@ -942,7 +951,7 @@ final class RouteGuard: ObservableObject {
         // the answers say). Otherwise a minute counted from long ago would skip the quiet pause
         // after the next change.
         if GuardService.watched.allSatisfy({ (readings[$0]?.at ?? .distantPast) != .distantPast }) { unsettledSince = nil }
-        // Each address once, the usual path's first (the very first ever is learned without a question).
+        // Each address once, the usual path's first.
         var noted = Set<String>()
         for exit in directAll + (trace.proxied ? appAll : []) where noted.insert(exit.ip).inserted
             && RouteVerdict.judge(exit, forbidden: forbidden, refused: refused) == .ok {
@@ -1001,14 +1010,12 @@ final class RouteGuard: ObservableObject {
 
     // MARK: Exits
 
-    /// A known exit passes quietly; the first one ever is learned; a new one in an allowed
-    /// country keeps working and asks on a card.
+    /// A known exit passes quietly; a new one in an allowed country is asked about on a card.
     private func noteExit(_ service: GuardService, _ exit: RouteExit) {
         var known = Settings.guardExits
         var mine = known[service.rawValue] ?? [:]
-        // The first address is learned without a question; with new addresses holding work, only
-        // the very first of all (afterwards one agent's new address is asked about like any other).
-        if mine.isEmpty, !Settings.guardHoldNew || known.values.allSatisfy(\.isEmpty) {
+        // The first address is learned without a question only where new ones hold nothing.
+        if mine.isEmpty, !Settings.guardHoldNew {
             mine[exit.ip] = ""
             known[service.rawValue] = mine
             Settings.guardExits = known
@@ -1053,13 +1060,18 @@ final class RouteGuard: ObservableObject {
     }
 
     /// An address none of the agents went out through before, while new ones are to hold work.
-    /// The very first one is learned, not asked about (nothing is known yet to compare with).
+    /// The very first one too: switched on with the VPN not connected yet, the guard would otherwise
+    /// take the person's own address for the VPN's and never hold anything.
     private func isNew(_ service: GuardService, _ exit: RouteExit) -> Bool {
         guard Settings.guardHoldNew else { return false }
-        let known = Settings.guardExits
-        guard known.values.contains(where: { !$0.isEmpty }) else { return false }
-        if known.values.contains(where: { $0[exit.ip] != nil }) { return false }
+        if Settings.guardExits.values.contains(where: { $0[exit.ip] != nil }) { return false }
         return !allowedNow.contains("\(service.rawValue)|\(exit.ip)")
+    }
+
+    /// No address is allowed yet: the question is about the very first one.
+    var asksFirstExit: Bool { Settings.guardHoldNew && Settings.guardExits.values.allSatisfy(\.isEmpty) }
+    static var firstExitQuestion: String {
+        L("Если VPN включён и это его страна, нажмите «Да, запомнить». Если это ваш обычный интернет, нажмите «Нет, запретить»: агенты подождут, пока вы включите VPN.")
     }
 
     /// Addresses allowed "only now", by service (the traffic filter judges with them too).
@@ -1075,7 +1087,9 @@ final class RouteGuard: ObservableObject {
     /// What a card asking about exits is about: an answer applies only to exactly these.
     var pendingKey: String { pending.keys.sorted().joined(separator: ",") }
 
-    private func showExitCard(notify: Bool) {
+    func showExitCard(notify: Bool) {
+        // The first address is asked about in the setup window while it is open.
+        if asksFirstExit, SetupWindow.shared.isOpen { dismiss("route-exit"); return }
         let items = pending.values.filter { GuardService.watched.contains($0.service) }
             .sorted { ($0.service.rawValue, $0.exit.ip) < ($1.service.rawValue, $1.exit.ip) }
         guard !items.isEmpty else { dismiss("route-exit"); return }
@@ -1088,11 +1102,13 @@ final class RouteGuard: ObservableObject {
             return now + " " + L("Раньше: %@.", before)
         }
         let key = pendingKey
-        let question = Settings.guardHoldNew ? L("Работа на паузе, пока вы не ответите. Это ваш VPN?")
+        let first = asksFirstExit
+        let question = first ? Self.firstExitQuestion
+            : Settings.guardHoldNew ? L("Работа на паузе, пока вы не ответите. Это ваш VPN?")
             : L("Работа не остановлена. Это ваш VPN?")
         // While it holds work it is a decision that waits for you, like an agent's question.
         var content = ToastContent(key: "route-exit", kind: Settings.guardHoldNew ? .attention : .info, provider: services.count == 1 ? services[0].provider : nil,
-                                   title: services.count == 1 ? L("%@ выходит в сеть через новый адрес", Self.names(services)) : L("%@ выходят в сеть через новый адрес", Self.names(services)),
+                                   title: first ? L("Это адрес вашего VPN?") : services.count == 1 ? L("%@ выходит в сеть через новый адрес", Self.names(services)) : L("%@ выходят в сеть через новый адрес", Self.names(services)),
                                    body: lines.joined(separator: "\n") + "\n" + question,
                                    actions: [.guardExit(.remember, key), .guardExit(.once, key), .guardExit(.refuse, key)], life: .sticky)
         // While it holds work, only an answer takes it away (a closed card would leave the work held).
@@ -1443,7 +1459,8 @@ final class RouteGuard: ObservableObject {
         files.append(("refused", Settings.guardRefused.joined(separator: "\n") + "\n"))
         // New addresses hold work: the hook compares with every address already allowed (any agent).
         let allowed = Set(Settings.guardExits.values.flatMap(\.keys)).union(allowedNow.map { String($0.split(separator: "|").last ?? "") })
-        files.append(("known", Settings.guardHoldNew && !allowed.isEmpty ? allowed.sorted().joined(separator: "\n") + "\n" : nil))
+        // (An empty file: none is allowed yet, so any address is new.)
+        files.append(("known", Settings.guardHoldNew ? allowed.sorted().map { $0 + "\n" }.joined() : nil))
         func clean(_ text: String) -> String {
             text.replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\\", with: "/").replacingOccurrences(of: "\n", with: " ")
         }

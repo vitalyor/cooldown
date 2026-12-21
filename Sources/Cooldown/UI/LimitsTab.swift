@@ -10,6 +10,7 @@ struct LimitsTab: View {
         TabScroll(render: render) {
             GuardSetupBanner()
             RouteBanner(provider: store.id, screen: $screen)
+            HookTrustBanner(provider: store.id)
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 content(now: context.date)
             }

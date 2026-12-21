@@ -173,13 +173,14 @@
 "Claude: осталось 30%" = "Claude: 30% left";
 "Codex Cooldown продолжает сам, Claude — по одному вашему нажатию. Нажмите «Выйти», и вернутся ваши настоящие данные." = "Cooldown continues Codex by itself, Claude with a single click of yours. Press “Exit” and your real data comes back.";
 "Codex вернул ошибку: %@" = "Codex returned an error: %@";
-"Codex включает новые хуки только с вашего согласия. В приложении ChatGPT откройте «Настройки → Хуки» и нажмите «Доверять» у хуков Cooldown. Если Codex у вас в Терминале, наберите там /hooks." = "Codex turns on new hooks only with your consent. In the ChatGPT app, open “Settings → Hooks” and press “Trust” on Cooldown’s hooks. If you use Codex in Terminal, type /hooks there.";
-"Codex включит проверку только после вашего одобрения: откройте Codex, введите /hooks и отметьте хук Cooldown как доверенный." = "Codex turns the check on only after you approve it: open Codex, type /hooks and mark the Cooldown hook as trusted.";
+"Codex включит проверку только после вашего одобрения. Как это сделать, показано в мастере настройки, шаг 3." = "Codex turns the check on only after you approve it. The setup assistant shows how, in step 3.";
 "Codex ещё загружает диалог." = "Codex is still loading the conversation.";
 "Codex ещё работает в этом чате. Ответьте, когда он закончит." = "Codex is still working in this chat. Answer when it’s done.";
 "Codex ждёт вашего действия" = "Codex is waiting for you";
 "Codex ждёт вашего ответа в диалоге." = "Codex is waiting for your answer in the conversation.";
+"Codex ждёт вашего подтверждения. Сам он об этом не спросит, а без него сигналы и проверка VPN перед сообщением в Codex не работают." = "Codex is waiting for your approval. It won't ask by itself, and until you approve, the signals and the VPN check before a message don't work in Codex.";
 "Codex ждёт чего-то от вас." = "Codex is waiting for something from you.";
+"Codex ждёт, пока вы подтвердите хуки Cooldown. До этого не работают карточки с разрешениями и проверка VPN перед сообщением." = "Codex is waiting for you to approve Cooldown's hooks. Until then, permission cards and the VPN check before a message don't work.";
 "Codex завершился с ошибкой (код %@). Подробности в журнале." = "Codex ended with an error (code %@). Details are in the log.";
 "Codex завершился, не прислав ответ." = "Codex exited without answering.";
 "Codex задал %@ вопроса" = "Codex asked %@ questions";
@@ -187,6 +188,7 @@
 "Codex может менять файлы только в этой папке и сам решает простые вопросы — например, можно ли запустить команду." = "Codex can change files only in this folder and settles simple questions itself, such as whether it may run a command.";
 "Codex молчит 15 минут" = "Codex has been silent for 15 minutes";
 "Codex молчит 15 минут: «%@»" = "Codex has been silent for 15 minutes: “%@”";
+"Codex не запускает новые хуки, пока вы сами их не подтвердите. До этого не работают карточки с разрешениями и проверка VPN перед сообщением. Это займёт минуту, покажем где." = "Codex doesn't run new hooks until you approve them yourself. Until then, permission cards and the VPN check before a message don't work. It takes a minute, and we'll show you where.";
 "Codex не запущен — проверю, когда он будет открыт." = "Codex isn't running — I'll check once it's open.";
 "Codex не найден. Откройте настройку Cooldown: она установит его по одной кнопке." = "Codex was not found. Open Cooldown setup: it installs it with one button.";
 "Codex не ответил за 20 секунд." = "Codex didn't answer within 20 seconds.";
@@ -248,9 +250,10 @@
 "Cooldown запустится сам после перезагрузки Mac." = "Cooldown will start by itself after the Mac restarts.";
 "Cooldown запущен не из папки «Программы». Перенесите его туда — тогда он сможет обновляться." = "Cooldown is not running from the Applications folder. Move it there and it can update itself.";
 "Cooldown на Mac" = "Cooldown on the Mac";
+"Cooldown не следит за тем, откуда вас видят сервисы. Если начнёте заходить через VPN, включите защиту." = "Cooldown isn't watching where the services see you. If you start using a VPN, turn the guard on.";
 "Cooldown обновлён до %@" = "Cooldown updated to %@";
 "Cooldown по очереди пробует каждое звено: приложения, лимиты, сигналы агентов, окно Claude, уведомления, обновления и свои правила безопасности. Ничего не отправляет и не меняет." = "Cooldown tries every link in turn: apps, limits, agent signals, the Claude window, notifications, updates and its own safety rules. It sends and changes nothing.";
-"Cooldown показывает лимиты тех агентов, которыми вы пользуетесь. Для лимитов Claude нужен Claude Code, даже если вы пишете в Claude Desktop. Ненужного агента можно пропустить. Всё делается здесь, кроме входа в браузере." = "Cooldown shows limits for the agents you use. Claude limits need Claude Code, even if you chat in Claude Desktop. You can skip an agent you don't use. Everything happens here, except signing in in the browser.";
+"Cooldown показывает лимиты тех агентов, которыми вы пользуетесь. Для лимитов Claude нужен Claude Code, даже если вы пишете в Claude Desktop. Ненужного агента можно пропустить." = "Cooldown shows limits for the agents you use. Claude limits need Claude Code, even if you chat in Claude Desktop. You can skip an agent you don't use.";
 "Cooldown присматривает за вашими AI-агентами" = "Cooldown keeps an eye on your AI agents";
 "Cooldown продолжает чат" = "Cooldown is continuing a chat";
 "Cooldown продолжил задач: %@" = "Cooldown continued tasks: %@";
@@ -264,6 +267,7 @@
 "Cooldown скачает официальную программу OpenAI в вашу домашнюю папку. Пароль не понадобится." = "Cooldown will download OpenAI's official program into your home folder. No password needed.";
 "Cooldown уже отправляет сообщение в Claude. Дождитесь конца и повторите." = "Cooldown is already sending a message to Claude. Wait for it to finish and try again.";
 "Cooldown узнаёт лимиты Claude через программу Claude Code — так же, как если бы вы сами посмотрели их там. В аккаунт Claude он не заходит." = "Cooldown finds out Claude's limits through the Claude Code app — just as if you looked them up there yourself. It doesn't sign in to your Claude account.";
+"Cooldown — неофициальная программа и не связана с Anthropic, OpenAI и Google. Она предоставляется как есть, без гарантий. Защита VPN снижает риск блокировки, но не исключает его: решения об аккаунтах принимают сами сервисы." = "Cooldown is an unofficial app and is not affiliated with Anthropic, OpenAI or Google. It is provided as is, without warranties. VPN Guard lowers the risk of a ban but doesn't rule it out: the services themselves decide about accounts.";
 "Cooldown: %@ видит вас через новый адрес. Запрос не отправлен — если это ваш VPN, разрешите адрес в Cooldown." = "Cooldown: %@ sees you through a new address. The request wasn't sent — if this is your VPN, allow the address in Cooldown.";
 "Cooldown: %@ сейчас видит вас не через VPN. Запрос не отправлен — повторите, когда VPN заработает." = "Cooldown: %@ currently sees you outside the VPN. The request wasn’t sent — try again once the VPN is working.";
 "Cooldown: не удалось проверить маршрут к %@. Запрос не отправлен — проверьте VPN и повторите." = "Cooldown: couldn’t check the route to %@. The request wasn’t sent — check your VPN and try again.";
@@ -344,7 +348,7 @@
 "Агенты выходят через разные адреса — по каждому ниже." = "The agents go out through different addresses — see each one below.";
 "Агенты ждут" = "Agents wait";
 "Агенты ждут, когда вы вернётесь." = "The agents are waiting for you to come back.";
-"Агенты не выходят в сеть мимо VPN" = "Agents never go online around the VPN";
+"Агенты на паузе. Включите VPN: Cooldown заметит это сам и отпустит их." = "Agents are paused. Turn the VPN on: Cooldown will notice by itself and let them go.";
 "Агенты не защищены" = "Agents aren't protected";
 "Агенты не устают, а вы — да. Может, на сегодня всё?" = "Agents don't get tired, but you do. Call it a day?";
 "Агенты подождут. Когда сеть вернётся, Cooldown проверит VPN, и всё продолжится." = "The agents will wait. When the network is back, Cooldown checks the VPN and everything continues.";
@@ -365,6 +369,7 @@
 "Без приложения Codex не работают автопродолжение и карточки запросов; лимиты читаются через codex." = "Without the Codex app, auto-continue and request cards don't work; limits are read through codex.";
 "Без этого Cooldown не может показать лимиты. Настройка займёт пару минут." = "Without this Cooldown can't show limits. Setup takes a couple of minutes.";
 "Без этого нажатие на кнопку Live Activity открывает Cooldown и выполняет действие там — так работает всегда. Прямо на экране удобнее, но iOS должна знать действия приложения; если кнопки молчат, перезагрузите iPhone." = "Otherwise a Live Activity button opens Cooldown and does the action there — that always works. Right on the screen is handier, but iOS has to know the app’s actions; if the buttons do nothing, restart the iPhone.";
+"Без этого после перезагрузки Mac защита VPN не поставит приложения на паузу, а карточки не придут." = "Without this, after the Mac restarts VPN Guard won't pause the apps and cards won't appear.";
 "Бесплатные сбросы лимита. Использовать их можно в Codex командой /usage." = "Free limit resets. You can use them in Codex with the /usage command.";
 "Бета-версии" = "Beta versions";
 "Больше не продолжит — продолжите вручную" = "Won’t continue again — continue by hand";
@@ -392,6 +397,7 @@
 "Введите ответ." = "Enter an answer.";
 "Ввести ссылку" = "Enter link";
 "Вернитесь сюда и нажмите «Проверить снова»." = "Come back here and press “Check again”.";
+"Вернитесь сюда: Cooldown сам увидит, что всё подтверждено." = "Come back here: Cooldown will see by itself that everything is approved.";
 "Вернуть мой пояс (%@)" = "Restore my time zone (%@)";
 "Вернуться к Claude скоро станет дороже" = "Coming back to Claude will soon cost more";
 "Вернуться к этому рассказу: Настройки → О Cooldown → «Как работает Cooldown»." = "To see this again: Settings → About Cooldown → “How Cooldown works”.";
@@ -404,6 +410,7 @@
 "Включаю…" = "Turning on…";
 "Включена" = "On";
 "Включите «Cooldown для iPhone» и нажмите «Добавить iPhone»" = "Turn on “Cooldown for iPhone” and click “Add iPhone”";
+"Включить" = "Turn on";
 "Включить автопродолжение" = "Turn on auto-continue";
 "Включить её можно в настройках защиты." = "You can turn it on in the guard settings.";
 "Включить защиту" = "Turn on guard";
@@ -428,6 +435,7 @@
 "Вставьте команду и нажмите Return. Она скачает официальную программу, пароль не нужен." = "Paste the command and press Return. It downloads the official program; no password needed.";
 "Вставьте ссылку cooldown://, которую показывает Mac." = "Paste the cooldown:// link your Mac shows.";
 "Всё же настроить" = "Set it up anyway";
+"Всё настроено" = "Everything is set up";
 "Всё остальное — в настройках: правый клик по значку → «Настройки…». Если что-то не работает, кнопка «Проверить всё» в разделе «Дополнительно» проверит всё и подскажет, что сделать." = "Everything else is in Settings: right-click the icon → “Settings…”. If something doesn’t work, “Check everything” in Advanced checks it all and tells you what to do.";
 "Всё под контролем. Почти скучно." = "Everything's under control. Almost boring.";
 "Всё продолжится само, когда VPN снова заработает." = "Everything continues by itself once the VPN works again.";
@@ -438,6 +446,7 @@
 "Вход не завершён. Нажмите «Войти» ещё раз или откройте подробную инструкцию ниже." = "Sign-in was not completed. Press Sign In again or open the detailed instructions below.";
 "Вчера" = "Yesterday";
 "Вы выключили автопродолжение." = "You turned auto-continue off.";
+"Вы заходите в Claude или ChatGPT через VPN?" = "Do you use Claude or ChatGPT through a VPN?";
 "Вы отметили, что не пользуетесь %@: его вкладка и линия в строке меню скрыты." = "You said you don't use %@: its tab and menu bar line are hidden.";
 "Выберите тему и войдите в аккаунт Claude." = "Choose a theme and sign in to your Claude account.";
 "Выберите чаты Claude, которые нужно продолжить, когда лимит восстановится. Если не выбрать, Cooldown сам запомнит чат, в котором кончился лимит." = "Choose the Claude chats to continue when the limit resets. If you don't, Cooldown remembers the chat where the limit ran out.";
@@ -470,6 +479,7 @@
 "Готово. Вернитесь в Cooldown и нажмите «Проверить снова». Это окно можно закрыть." = "Done. Go back to Cooldown and press “Check again”. You can close this window.";
 "Готово: структура собрана, файл лежит в папке проекта." = "Done: the structure is ready, the file is in the project folder.";
 "ДЕМО · %@ из %@" = "DEMO · %@ of %@";
+"Да, включить защиту" = "Yes, turn the guard on";
 "Да, запомнить" = "Yes, remember";
 "Даже если агент на экране" = "Even when the agent is on screen";
 "Дальше" = "Next";
@@ -506,6 +516,7 @@
 "Для скриншотов и записи экрана. Выключено: карточек не видно на снимках, в записи и при показе экрана — в них бывают промпты и ответы агентов." = "For screenshots and screen recordings. Off: cards stay out of screenshots, recordings and screen sharing — they may contain prompts and agent replies.";
 "До %@. Пока она выключена, агенты работают без проверки VPN." = "Until %@. While it's off, the agents work without the VPN check.";
 "Добавить iPhone" = "Add iPhone";
+"Доверять" = "Trust";
 "Доля работы каждой модели и сколько та же работа стоила бы по API." = "Each model's share of the work and what the same work would cost at API prices.";
 "Домашняя папка" = "Home folder";
 "Дополнительно" = "Advanced";
@@ -519,14 +530,16 @@
 "Другая программа (%@) тоже отвечает на вопросы агента. Если карточки приходят дважды, отключите её или эту функцию." = "Another app (%@) also answers the agent's questions. If cards come twice, turn it or this feature off.";
 "Его ни разу не запускали, и вместо лимитов он показывает свою первую настройку. Пройти её может только человек." = "It has never been started, so instead of the limits it shows its first-run setup. Only a person can go through it.";
 "Если Codex задал вопрос или ждёт разрешения, Cooldown не жмёт за вас. Появляется оранжевая точка в строке меню и уведомление: откройте задачу и решите сами." = "If Codex asked a question or is waiting for permission, Cooldown doesn't answer for you. An orange dot appears in the menu bar with a notification: open the task and decide yourself.";
+"Если VPN включён и это его страна, нажмите «Да, запомнить». Если это ваш обычный интернет, нажмите «Нет, запретить»: агенты подождут, пока вы включите VPN." = "If the VPN is on and this is its country, press “Yes, remember”. If this is your regular internet, press “No, block”: agents will wait until you turn the VPN on.";
 "Если VPN вывел в сеть через адрес, которого Cooldown ещё не видел, работа встаёт на паузу, пока вы не ответите на карточке: это ваш VPN или нет. Выключено — работа идёт, а карточка просто спрашивает. Выключите, если VPN меняет адрес при каждом подключении." = "If the VPN takes you out through an address Cooldown hasn't seen before, work pauses until you answer on the card: is it your VPN or not. Off — work goes on and the card just asks. Turn it off if your VPN changes its address on every connection.";
 "Если VPN отвалился, Claude Code и Codex не отправляют ваши сообщения, а приложения агентов замирают. Ничего не закрывается и не теряется." = "If the VPN drops, Claude Code and Codex don't send your messages, and the agents' apps freeze. Nothing is closed or lost.";
-"Если VPN отвалился, агенты замирают и ничего не отправляют, а когда VPN вернётся, продолжают с того же места. Ни один запрос не уйдёт с вашего настоящего адреса." = "If the VPN drops, agents freeze and send nothing; when the VPN is back, they carry on from the same spot. Not a single request leaves from your real address.";
+"Если VPN отвалился, Cooldown ставит агентов на паузу, а когда VPN вернётся, они продолжают с того же места. Это снижает риск, но не гарантирует, что аккаунт не заблокируют: решают сами сервисы." = "If the VPN drops, Cooldown pauses the agents; when the VPN is back, they carry on from the same spot. This lowers the risk but doesn't guarantee that the account won't be banned: the services decide.";
+"Если VPN отвалится или сменит адрес, агенты подождут, а Cooldown покажет карточку." = "If the VPN drops or changes its address, agents will wait and Cooldown will show a card.";
 "Если VPN отвалится, агенты подождут, пока он вернётся. Настройки — в разделе «Защита VPN»." = "If the VPN drops, your agents wait until it's back. Settings are under “VPN Guard”.";
+"Если без VPN эти сервисы у вас не открываются, отвечайте «Да»." = "If these services don't open for you without a VPN, answer “Yes”.";
 "Если браузер показал код, вставьте его сюда:" = "If the browser showed a code, paste it here:";
 "Если в вашем темпе окно закончится до времени сброса." = "If at your pace the window runs out before the reset time.";
 "Если вернуться позже, Claude перечитает весь разговор заново." = "Come back later and Claude re-reads the whole conversation.";
-"Если вы заходите в Claude, ChatGPT или Gemini через VPN, включите её. Когда VPN отваливается или ещё не подключился, Cooldown ставит агентов на паузу, чтобы сервисы не увидели ваш настоящий адрес. Пока VPN работает, ничего не меняется." = "If you reach Claude, ChatGPT or Gemini through a VPN, turn it on. When the VPN drops or hasn't connected yet, Cooldown pauses your agents so the services don't see your real address. While the VPN works, nothing changes.";
 "Если вы пользуетесь Claude Code, Codex или другим помощником, который умеет выполнять команды, скопируйте текст и вставьте ему. Он сделает всё сам и объяснит каждый шаг." = "If you use Claude Code, Codex or another assistant that can run commands, copy this text and paste it there. It will do everything and explain each step.";
 "Если загрузка не удалась, включите VPN и повторите. Либо установите через Homebrew, если он у вас есть:" = "If the download failed, turn on a VPN and try again. Or install with Homebrew, if you have it:";
 "Если не горит — пусть подождёт до сброса." = "If it's not urgent, let it wait for the reset.";
@@ -539,6 +552,7 @@
 "Ещё один iPhone" = "Another iPhone";
 "Ещё работают: %@. Две такие программы сразу могут мешать друг другу; если интернет пропадёт, выключите фильтр здесь или в Системных настройках → Сеть → Фильтры." = "Also running: %@. Two such programs at once can get in each other's way; if the internet goes down, turn the filter off here or in System Settings → Network → Filters.";
 "Ещё…" = "More…";
+"Жду VPN. Как только адрес в шаге 1 будет подтверждён, можно продолжать." = "Waiting for the VPN. Once the address in step 1 is confirmed, you can continue.";
 "Жду данные от Mac" = "Waiting for data from the Mac";
 "Жду подтверждения в браузере…" = "Waiting for confirmation in the browser…";
 "Жду сброса лимита Codex." = "Waiting for the Codex limit to reset.";
@@ -643,11 +657,12 @@
 "Защита для %@" = "Guard for %@";
 "Защита и связь" = "Protection and link";
 "Защита от работы без VPN" = "Protection against working without a VPN";
+"Защита снижает риск, но не обещает, что аккаунт не заблокируют: это решают сами сервисы. Cooldown не связан с Anthropic, OpenAI и Google." = "The guard lowers the risk but doesn't promise that your account won't be banned: the services decide that. Cooldown is not affiliated with Anthropic, OpenAI or Google.";
 "Защита снова включена." = "The guard is on again.";
 "Защита уже включена." = "Protection is already on.";
 "Звук карточек" = "Card sound";
 "Звёзды на месте, лимит тоже. Можно и отдохнуть." = "The stars are out, the limit's still here. Time to rest.";
-"Здесь за минуту — что где находится. Ничего настраивать не нужно: всё уже работает." = "Here’s where everything is, in a minute. Nothing to set up: it already works.";
+"Здесь за минуту — что где находится. Проверить настройку можно в любой момент: Настройки → О Cooldown → «Мастер настройки»." = "Here’s where everything is, in a minute. You can check the setup at any time: Settings → About Cooldown → “Setup assistant”.";
 "Здесь появится каждый день работы %@." = "Every day of %@ work will show up here.";
 "Здесь чаты из боковой панели Claude и те, что Cooldown уже видел открытыми." = "Chats from Claude's sidebar and ones Cooldown has already seen open.";
 "Значок пропадёт из строки меню до следующего запуска." = "The icon leaves the menu bar until you open Cooldown again.";
@@ -667,7 +682,6 @@
 "Исчерпан недельный лимит Claude, ждём сброса %@." = "The weekly Claude limit is used up; waiting for the reset %@.";
 "Итоги недели" = "Week in review";
 "Итоги недели картинкой" = "Week in review as a picture";
-"Их может выдать только сам человек, поэтому Cooldown откроет нужный раздел настроек." = "Only you can grant these, so Cooldown opens the right settings page.";
 "Ищу сессии Claude Code…" = "Looking for Claude Code sessions…";
 "Каждая попытка — одно сообщение в диалог после сброса лимита. Прошлые попытки по этой задаче тоже считаются." = "Each attempt is one message to the conversation after the limit resets. Earlier attempts on this task count too.";
 "Каждую минуту" = "Every minute";
@@ -790,6 +804,7 @@
 "На связи" = "Online";
 "Наберите /exit и нажмите «Проверить снова»." = "Type /exit and click “Check again”.";
 "Нажмите «Войти через подписку»: откроется Терминал, затем браузер." = "Click “Sign in with subscription”: Terminal opens, then your browser.";
+"Нажмите «Доверять» у каждой команды, где есть слово cooldown. Осталось: %@." = "Press “Trust” next to every command with the word cooldown. Left: %@.";
 "Нажмите «Открыть в Терминале»." = "Click “Open in Terminal”.";
 "Нажмите «Продолжить», когда будете за Mac." = "Press “Continue” when you are back at the Mac.";
 "Нажмите на значок — откроется окно с точными процентами, временем сброса и прогнозом. Правый клик — быстрое меню, ⌃⌥C — окно с клавиатуры." = "Click the icon to open a window with exact percentages, reset times and a forecast. Right-click for a quick menu; ⌃⌥C opens the window from the keyboard.";
@@ -813,6 +828,7 @@
 "Настройки защиты" = "Guard settings";
 "Настройки уведомлений" = "Notification Settings";
 "Настройки…" = "Settings…";
+"Не видно хуков Cooldown? Нажмите там «Перезагрузить хуки» или перезапустите ChatGPT. Если Codex у вас в Терминале, наберите в нём /hooks." = "Don't see Cooldown's hooks? Press “Reload hooks” there or restart ChatGPT. If you use Codex in Terminal, type /hooks in it.";
 "Не видно, какая задача в диалоге последняя." = "Can't tell which task in the conversation is the latest.";
 "Не включена" = "Not turned on";
 "Не выбрана" = "Not chosen";
@@ -903,6 +919,7 @@
 "Нет сети — агенты подождут." = "No network — the agents will wait.";
 "Нет сети: агенты подождут" = "No network: the agents will wait";
 "Нет хука разрешений" = "No permission hook";
+"Нет, VPN мне не нужен" = "No, I don't need a VPN";
 "Нет, запретить" = "No, block";
 "Ни вкладки, ни линии в строке меню, лимиты не запрашиваются." = "No tab, no menu bar line, no limit checks.";
 "Ничего не закрыто и не потеряно: приложения продолжат с того же места, когда VPN снова заработает." = "Nothing is closed or lost: the apps continue from the same spot once the VPN works again.";
@@ -928,6 +945,7 @@
 "Ночью без карточек и баннеров; утром — сводка." = "No cards or banners at night; a summary in the morning.";
 "Ночью код пишется легко, а читается утром тяжело." = "Code is easy to write at night and hard to read in the morning.";
 "Нужен Claude Code" = "Needs Claude Code";
+"Нужен ваш ответ" = "Needs your answer";
 "Нужен вход" = "Sign-in needed";
 "Нужен точный номер диалога Codex и непустое сообщение." = "A valid Codex conversation id and a non-empty message are required.";
 "Нужен точный номер диалога Codex и непустой ответ." = "A valid Codex conversation id and a non-empty answer are required.";
@@ -972,6 +990,12 @@
 "Осталось %@. «%@» остановится на полпути — сброс в %@." = "%@ left. “%@” will stop halfway — reset at %@.";
 "Осталось 20% и 5%" = "20% and 5% left";
 "Осталось войти в аккаунт. Откроется браузер: подтвердите вход и вернитесь сюда, остальное Cooldown сделает сам. Пароль Cooldown не видит." = "Just sign in. A browser opens: confirm and come back here, Cooldown does the rest. Cooldown never sees your password.";
+"Осталось: дождаться VPN (шаг 1)" = "Left: wait for the VPN (step 1)";
+"Осталось: настроить %@ (шаг 2)" = "Left: set up %@ (step 2)";
+"Осталось: ответить про VPN (шаг 1)" = "Left: answer about the VPN (step 1)";
+"Осталось: подтвердить адрес VPN (шаг 1)" = "Left: confirm the VPN address (step 1)";
+"Осталось: подтвердить хуки в Codex (шаг 3)" = "Left: approve the hooks in Codex (step 3)";
+"Остальное может разрешить только сам человек, поэтому Cooldown откроет нужный раздел настроек." = "Only you can allow the rest, so Cooldown opens the right settings page.";
 "Остальные" = "Others";
 "Остановить" = "Stop";
 "Остановлена из-за лимита" = "Stopped by the limit";
@@ -997,10 +1021,12 @@
 "Отключить от Mac" = "Disconnect from Mac";
 "Отключить этот iPhone от Mac?" = "Disconnect this iPhone from the Mac?";
 "Откройте Claude Desktop — Cooldown возьмёт список чатов из его боковой панели." = "Open Claude Desktop — Cooldown will take the chat list from its sidebar.";
+"Откройте Codex в Терминале и наберите:" = "Open Codex in Terminal and type:";
 "Откройте Cooldown на iPhone или просто наведите камеру на код. Код одноразовый и действует 5 минут." = "Open Cooldown on your iPhone or just point the camera at the code. The code works once, for 5 minutes.";
 "Откройте Терминал: нажмите ⌘ и Пробел, введите «Терминал» и нажмите Return." = "Open Terminal: press ⌘ and Space, type “Terminal” and press Return.";
 "Откройте вкладку Claude в Cooldown и нажмите «Войти через подписку»." = "Open the Claude tab in Cooldown and click “Sign in with subscription”.";
 "Откройте вкладку Claude в Cooldown и нажмите «Открыть в Терминале»." = "Open the Claude tab in Cooldown and click “Open in Terminal”.";
+"Откройте настройки приложения ChatGPT." = "Open the ChatGPT app's settings.";
 "Открывать при входе в систему" = "Open at login";
 "Открываю Codex, чтобы продолжить задачу." = "Opening Codex to continue the task.";
 "Открываю диалог в Codex в фоне." = "Opening the conversation in Codex in the background.";
@@ -1016,6 +1042,7 @@
 "Открыть задачи" = "Open tasks";
 "Открыть на GitHub" = "Open on GitHub";
 "Открыть настройки" = "Open Settings";
+"Открыть настройки ChatGPT" = "Open ChatGPT settings";
 "Открыть отчёт" = "Open report";
 "Открыть чат" = "Open chat";
 "Отличный повод выйти на улицу на пять минут." = "A great excuse to step outside for five minutes.";
@@ -1043,6 +1070,7 @@
 "Папка не указана" = "No folder";
 "Папка проекта" = "Project folder";
 "Папка сокета Codex доступна другим пользователям или не принадлежит вам." = "The Codex socket folder is accessible to other users or isn't yours.";
+"Пауза для агентов, когда VPN не работает" = "Pauses agents when the VPN isn't working";
 "Пауза до %@" = "Paused until %@";
 "Пауза — тоже часть работы." = "A pause is part of the work too.";
 "Пауза: %@ сейчас видит вас без VPN, или это не удалось проверить. Cooldown не обращается к нему, пока всё не наладится." = "Paused: %@ sees you without the VPN right now, or that couldn't be checked. Cooldown doesn't contact it until things are fine again.";
@@ -1091,6 +1119,8 @@
 "Подробнее" = "More info";
 "Подробности — из сессий Codex и Claude Code за 45 дней; итоги по дням для «Года работы» хранятся дольше. Всё только на этом Mac." = "Details come from Codex and Claude Code sessions of the last 45 days; daily totals for “Year of work” are kept longer. Everything stays on this Mac.";
 "Подтвердите действие" = "Confirm action";
+"Подтвердите каждую команду, где есть слово cooldown. Осталось: %@." = "Approve every command with the word cooldown. Left: %@.";
+"Подтвердите хуки Cooldown в Codex" = "Approve Cooldown's hooks in Codex";
 "Подтвердить" = "Confirm";
 "Поиск" = "Search";
 "Поиск по событиям" = "Search events";
@@ -1104,6 +1134,7 @@
 "Пока пусто" = "Nothing yet";
 "Показать" = "Show";
 "Показать все (%@)" = "Show all (%@)";
+"Показать, как" = "Show me how";
 "Показывать карточки на снимках экрана" = "Show cards in screenshots";
 "Показывать, когда агент работает" = "Show when an agent is working";
 "Политика конфиденциальности" = "Privacy Policy";
@@ -1135,6 +1166,7 @@
 "Поставить пояс %@" = "Set time zone %@";
 "Потрачено" = "Used";
 "Потянитесь, разомните шею — агент подождёт." = "Stretch, roll your neck — the agent will wait.";
+"Появятся здесь, когда будет установлен хотя бы один агент." = "They will appear here once at least one agent is installed.";
 "Правила безопасности" = "Safety rules";
 "Правый клик по значку" = "Right-click the icon";
 "Правый клик — меню" = "Right-click: menu";
@@ -1176,7 +1208,7 @@
 "Проверить снова" = "Check again";
 "Проверить, что всё работает" = "Check that everything works";
 "Проверка" = "Check";
-"Проверка анонимная, без вашего аккаунта, и своего сервера у Cooldown нет. Пока VPN не работает, Cooldown и сам не обращается к этим сервисам." = "The check is anonymous, without your account, and Cooldown has no server of its own. While the VPN isn't working, Cooldown itself doesn't contact these services either.";
+"Проверка анонимная: без вашего аккаунта и не через сервер Cooldown. Пока VPN не работает, Cooldown и сам не обращается к этим сервисам." = "The check is anonymous: without your account and not through Cooldown's server. While the VPN isn't working, Cooldown itself doesn't contact these services either.";
 "Проверка всех связей" = "Checking every link";
 "Проверка перед каждым сообщением" = "Check before each message";
 "Проверка связи" = "Connection check";
@@ -1190,6 +1222,7 @@
 "Проверяю диалог ещё раз." = "Checking the conversation again.";
 "Проверяю диалог." = "Checking the conversation.";
 "Проверяю задачу, для длинных диалогов до 15 секунд." = "Checking the task; up to 15 seconds for long conversations.";
+"Проверяю, откуда вас видят сервисы…" = "Checking where the services see you…";
 "Проверяю…" = "Checking…";
 "Прогноз на 5 часов" = "5-hour forecast";
 "Программа claude" = "claude program";
@@ -1254,8 +1287,8 @@
 "Разговор не ответил. Если он ещё нужен, напишите в него что-нибудь — Claude продержит его наготове ещё час." = "The conversation didn't respond. If you still need it, write anything in it — Claude will keep it ready for another hour.";
 "Разговор ответил ошибкой. Если он ещё нужен, напишите в него что-нибудь — Claude продержит его наготове ещё час." = "The conversation answered with an error. If you still need it, write anything in it — Claude will keep it ready for another hour.";
 "Разогнались. Ничего страшного, просто имейте в виду." = "You've picked up speed. No big deal, just keep it in mind.";
-"Разрешения macOS" = "macOS Permissions";
 "Разрешения и вопросы Codex, Claude Code и чатов Claude — с кнопками ответа прямо на карточке." = "Permissions and questions from Codex, Claude Code and Claude chats — with answer buttons right on the card.";
+"Разрешения и запуск" = "Permissions and startup";
 "Разрешены" = "Allowed";
 "Разрешите хуки Cooldown: в ChatGPT «Настройки → Хуки → Доверять», в Терминале — команда /hooks." = "Allow Cooldown’s hooks: in ChatGPT “Settings → Hooks → Trust”, in Terminal the /hooks command.";
 "Разрешить" = "Allow";
@@ -1310,6 +1343,8 @@
 "Сервер лимитов Claude просит подождать; Cooldown спросит позже." = "The Claude limits server asks to wait; Cooldown will ask later.";
 "Сервис видит вас в стране %@ %@ — без VPN." = "The service sees you in %@ %@ — without the VPN.";
 "Сервис не ответил. Cooldown проверит ещё раз через несколько секунд." = "The service didn't answer. Cooldown will check again in a few seconds.";
+"Сервисы видят вас здесь: %@ %@" = "The services see you here: %@ %@";
+"Сервисы могут заблокировать аккаунт, если увидят вход из страны, где они не работают. Защита ставит агентов на паузу, когда VPN отвалился или ещё не подключился, и отпускает, когда он вернулся." = "The services may ban an account when they see it used from a country they don't support. The guard pauses agents when the VPN has dropped or hasn't connected yet, and lets them go when it's back.";
 "Сессии, которые остановил лимит, Cooldown продолжит сам после сброса — нажимать ничего не нужно." = "Cooldown continues sessions stopped by the limit by itself after the reset — no need to press anything.";
 "Сессию кто-то открыл, подождём минуту." = "Someone opened the session; waiting a minute.";
 "Сессия %@" = "Session %@";
@@ -1320,6 +1355,7 @@
 "Сетевой фильтр Cooldown не отвечает" = "Cooldown's network filter isn't responding";
 "Сигналы от Claude Code" = "Signals from Claude Code";
 "Сигналы от Codex" = "Signals from Codex";
+"Сигналы от агентов" = "Signals from agents";
 "Сканировать QR-код" = "Scan QR Code";
 "Скачивать и ставить" = "Download and install";
 "Скачиваю и устанавливаю, это займёт пару минут…" = "Downloading and installing, this takes a couple of minutes…";
@@ -1338,10 +1374,14 @@
 "Скрыт" = "Hidden";
 "Скрыть дополнительные параметры" = "Hide extra options";
 "Скрыть совсем" = "Hide completely";
+"Слева выберите «Хуки»." = "Choose “Hooks” on the left.";
 "Следить за ответами в чатах Claude" = "Watch replies in Claude chats";
 "Следить за чатами Work в ChatGPT" = "Watch Work chats in ChatGPT";
 "Слишком большое сообщение." = "The message is too large.";
 "Слишком длинный путь к сокету Codex." = "The path to the Codex socket is too long.";
+"Сначала ответьте на вопрос про VPN" = "Answer the question about the VPN first";
+"Сначала ответьте на вопрос про VPN выше." = "Answer the question about the VPN above first.";
+"Сначала ответьте, заходите ли вы через VPN. До этого Cooldown не обращается к %@." = "First tell Cooldown whether you use a VPN. Until then it doesn't contact %@.";
 "Снова можно работать в %@" = "You can work again at %@";
 "Снова можно работать в %@ — через %@." = "You can work again at %@ — in %@.";
 "Снова можно работать в %@." = "You can work again at %@.";
@@ -1453,6 +1493,7 @@
 "Хороший момент перечитать, что уже сделано." = "A good moment to reread what's done.";
 "Хороший ритм. Вы с агентом — отличная команда." = "Nice rhythm. You and the agent make a great team.";
 "Хорошо, не продлеваю." = "OK, not extending.";
+"Хуки" = "Hooks";
 "Цель диалога не активна — решите, что с ней делать." = "The conversation's goal isn't active — decide what to do with it.";
 "Часовой пояс" = "Time zone";
 "Часовой пояс Cooldown" = "Cooldown time zone";
@@ -1465,7 +1506,9 @@
 "Через %@." = "In %@.";
 "Через 10 минут лимит %@ восстановится" = "The %@ limit resets in 10 minutes";
 "Через «Универсальный доступ» Cooldown видит, что Claude пишет ответ или просит разрешение. Ничего не уходит в сеть." = "Through Accessibility, Cooldown sees that Claude is writing an answer or asking for permission. Nothing goes over the network.";
+"Через них Claude Code и Codex сами сообщают, что закончили или ждут разрешения. Cooldown добавляет для этого в их настройки свои команды, их называют хуками. Чужие записи он не трогает." = "This is how Claude Code and Codex tell Cooldown that they've finished or need permission. For that Cooldown adds its own commands, called hooks, to their settings. It doesn't touch anyone else's entries.";
 "Через эти адреса агенты уже выходили в сеть. Когда появится новый адрес, Cooldown спросит, ваш ли это VPN. Имя помогает узнать сервер в карточке." = "The agents have already gone online through these addresses. When a new address shows up, Cooldown asks whether it's your VPN. A name helps you recognize the server on the card.";
+"Четыре шага, пара минут. Начните с первого: пока вы не ответите про VPN, Cooldown не обращается к Claude и ChatGPT." = "Four steps, a couple of minutes. Start with the first: until you answer about the VPN, Cooldown doesn't contact Claude or ChatGPT.";
 "Читаю лимиты %@…" = "Reading %@ limits…";
 "Читаю…" = "Reading…";
 "Чтение через Claude Code выключено" = "Reading through Claude Code is off";
@@ -1490,6 +1533,7 @@
 "Эти диалоги без автопродолжения. «Подключить» — и если упрутся в лимит, Cooldown продолжит их после сброса." = "These conversations have no auto-continue. “Connect” — and if they hit the limit, Cooldown continues them after the reset.";
 "Это %@ всей работы %@ с начала недели." = "That's %@ of all %@ work since the start of the week.";
 "Это %@ всей работы %@ с начала недели. Всего недельный лимит израсходован на %@." = "That's %@ of all %@ work since the start of the week. The weekly limit is %@ used in total.";
+"Это адрес вашего VPN?" = "Is this your VPN's address?";
 "Это бесплатно и не тратит лимит" = "It's free and doesn't use up any limit";
 "Это ваш VPN?" = "Is it your VPN?";
 "Это ваш VPN? Работа на паузе" = "Your VPN? Work is paused";

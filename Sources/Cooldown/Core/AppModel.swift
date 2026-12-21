@@ -417,6 +417,7 @@ final class AppModel: ObservableObject {
         antigravity.loadInBackground()
         if !ProviderID.shown.contains(selected) { selected = ProviderID.shown[0] }
         RouteGuard.shared.start()
+        GuardOnboarding.launch()
         TrafficFilter.shared.start()
         // A local command without a model turn, but still a process of its own: once a minute while
         // the window is open, every five minutes otherwise.
@@ -534,6 +535,7 @@ final class AppModel: ObservableObject {
                     ClaudeChatList.shared.offerAgain()
                     AppModel.shared.checkResets()
                     GuardOnboarding.check()
+                    HookTrust.shared.check()
                 }
             },
         ]

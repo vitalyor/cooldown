@@ -349,6 +349,8 @@ final class ToastController: ObservableObject {
             GuardOnboarding.turnOn()
         case .guardNotNeeded:
             GuardOnboarding.notNeeded()
+        case .openSetup:
+            SetupWindow.shared.show()
         case .guardCheck:
             Task { await RouteGuard.shared.checkNow() }
         case .guardResume:
@@ -737,11 +739,17 @@ private struct FlowRow: Layout {
 }
 
 /// Buttons drawn by hand: the card never becomes the active window, and system buttons
-/// would look disabled there.
-private struct ToastButton: ButtonStyle {
+/// would look disabled there. The setup window uses them too: its questions must look answerable
+/// even when another app is in front.
+struct ToastButton: ButtonStyle {
     let fill: Color
     let prominent: Bool
     var wide = false
+    var text = Color.white
+
+    /// The setup's main answer: dark text, readable on the light mint and amber.
+    static func main(_ fill: Color) -> ToastButton { ToastButton(fill: fill, prominent: true, text: .black.opacity(0.85)) }
+    static let plain = ToastButton(fill: .primary, prominent: false)
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -749,7 +757,7 @@ private struct ToastButton: ButtonStyle {
             // Never broken inside a word: one line (wide answer buttons may wrap between words).
             .lineLimit(wide ? 3 : 1)
             .truncationMode(.tail)
-            .foregroundStyle(prominent ? Color.white : Color.primary)
+            .foregroundStyle(prominent ? text : Color.primary)
             .padding(.horizontal, 12)
             .padding(.vertical, wide ? 7 : 5)
             .background(RoundedRectangle(cornerRadius: wide ? 10 : 20, style: .continuous)
