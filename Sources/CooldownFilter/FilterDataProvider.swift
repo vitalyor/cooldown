@@ -8,8 +8,8 @@ import os
 /// The content filter. Only AI destinations (and the canary) reach it — its rules leave every
 /// other flow to the system. Each AI flow is paused until a check of the exit that started
 /// after it arrived, then let go or dropped as the VPN guard would judge that exit; no answer
-/// from the check drops it too. QUIC to AI is dropped at once. Until `Watch.enforcing` is on, it
-/// all only goes to the log, and every flow goes at once.
+/// from the check drops it too. QUIC to AI is dropped at once. (With `Watch.enforcing` off it
+/// would all only go to the log.)
 @objc(FilterDataProvider)
 final class FilterDataProvider: NEFilterDataProvider {
     override func startFilter(completionHandler: @escaping (Error?) -> Void) {
@@ -186,9 +186,9 @@ final class Watch: @unchecked Sendable {
     private let lookups = DispatchQueue(label: "cooldown.filter.lookups", qos: .utility)
     private var tallied = FlowTally()
     private static let savedConfig = "lastConfig"
-    /// Blocking is off for now: every flow goes at once, and the log says what the filter would
-    /// have done and after how long. ponytail: a week more of watching (Dec 11, 2026), then true.
-    static let enforcing = false
+    /// Blocking, on since 1.4.9 after more than two weeks of watching. Off: every flow goes at once, and the
+    /// log says what the filter would have done and after how long.
+    static let enforcing = true
 
     /// The guard's settings as last handed over: after a restart of the Mac the filter judges as
     /// before until Cooldown speaks again.

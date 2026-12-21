@@ -112,6 +112,8 @@ router or only for some sites.
   it comes back by itself, even if Cooldown is closed.
 - The Mac's time zone gives the VPN away? Cooldown says so and sets the VPN country's zone in one click
   (and puts yours back). The reminder can be put off for an hour or a day, or turned off in Settings.
+- Optional network filter (off by default): each new connection to Claude, ChatGPT or Gemini waits for a fresh VPN
+  check and leaves the Mac only if the guard would let it. macOS asks for your approval twice when you turn it on.
 - If Cooldown itself crashes, paused apps go on within two seconds: the guard never leaves you stuck.
 
 <p align="center"><img src="docs/images/vpn-en.png" width="560" alt="VPN guard settings: the route each agent takes, per-agent switches and the time zone"></p>
@@ -177,6 +179,8 @@ permissions don't mix: `echo 'COOLDOWN_BUNDLE_ID=com.yourname.cooldown' > local.
 
 The setup assistant opens by itself and walks you through four steps. Until you answer the first one, Cooldown
 contacts neither Claude nor ChatGPT, and the assistant comes back at the next launch if you close it.
+
+<p align="center"><img src="docs/images/setup-en.png" width="560" alt="Setup assistant: the question about the VPN comes first"></p>
 
 1. **VPN guard.** Do you use Claude or ChatGPT through a VPN? If yes, turn the guard on and confirm that the
    address Cooldown sees is your VPN's. It adds its own hooks to Claude Code, Codex and Antigravity; turning it off
